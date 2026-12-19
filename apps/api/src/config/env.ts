@@ -1,0 +1,36 @@
+import { z } from 'zod';
+
+/**
+ * Environment contract. PLATFORM_MODE accepts only "sandbox": there is deliberately no
+ * value that enables real-money behaviour. Adding one is a Phase 8 decision that needs
+ * licensing, audits and legal sign-off first.
+ */
+export const EnvSchema = z.object({
+  PLATFORM_MODE: z.literal('sandbox', { error: 'PLATFORM_MODE must be "sandbox". Real-money mode does not exist in this build.' }),
+  DATABASE_URL: z.url(),
+  REDIS_URL: z.url(),
+  API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  WEB_ORIGIN: z.url().default('http://localhost:3000'),
+  RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(120),
+  EVM_SEPOLIA_RPC: z.url().optional(),
+});
+export type Env = z.infer<typeof EnvSchema>;
+
+/** Hostnames of well-known mainnet RPC endpoints, refused outright. */
+const MAINNET_RPC_PATTERNS = [/mainnet/i, /eth\.llamarpc/i, /cloudflare-eth/i, /polygon-rpc\.com/i, /api\.mainnet-beta\.solana/i];
+
+export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
+  const parsed = EnvSchema.safeParse(source);
+  if (!parsed.success) {
+    const issues = parsed.error.issues.map((i) => `  ${i.path.join('.')}: ${i.message}`).join('\n');
+    throw new Error(`Invalid environment:\n${issues}`);
+  }
+  for (const [key, value] of Object.entries(parsed.data)) {
+    if (key.endsWith('_RPC') && typeof value === 'string' && MAINNET_RPC_PATTERNS.some((p) => p.test(value))) {
+      throw new Error(`${key} points at a mainnet endpoint. Only testnets are allowed in sandbox mode.`);
+    }
+  }
+  return parsed.data;
+}
+
+export const ENV = Symbol('ENV');
