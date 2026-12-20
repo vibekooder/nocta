@@ -15,13 +15,18 @@ import { HealthController } from './health/health.controller.js';
 import { MeController } from './me/me.controller.js';
 import { MeService } from './me/me.service.js';
 import { RedisService } from './redis/redis.service.js';
+import { IdempotencyService } from './common/idempotency.service.js';
+import { LedgerService } from './ledger/ledger.service.js';
+import { ChainSimulatorService } from './wallet/chain-simulator.service.js';
+import { WalletController } from './wallet/wallet.controller.js';
+import { WalletService } from './wallet/wallet.service.js';
 
 @Module({})
 export class AppModule {
   static forRoot(env: Env): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, CurrenciesController, FairController, AuthController, MeController, DevController],
+      controllers: [HealthController, CurrenciesController, FairController, AuthController, MeController, WalletController, DevController],
       providers: [
         { provide: ENV, useValue: env },
         DbService,
@@ -29,6 +34,10 @@ export class AppModule {
         MailerService,
         AuthService,
         MeService,
+        LedgerService,
+        IdempotencyService,
+        WalletService,
+        ChainSimulatorService,
         SessionGuard,
         RateLimitGuard,
         CsrfGuard,

@@ -3,14 +3,17 @@
 import { RegisterSchema } from '@nocta/contracts';
 import { Button, Input, buttonClasses } from '@nocta/ui';
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AuthCard, FormError, FormNotice } from '@/components/auth-card';
 import { api, ApiError, type FieldErrors } from '@/lib/api';
 import { countryOptions } from '@/lib/countries';
 import { check } from '@/lib/form';
 
 export default function RegisterPage() {
-  const countries = useMemo(() => countryOptions(), []);
+  // Built after mount: country names and "today" differ between the prerendered HTML and the browser.
+  const [countries, setCountries] = useState<{ code: string; name: string }[]>([]);
+  const [today, setToday] = useState<string>();
+  useEffect(() => { setCountries(countryOptions()); setToday(new Date().toISOString().slice(0, 10)); }, []);
   const [form, setForm] = useState({ email: '', password: '', dateOfBirth: '', countryCode: '', acceptTerms: false });
   const [errors, setErrors] = useState<FieldErrors>({});
   const [error, setError] = useState<string | null>(null);
@@ -62,7 +65,7 @@ export default function RegisterPage() {
         <Input label="Password" type="password" autoComplete="new-password" value={form.password} onChange={set('password')}
           error={errors.password} hint="At least 10 characters. A short phrase works well." />
         <div className="grid grid-cols-2 gap-3">
-          <Input label="Date of birth" type="date" value={form.dateOfBirth} onChange={set('dateOfBirth')} error={errors.dateOfBirth} max={new Date().toISOString().slice(0, 10)} />
+          <Input label="Date of birth" type="date" value={form.dateOfBirth} onChange={set('dateOfBirth')} error={errors.dateOfBirth} max={today} />
           <div className="flex flex-col gap-1.5">
             <label htmlFor="country" className="text-xs font-medium text-ink-2">Country of residence</label>
             <select id="country" value={form.countryCode} onChange={set('countryCode')} aria-invalid={errors.countryCode ? true : undefined}

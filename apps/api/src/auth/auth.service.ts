@@ -245,6 +245,14 @@ export class AuthService {
   }
 
   /** Validates a TOTP code (once per time step) or an unused recovery code. */
+  /** For sensitive actions (withdrawals): true if 2FA is off, or the code is valid. */
+  async confirmSecondFactor(userId: string, code: string | undefined): Promise<{ required: boolean; ok: boolean }> {
+    const row = await this.db.one<{ secret_ciphertext: Buffer }>('SELECT secret_ciphertext FROM totp_secret WHERE user_id = $1 AND confirmed_at IS NOT NULL', [userId]);
+    if (!row) return { required: false, ok: true };
+    if (!code) return { required: true, ok: false };
+    return { required: true, ok: await this.checkSecondFactor(userId, row.secret_ciphertext, code) };
+  }
+
   private async checkSecondFactor(userId: string, ciphertext: Buffer, code: string): Promise<boolean> {
     const clean = code.replace(/\s/g, '').toLowerCase();
     if (/^\d{6}$/.test(clean)) {

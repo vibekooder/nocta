@@ -17,6 +17,8 @@ export const EnvSchema = z.object({
   APP_ENCRYPTION_KEY: z.string().regex(/^[0-9a-f]{64}$/i, 'APP_ENCRYPTION_KEY must be 64 hex characters (generate with: openssl rand -hex 32)'),
   /** Public URL of the web app, used in email links. */
   PUBLIC_WEB_URL: z.url().default('http://localhost:3000'),
+  /** Simulated chain block time in ms. 0 disables the background ticker (tests drive it by hand). */
+  SIM_BLOCK_MS: z.coerce.number().int().min(0).default(3000),
   COOKIE_SECURE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
 });
 export type Env = z.infer<typeof EnvSchema>;

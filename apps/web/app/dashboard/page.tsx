@@ -68,12 +68,12 @@ function DashboardView({ me }: { me: Me }) {
         <Card className="p-5 md:col-span-2">
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-sm font-medium"><Wallet size={16} className="text-accent" /> Balances</h2>
-            <Badge>Wallet opens in Phase 3</Badge>
+            <Link href="/wallet" className="text-xs text-ink-2 hover:text-ink">Open wallet</Link>
           </div>
           {data === null ? (
             <div className="mt-6 h-16 animate-pulse rounded-input bg-overlay" />
           ) : data.balances.length === 0 ? (
-            <p className="mt-6 text-sm text-ink-2">No balances yet. Demo-currency deposits from the sandbox faucet arrive with the wallet in Phase 3. Every amount shown here will come from the ledger.</p>
+            <p className="mt-6 text-sm text-ink-2">No balances yet. Use the sandbox faucet in your wallet to receive test funds. Every amount here comes from the ledger.</p>
           ) : (
             <table className="mt-4 w-full text-sm">
               <thead className="text-left text-xs text-ink-3"><tr><th className="py-2 font-medium">Currency</th><th className="font-medium">Available</th><th className="font-medium">Locked</th><th className="font-medium">Bonus</th></tr></thead>

@@ -1,13 +1,14 @@
 'use client';
 
 import { NoctaLogo, NoctaMark, cn } from '@nocta/ui';
-import { LayoutDashboard, LogIn, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { LayoutDashboard, LogIn, PanelLeftClose, PanelLeftOpen, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { ACCOUNT_NAV, NAV, SANDBOX_NAV } from '@/lib/nav';
 import { useSession } from './session-provider';
 import { UserMenu } from './user-menu';
+import { WalletBalance } from './wallet-balance';
 
 function isActive(pathname: string, href: string) {
   return href === '/' ? pathname === '/' : pathname.startsWith(href);
@@ -22,7 +23,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     ...(me ? [{ title: 'Account', items: ACCOUNT_NAV }] : []),
     { title: 'Sandbox', items: SANDBOX_NAV },
   ];
-  const mobile = [...NAV.slice(0, 3), me ? { href: '/dashboard', label: 'Account', icon: LayoutDashboard } : { href: '/login', label: 'Sign in', icon: LogIn }, NAV[3]];
+  const mobile = me
+    ? [NAV[0], NAV[1], { href: '/wallet', label: 'Wallet', icon: Wallet }, { href: '/dashboard', label: 'Account', icon: LayoutDashboard }, { ...NAV[2], label: 'Fair' }]
+    : [NAV[0], NAV[1], NAV[2], { href: '/login', label: 'Sign in', icon: LogIn }, NAV[3]];
 
   return (
     <div className="flex min-h-[calc(100dvh-29px)]">
@@ -77,7 +80,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-subtle bg-canvas/85 px-4 backdrop-blur md:px-8">
           <Link href="/" className="md:hidden" aria-label="Nocta home"><NoctaLogo /></Link>
           <div className="hidden text-sm text-ink-3 md:block">Premium, provably fair, sandbox build</div>
-          <UserMenu />
+          <div className="flex items-center gap-2">
+            <WalletBalance className="hidden sm:flex" />
+            <UserMenu />
+          </div>
         </header>
 
         <main className="flex-1 px-4 pb-24 pt-6 md:px-8 md:pb-12">{children}</main>

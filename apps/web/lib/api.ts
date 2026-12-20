@@ -12,7 +12,7 @@ export class ApiError extends Error {
 }
 
 /** Calls the API through the same-origin /api proxy, with the CSRF header on every write. */
-export async function api<T = unknown>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+export async function api<T = unknown>(path: string, init: { method?: string; body?: unknown; idempotencyKey?: string } = {}): Promise<T> {
   const method = init.method ?? (init.body === undefined ? 'GET' : 'POST');
   let res: Response;
   try {
@@ -22,6 +22,7 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
       headers: {
         ...(init.body !== undefined ? { 'content-type': 'application/json' } : {}),
         ...(method !== 'GET' ? { 'x-nocta-csrf': '1' } : {}),
+        ...(init.idempotencyKey ? { 'idempotency-key': init.idempotencyKey } : {}),
       },
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
     });
