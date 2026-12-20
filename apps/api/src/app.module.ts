@@ -20,13 +20,20 @@ import { LedgerService } from './ledger/ledger.service.js';
 import { ChainSimulatorService } from './wallet/chain-simulator.service.js';
 import { WalletController } from './wallet/wallet.controller.js';
 import { WalletService } from './wallet/wallet.service.js';
+import { RgController } from './rg/rg.controller.js';
+import { RgService } from './rg/rg.service.js';
+import { CrashService } from './games/crash.service.js';
+import { GameEngine } from './games/engine.service.js';
+import { GamesController, GamesPublicController } from './games/games.controller.js';
+import { GamesService } from './games/games.service.js';
+import { SeedsService } from './games/seeds.service.js';
 
 @Module({})
 export class AppModule {
   static forRoot(env: Env): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, CurrenciesController, FairController, AuthController, MeController, WalletController, DevController],
+      controllers: [HealthController, CurrenciesController, FairController, AuthController, MeController, WalletController, RgController, GamesPublicController, GamesController, DevController],
       providers: [
         { provide: ENV, useValue: env },
         DbService,
@@ -38,6 +45,11 @@ export class AppModule {
         IdempotencyService,
         WalletService,
         ChainSimulatorService,
+        RgService,
+        SeedsService,
+        GameEngine,
+        GamesService,
+        CrashService,
         SessionGuard,
         RateLimitGuard,
         CsrfGuard,

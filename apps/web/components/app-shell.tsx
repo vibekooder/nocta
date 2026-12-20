@@ -8,6 +8,7 @@ import { useState, type ReactNode } from 'react';
 import { ACCOUNT_NAV, NAV, SANDBOX_NAV } from '@/lib/nav';
 import { useSession } from './session-provider';
 import { UserMenu } from './user-menu';
+import { RealityCheck } from './reality-check';
 import { WalletBalance } from './wallet-balance';
 
 function isActive(pathname: string, href: string) {
@@ -87,6 +88,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </header>
 
         <main className="flex-1 px-4 pb-24 pt-6 md:px-8 md:pb-12">{children}</main>
+        <RealityCheck />
       </div>
 
       {/* Mobile bottom navigation */}

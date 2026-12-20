@@ -300,6 +300,12 @@ export class AuthService {
     return { recoveryCodes: codes };
   }
 
+  /** Re-authentication for sensitive, irreversible actions (for example self-exclusion). */
+  async checkPassword(userId: string, password: string): Promise<boolean> {
+    const row = await this.db.one<{ password_hash: string }>('SELECT password_hash FROM credential WHERE user_id = $1', [userId]);
+    return !!row && (await verify(row.password_hash, password).catch(() => false));
+  }
+
   async disableTotp(userId: string, email: string, code: string, password: string) {
     const row = await this.db.one<{ password_hash: string; secret_ciphertext: Buffer | null }>(
       `SELECT c.password_hash, t.secret_ciphertext FROM credential c

@@ -2,12 +2,12 @@
 
 A premium, provably fair crypto casino platform, built **sandbox-only**. Demo funds, testnets and simulated chains; there is no real-money code path in this build.
 
-## What is here (Phase 1)
+## What is here (Phases 1 to 4)
 
 | Path | What it is |
 | --- | --- |
-| `apps/web` | Next.js 16 player app: app shell (sidebar, top bar, mobile bottom nav), homepage, casino, provably fair verifier, responsible gambling, design system |
-| `apps/api` | NestJS 12 API: `/health`, `/v1/currencies`, `/v1/fair/verify`, OpenAPI docs at `/docs`, Redis rate limiting, sandbox-only environment guard |
+| `apps/web` | Next.js 16 player app: accounts and security settings, sandbox wallet, nine playable games, bet history, seed management and verifier, responsible-gambling limits and reality checks |
+| `apps/api` | NestJS 12 API: auth, wallet and ledger, game engine (`/v1/games`), seeds, shared Crash room, responsible gambling (`/v1/rg`). Every endpoint is documented at `/docs` |
 | `packages/fair` | Provably fair maths for all games, shared by server and the public verifier |
 | `packages/db` | PostgreSQL schema as plain SQL migrations, migration runner, ledger invariant tests |
 | `packages/ui` | Design tokens (Tailwind v4 theme) and React components |
@@ -34,9 +34,13 @@ API docs: http://localhost:4000/docs
 pnpm test           # needs PostgreSQL and Redis running (pnpm db:up)
 ```
 
+API tests create and reset their own database, `nocta_api_test`, on the same server, so they never touch dev data.
+
 ## Sandbox guardrails
 
 - `PLATFORM_MODE` accepts only `sandbox`; the API refuses to boot otherwise.
 - Mainnet RPC endpoints are refused at boot, and the `network` table rejects non-testnet rows.
 - Sandbox currencies display as tBTC, tETH, tUSDT, tUSDC, tSOL, and every page shows a demo-funds banner.
+- Every bet is settled on the server from the player's committed seed pair; stakes and payouts are ledger postings in the same database transaction.
+- Responsible-gambling limits and breaks are checked by the API before every bet and sandbox deposit.
 - Ledger tables are append-only and every transaction must balance to zero, enforced by PostgreSQL.

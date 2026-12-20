@@ -6,10 +6,12 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/bootstrap.js';
 import { loadEnv } from '../src/config/env.js';
+import { TEST_DATABASE_URL } from './db-url.js';
 
 const env = loadEnv({
   PLATFORM_MODE: 'sandbox',
-  DATABASE_URL: process.env.DATABASE_URL ?? 'postgres://nocta:nocta@localhost:5432/nocta',
+  DATABASE_URL: TEST_DATABASE_URL,
+  CRASH_TICK_MS: '0',
   REDIS_URL: process.env.REDIS_URL ?? 'redis://localhost:6379',
   RATE_LIMIT_PER_MINUTE: '100000',
   APP_ENCRYPTION_KEY: 'cd'.repeat(32),

@@ -44,7 +44,7 @@ export default function HomePage() {
           <Link href="/casino" className="text-sm text-ink-2 hover:text-ink">View all</Link>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {GAMES.slice(0, 6).map((g) => <GameCard key={g.slug} name={g.name} blurb={g.blurb} />)}
+          {GAMES.slice(0, 6).map((g) => <GameCard key={g.slug} slug={g.slug} name={g.name} blurb={g.blurb} />)}
         </div>
       </section>
 

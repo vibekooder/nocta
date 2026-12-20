@@ -6,6 +6,7 @@ import { MailerService } from '../auth/mailer.service.js';
 import { DbService, type Queryable } from '../db/db.service.js';
 import { LedgerService } from '../ledger/ledger.service.js';
 import { RedisService } from '../redis/redis.service.js';
+import { RgService } from '../rg/rg.service.js';
 
 interface Route {
   currency_code: string; network_code: string; decimals: number; display_code: string; network_name: string;
@@ -28,6 +29,7 @@ export class WalletService {
     private readonly auth: AuthService,
     private readonly mailer: MailerService,
     private readonly redis: RedisService,
+    private readonly rg: RgService,
   ) {}
 
   private async route(currency: string, network: string, c: Queryable = this.db.pool): Promise<Route> {
@@ -100,6 +102,7 @@ export class WalletService {
       throw new BadRequestException({ message: `The faucet sends at most ${fromMinor(r.sandbox_max_deposit, r.decimals)} ${r.display_code} at a time`, field: 'amount' });
     }
     if (minor <= 0n) throw new BadRequestException({ message: 'Enter an amount above zero', field: 'amount' });
+    await this.rg.assertCanDeposit(userId, currency, minor);
     const key = `faucet:${userId}:${Math.floor(Date.now() / 3_600_000)}`;
     const used = Number((await this.redis.client.multi().incr(key).expire(key, 3700).exec())?.[0]?.[1] ?? 0);
     if (used > FAUCET_PER_HOUR) throw new HttpException(`The faucet allows ${FAUCET_PER_HOUR} deposits an hour`, HttpStatus.TOO_MANY_REQUESTS);

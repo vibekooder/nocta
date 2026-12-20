@@ -1,5 +1,7 @@
 import { Card } from '@nocta/ui';
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
+import { Seeds } from './seeds';
 import { Verifier } from './verifier';
 
 export const metadata: Metadata = { title: 'Provably fair' };
@@ -27,7 +29,9 @@ export default function FairnessPage() {
           </Card>
         ))}
       </ol>
-      <div className="mt-8"><Verifier /></div>
+      <div className="mt-8"><Seeds /></div>
+      <h2 id="verify" className="mt-10 font-display text-xl font-semibold tracking-tight">Verify an outcome</h2>
+      <div className="mt-4"><Suspense><Verifier /></Suspense></div>
     </div>
   );
 }

@@ -6,6 +6,7 @@ export class ApiError extends Error {
     readonly status: number,
     readonly fields: FieldErrors = {},
     readonly requires2fa = false,
+    readonly code?: string,
   ) {
     super(message);
   }
@@ -35,7 +36,7 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
     for (const i of (data?.issues ?? []) as { path: string; message: string }[]) fields[i.path] ??= i.message;
     if (data?.field) fields[data.field] = data.message;
     const message = typeof data?.message === 'string' ? data.message : res.status >= 500 ? 'Something went wrong. Try again.' : 'Request failed';
-    throw new ApiError(message, res.status, fields, Boolean(data?.requires2fa));
+    throw new ApiError(message, res.status, fields, Boolean(data?.requires2fa), typeof data?.code === 'string' ? data.code : undefined);
   }
   return data as T;
 }

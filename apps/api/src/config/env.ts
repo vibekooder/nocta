@@ -19,6 +19,8 @@ export const EnvSchema = z.object({
   PUBLIC_WEB_URL: z.url().default('http://localhost:3000'),
   /** Simulated chain block time in ms. 0 disables the background ticker (tests drive it by hand). */
   SIM_BLOCK_MS: z.coerce.number().int().min(0).default(3000),
+  /** Crash room tick in ms. 0 disables the background loop (tests drive it by hand). */
+  CRASH_TICK_MS: z.coerce.number().int().min(0).default(200),
   COOKIE_SECURE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
 });
 export type Env = z.infer<typeof EnvSchema>;

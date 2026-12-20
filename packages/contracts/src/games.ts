@@ -1,0 +1,51 @@
+import { z } from 'zod';
+import { amount, currency } from './wallet.js';
+
+const stake = { currency, amount };
+
+export const DiceBetSchema = z.object({
+  ...stake,
+  target: z.number().min(2, 'Target must be 2.00 to 98.00').max(98, 'Target must be 2.00 to 98.00')
+    .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, 'Use at most 2 decimals'),
+  direction: z.enum(['over', 'under']),
+});
+export const LimboBetSchema = z.object({ ...stake, target: z.number().min(1.01, 'Target must be at least 1.01').max(1_000_000, 'Target must be at most 1,000,000') });
+export const CoinflipBetSchema = z.object({ ...stake, side: z.enum(['heads', 'tails']) });
+export const PlinkoBetSchema = z.object({ ...stake, rows: z.number().int().min(8).max(16), risk: z.enum(['low', 'medium', 'high']) });
+export const BaccaratBetSchema = z.object({ ...stake, side: z.enum(['player', 'banker', 'tie']) });
+
+export const RouletteBetItem = z.object({
+  type: z.enum(['straight', 'red', 'black', 'odd', 'even', 'low', 'high', 'dozen', 'column']),
+  value: z.number().int().min(0).max(36).optional(),
+  amount,
+}).superRefine((b, ctx) => {
+  if (b.type === 'straight' && b.value === undefined) ctx.addIssue({ code: 'custom', message: 'Pick a number', path: ['value'] });
+  if ((b.type === 'dozen' || b.type === 'column') && !(b.value && b.value >= 1 && b.value <= 3)) ctx.addIssue({ code: 'custom', message: 'Pick 1, 2 or 3', path: ['value'] });
+});
+export const RouletteBetSchema = z.object({ currency, bets: z.array(RouletteBetItem).min(1, 'Place at least one chip').max(20, 'At most 20 bets per spin') });
+
+export const MinesStartSchema = z.object({ ...stake, mines: z.number().int().min(1).max(24) });
+export const MinesRevealSchema = z.object({ tile: z.number().int().min(0).max(24) });
+export const BlackjackStartSchema = z.object(stake);
+export const BlackjackActionSchema = z.object({ action: z.enum(['hit', 'stand', 'double']) });
+export const CrashBetSchema = z.object({ ...stake, autoCashout: z.number().min(1.01).max(1_000_000).optional() });
+
+export const ClientSeedSchema = z.object({
+  clientSeed: z.string().trim().min(1, 'Enter a client seed').max(64, 'At most 64 characters').regex(/^[\x20-\x7e]+$/, 'Use plain letters, digits and symbols'),
+});
+
+// ---------------- responsible gambling
+export const RgLimitSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.enum(['deposit', 'loss', 'wager']), period: z.enum(['day', 'week', 'month']), currency, amount: amount.nullable() }),
+  z.object({ kind: z.literal('session_minutes'), period: z.literal('session'), minutes: z.number().int().min(10).max(24 * 60).nullable() }),
+]);
+export type RgLimitInput = z.infer<typeof RgLimitSchema>;
+export const RgBreakSchema = z.object({
+  kind: z.enum(['cooling_off', 'self_exclusion']),
+  duration: z.enum(['24h', '7d', '30d', '6m', '1y', '5y', 'permanent']),
+  password: z.string().min(1, 'Enter your password to confirm').max(128),
+}).superRefine((b, ctx) => {
+  const ok = b.kind === 'cooling_off' ? ['24h', '7d', '30d'].includes(b.duration) : ['6m', '1y', '5y', 'permanent'].includes(b.duration);
+  if (!ok) ctx.addIssue({ code: 'custom', message: 'Choose a duration for this kind of break', path: ['duration'] });
+});
+export const RealityCheckSchema = z.object({ minutes: z.union([z.literal(15), z.literal(30), z.literal(60), z.literal(120)]).nullable() });

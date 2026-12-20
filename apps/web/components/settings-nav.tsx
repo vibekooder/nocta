@@ -8,6 +8,7 @@ const TABS = [
   { href: '/settings', label: 'Profile' },
   { href: '/settings/security', label: 'Security' },
   { href: '/settings/verification', label: 'Verification' },
+  { href: '/settings/limits', label: 'Limits' },
 ];
 
 export function SettingsNav() {

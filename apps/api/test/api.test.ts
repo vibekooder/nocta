@@ -5,12 +5,14 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/bootstrap.js';
 import { loadEnv } from '../src/config/env.js';
+import { TEST_DATABASE_URL } from './db-url.js';
 
 const baseEnv = {
   PLATFORM_MODE: 'sandbox',
-  DATABASE_URL: process.env.DATABASE_URL ?? 'postgres://nocta:nocta@localhost:5432/nocta',
+  DATABASE_URL: TEST_DATABASE_URL,
+  CRASH_TICK_MS: '0',
   REDIS_URL: process.env.REDIS_URL ?? 'redis://localhost:6379',
-  RATE_LIMIT_PER_MINUTE: '1000',
+  RATE_LIMIT_PER_MINUTE: '100000',
   APP_ENCRYPTION_KEY: 'ab'.repeat(32),
 };
 
@@ -74,9 +76,15 @@ describe('rate limiting', () => {
     app.useLogger(false);
     await app.init();
     const server = app.getHttpServer();
-    const codes: number[] = [];
-    for (let i = 0; i < 6; i++) codes.push((await request(server).get('/health')).status);
+    // A fresh client address (the API trusts X-Forwarded-For from loopback), so earlier tests do not share this bucket.
+    const ip = `10.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
+    const reads: number[] = [];
+    for (let i = 0; i < 6; i++) reads.push((await request(server).get('/health').set('x-forwarded-for', ip)).status);
+    const writes: number[] = [];
+    const body = { game: 'dice', serverSeed: 'a'.repeat(64), clientSeed: 'x', nonce: 0 };
+    for (let i = 0; i < 6; i++) writes.push((await request(server).post('/v1/fair/verify').set('x-forwarded-for', ip).set('x-nocta-csrf', '1').send(body)).status);
     await app.close();
-    expect(codes).toContain(429);
+    expect(reads).not.toContain(429); // reads get 10x the write budget
+    expect(writes).toContain(429);
   });
 });

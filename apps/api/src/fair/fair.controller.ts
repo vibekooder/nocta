@@ -1,5 +1,5 @@
-import { coinflip, diceRoll, drawCards, hashServerSeed, limboResult, minesLayout, plinko, roulettePocket } from '@nocta/fair';
-import { Body, Controller, HttpCode, Post } from '@nestjs/common';
+import { baccarat, blackjack, coinflip, crashPoint, diceRoll, drawCards, hashServerSeed, limboResult, minesLayout, plinko, pocketColor, roulettePocket, verifyChainLink } from '@nocta/fair';
+import { BadRequestException, Body, Controller, HttpCode, Post } from '@nestjs/common';
 import { ApiBody, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { ZodPipe } from '../common/zod.pipe.js';
@@ -18,6 +18,14 @@ export const VerifySchema = z.discriminatedUnion('game', [
   z.object({ game: z.literal('mines'), mines: z.number().int().min(1).max(24), ...seed }),
   z.object({ game: z.literal('plinko'), rows: z.number().int().min(8).max(16), risk: z.enum(['low', 'medium', 'high']), ...seed }),
   z.object({ game: z.literal('cards'), count: z.number().int().min(1).max(52), ...seed }),
+  z.object({ game: z.literal('baccarat'), ...seed }),
+  z.object({ game: z.literal('blackjack'), actions: z.array(z.enum(['hit', 'stand', 'double'])).max(20).default([]), ...seed }),
+  z.object({
+    game: z.literal('crash'),
+    roundSeed: z.string().regex(/^[0-9a-f]{64}$/i, '64 hex characters').transform((s) => s.toLowerCase()),
+    salt: z.string().min(1).max(128),
+    commitment: z.string().regex(/^[0-9a-f]{64}$/i, '64 hex characters').transform((s) => s.toLowerCase()).optional(),
+  }),
 ]);
 type Verify = z.infer<typeof VerifySchema>;
 
@@ -29,16 +37,26 @@ export class FairController {
   @ApiBody({ description: 'Revealed server seed, client seed, nonce, and the game with its parameters.', schema: { example: { game: 'dice', serverSeed: 'a'.repeat(64), clientSeed: 'my-seed', nonce: 0 } } })
   @ApiOkResponse({ description: 'The outcome recomputed by the server, plus the SHA-256 commitment of the server seed.' })
   verify(@Body(new ZodPipe(VerifySchema)) body: Verify) {
+    if (body.game === 'crash') {
+      // Rounds are played from the start of the chain, so a revealed seed is at most ~20,000 hashes from the commitment.
+      const steps = body.commitment ? verifyChainLink(body.roundSeed, body.commitment, 25_000) : null;
+      return { game: body.game, crashPoint: crashPoint(body.roundSeed, body.salt, EDGE), chainSteps: steps, linksToCommitment: body.commitment ? steps !== null : null };
+    }
     const input = { serverSeed: body.serverSeed, clientSeed: body.clientSeed, nonce: body.nonce };
     const serverSeedHash = hashServerSeed(input.serverSeed);
     switch (body.game) {
       case 'dice': return { game: body.game, serverSeedHash, roll: diceRoll(input) };
       case 'limbo': return { game: body.game, serverSeedHash, result: limboResult(input, EDGE) };
       case 'coinflip': return { game: body.game, serverSeedHash, side: coinflip(input, 'heads', EDGE).side };
-      case 'roulette': return { game: body.game, serverSeedHash, pocket: roulettePocket(input) };
+      case 'roulette': { const pocket = roulettePocket(input); return { game: body.game, serverSeedHash, pocket, color: pocketColor(pocket) }; }
       case 'mines': return { game: body.game, serverSeedHash, mines: minesLayout(input, body.mines) };
       case 'plinko': return { game: body.game, serverSeedHash, ...plinko(input, body.rows, body.risk, EDGE) };
       case 'cards': return { game: body.game, serverSeedHash, cards: drawCards(input, body.count) };
+      case 'baccarat': { const r = baccarat(input, 'player'); return { game: body.game, serverSeedHash, player: r.player, banker: r.banker, playerTotal: r.playerTotal, bankerTotal: r.bankerTotal, winner: r.winner }; }
+      case 'blackjack': {
+        try { const r = blackjack(input, body.actions); return { game: body.game, serverSeedHash, ...r }; }
+        catch (e) { throw new BadRequestException((e as Error).message); }
+      }
     }
   }
 }

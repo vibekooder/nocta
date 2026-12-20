@@ -1,13 +1,14 @@
 'use client';
 
 import {
-  coinflip, diceRoll, drawCards, floats, hashServerSeed, limboResult, minesLayout, plinko, roulettePocket,
-  type PlinkoRisk, type SeedInput,
+  baccarat, blackjack, coinflip, crashPoint, diceRoll, floats, hashServerSeed, limboResult, minesLayout, plinko, pocketColor, roulettePocket,
+  verifyChainLink, type BlackjackAction, type PlinkoRisk, type SeedInput,
 } from '@nocta/fair';
 import { Badge, Button, Card, Input, cn } from '@nocta/ui';
-import { useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
 
-const GAMES = ['dice', 'limbo', 'coinflip', 'roulette', 'mines', 'plinko', 'cards'] as const;
+const GAMES = ['dice', 'limbo', 'coinflip', 'roulette', 'mines', 'plinko', 'blackjack', 'baccarat', 'crash'] as const;
 type Game = (typeof GAMES)[number];
 const EDGE = 0.01;
 const SUIT_SYMBOL = { spades: '♠', hearts: '♥', diamonds: '♦', clubs: '♣' } as const;
@@ -27,6 +28,26 @@ export function Verifier() {
   const [rows, setRows] = useState('12');
   const [risk, setRisk] = useState<PlinkoRisk>('medium');
   const [expectedHash, setExpectedHash] = useState('');
+  const [actions, setActions] = useState('');
+  const [salt, setSalt] = useState('');
+  const [commitment, setCommitment] = useState('');
+  const params = useSearchParams();
+
+  // Prefill from links in bet history, the seeds panel and the crash room.
+  useEffect(() => {
+    const g = params.get('game');
+    if (g && (GAMES as readonly string[]).includes(g)) setGame(g as Game);
+    setServerSeed(params.get('serverSeed') ?? params.get('roundSeed') ?? '');
+    setClientSeed(params.get('clientSeed') ?? '');
+    setNonce(params.get('nonce') ?? '0');
+    setExpectedHash(params.get('hash') ?? '');
+    if (params.get('mines')) setMines(params.get('mines')!);
+    if (params.get('rows')) setRows(params.get('rows')!);
+    if (params.get('risk')) setRisk(params.get('risk') as PlinkoRisk);
+    setActions(params.get('actions') ?? '');
+    setSalt(params.get('salt') ?? '');
+    setCommitment(params.get('commitment') ?? '');
+  }, [params]);
 
   const errors = useMemo(() => {
     const e: Record<string, string> = {};
@@ -35,13 +56,21 @@ export function Verifier() {
     if (!/^\d+$/.test(nonce) || !Number.isSafeInteger(Number(nonce))) e.nonce = 'Whole number, 0 or more.';
     if (game === 'mines' && !(/^\d+$/.test(mines) && +mines >= 1 && +mines <= 24)) e.mines = '1 to 24.';
     if (expectedHash && !/^[0-9a-f]{64}$/i.test(expectedHash)) e.expectedHash = 'Must be 64 hexadecimal characters.';
+    if (game === 'blackjack' && actions && !/^(hit|stand|double)(,(hit|stand|double))*$/.test(actions)) e.actions = 'Comma-separated hit, stand or double.';
+    if (game === 'crash' && commitment && !/^[0-9a-f]{64}$/i.test(commitment)) e.commitment = 'Must be 64 hexadecimal characters.';
     return e;
-  }, [serverSeed, clientSeed, nonce, game, mines, expectedHash]);
+  }, [serverSeed, clientSeed, nonce, game, mines, expectedHash, actions, commitment]);
 
-  const ready = serverSeed && clientSeed && Object.keys(errors).length === 0;
+  const ready = serverSeed && (game === 'crash' ? salt : clientSeed) && Object.keys(errors).length === 0;
 
   const result = useMemo(() => {
     if (!ready) return null;
+    if (game === 'crash') {
+      const seed = serverSeed.toLowerCase();
+      const steps = commitment ? verifyChainLink(seed, commitment.toLowerCase(), 25_000) : null;
+      return { hash: null, floats: [], label: 'Crash point', value: `${crashPoint(seed, salt, EDGE).toFixed(2)}×`,
+        extra: commitment ? (steps === null ? 'Does not hash forward to the commitment' : `Hashes forward to the commitment in ${steps} steps`) : undefined, chainOk: commitment ? steps !== null : null };
+    }
     const input: SeedInput = { serverSeed: serverSeed.toLowerCase(), clientSeed, nonce: Number(nonce) };
     const hash = hashServerSeed(input.serverSeed);
     const base = { hash, floats: floats(input, 4) };
@@ -49,18 +78,30 @@ export function Verifier() {
       case 'dice': return { ...base, label: 'Roll', value: diceRoll(input).toFixed(2) };
       case 'limbo': return { ...base, label: 'Result', value: `${limboResult(input, EDGE).toFixed(2)}×` };
       case 'coinflip': return { ...base, label: 'Side', value: coinflip(input, 'heads', EDGE).side };
-      case 'roulette': return { ...base, label: 'Pocket', value: String(roulettePocket(input)) };
+      case 'roulette': { const p = roulettePocket(input); return { ...base, label: 'Pocket', value: `${p} ${pocketColor(p)}` }; }
       case 'mines': return { ...base, label: 'Mine tiles (0 to 24)', value: minesLayout(input, Number(mines)).join(', ') };
       case 'plinko': {
         const r = plinko(input, Number(rows), risk, EDGE);
         return { ...base, label: 'Bucket and payout', value: `Bucket ${r.bucket} · ${r.multiplier}×`, extra: r.path.join(' ') };
       }
-      case 'cards':
-        return { ...base, label: 'First 6 cards drawn', value: drawCards(input, 6).map((c) => `${c.rank}${SUIT_SYMBOL[c.suit]}`).join('  ') };
+      case 'baccarat': {
+        const r = baccarat(input, 'player');
+        const show = (cs: { rank: string; suit: keyof typeof SUIT_SYMBOL }[]) => cs.map((c) => `${c.rank}${SUIT_SYMBOL[c.suit]}`).join(' ');
+        return { ...base, label: 'Winner', value: r.winner, extra: `Player ${show(r.player)} (${r.playerTotal}) · Banker ${show(r.banker)} (${r.bankerTotal})` };
+      }
+      case 'blackjack': {
+        try {
+          const r = blackjack(input, (actions ? actions.split(',') : []) as BlackjackAction[]);
+          const show = (cs: { rank: string; suit: keyof typeof SUIT_SYMBOL }[]) => cs.map((c) => `${c.rank}${SUIT_SYMBOL[c.suit]}`).join(' ');
+          return { ...base, label: r.status === 'active' ? 'Hand still open' : 'Result', value: r.result ?? 'in play', extra: `You ${show(r.player)} (${r.playerTotal}) · Dealer ${show(r.dealer)} (${r.dealerTotal})` };
+        } catch (err) {
+          return { ...base, label: 'Actions', value: 'invalid', extra: (err as Error).message };
+        }
+      }
     }
-  }, [ready, serverSeed, clientSeed, nonce, game, mines, rows, risk]);
+  }, [ready, serverSeed, clientSeed, nonce, game, mines, rows, risk, actions, salt, commitment]);
 
-  const hashMatches = result && expectedHash ? result.hash === expectedHash.toLowerCase() : null;
+  const hashMatches = result?.hash && expectedHash ? result.hash === expectedHash.toLowerCase() : null;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
@@ -79,14 +120,24 @@ export function Verifier() {
           ))}
         </div>
         <form className="flex flex-col gap-4" onSubmit={(e) => e.preventDefault()}>
-          <Input label="Server seed (revealed)" value={serverSeed} onChange={(e) => setServerSeed(e.target.value.trim())}
+          <Input label={game === 'crash' ? 'Round seed (revealed after the crash)' : 'Server seed (revealed)'} value={serverSeed} onChange={(e) => setServerSeed(e.target.value.trim())}
             placeholder="64 hex characters" spellCheck={false} error={errors.serverSeed} />
-          <Input label="Server seed hash shown before play (optional)" value={expectedHash} onChange={(e) => setExpectedHash(e.target.value.trim())}
-            placeholder="Paste the commitment to check it" spellCheck={false} error={errors.expectedHash} />
-          <div className="grid grid-cols-[1fr_120px] gap-3">
-            <Input label="Client seed" value={clientSeed} onChange={(e) => setClientSeed(e.target.value)} error={errors.clientSeed} />
-            <Input label="Nonce" inputMode="numeric" value={nonce} onChange={(e) => setNonce(e.target.value.trim())} error={errors.nonce} />
-          </div>
+          {game === 'crash' ? (
+            <>
+              <Input label="Salt" value={salt} onChange={(e) => setSalt(e.target.value.trim())} spellCheck={false} />
+              <Input label="Chain commitment (optional)" value={commitment} onChange={(e) => setCommitment(e.target.value.trim())} spellCheck={false} error={errors.commitment} />
+            </>
+          ) : (
+            <>
+              <Input label="Server seed hash shown before play (optional)" value={expectedHash} onChange={(e) => setExpectedHash(e.target.value.trim())}
+                placeholder="Paste the commitment to check it" spellCheck={false} error={errors.expectedHash} />
+              <div className="grid grid-cols-[1fr_120px] gap-3">
+                <Input label="Client seed" value={clientSeed} onChange={(e) => setClientSeed(e.target.value)} error={errors.clientSeed} />
+                <Input label="Nonce" inputMode="numeric" value={nonce} onChange={(e) => setNonce(e.target.value.trim())} error={errors.nonce} />
+              </div>
+            </>
+          )}
+          {game === 'blackjack' && <Input label="Your actions in order (e.g. hit,stand)" value={actions} onChange={(e) => setActions(e.target.value.replace(/\s/g, ''))} error={errors.actions} />}
           {game === 'mines' && <Input label="Mines on board" inputMode="numeric" value={mines} onChange={(e) => setMines(e.target.value.trim())} error={errors.mines} />}
           {game === 'plinko' && (
             <div className="grid grid-cols-2 gap-3">
@@ -119,20 +170,23 @@ export function Verifier() {
               <div className="mt-1 font-mono text-3xl tabular capitalize">{result.value}</div>
               {'extra' in result && result.extra && <div className="mt-1 font-mono text-xs text-ink-3">{result.extra}</div>}
             </div>
-            <div>
+            {result.hash && <div>
               <div className="flex items-center gap-2 text-xs text-ink-2">
                 SHA-256 of server seed
                 {hashMatches === true && <Badge tone="positive">Matches commitment</Badge>}
                 {hashMatches === false && <Badge tone="negative">Does not match</Badge>}
               </div>
               <div className="mt-1 break-all font-mono text-xs text-ink">{result.hash}</div>
-            </div>
-            <div>
+            </div>}
+            {'chainOk' in result && result.chainOk !== null && (
+              <Badge tone={result.chainOk ? 'positive' : 'negative'}>{result.chainOk ? 'Seed is in the committed chain' : 'Seed is not in the committed chain'}</Badge>
+            )}
+            {result.floats.length > 0 && <div>
               <div className="text-xs text-ink-2">First floats from HMAC-SHA256(serverSeed, clientSeed:nonce:0)</div>
               <div className="mt-1 grid grid-cols-2 gap-1 font-mono text-xs text-ink">
                 {result.floats.map((f, i) => <span key={i}>{f.toFixed(10)}</span>)}
               </div>
-            </div>
+            </div>}
           </div>
         )}
       </Card>
