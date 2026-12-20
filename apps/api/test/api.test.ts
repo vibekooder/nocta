@@ -11,6 +11,7 @@ const baseEnv = {
   DATABASE_URL: process.env.DATABASE_URL ?? 'postgres://nocta:nocta@localhost:5432/nocta',
   REDIS_URL: process.env.REDIS_URL ?? 'redis://localhost:6379',
   RATE_LIMIT_PER_MINUTE: '1000',
+  APP_ENCRYPTION_KEY: 'ab'.repeat(32),
 };
 
 describe('environment guard', () => {
@@ -49,17 +50,17 @@ describe('HTTP API', () => {
 
   it('POST /v1/fair/verify matches the shared library', async () => {
     const input = { serverSeed, clientSeed: 'abc', nonce: 7 };
-    const dice = await request(app.getHttpServer()).post('/v1/fair/verify').send({ game: 'dice', ...input }).expect(200);
+    const dice = await request(app.getHttpServer()).post('/v1/fair/verify').set('x-nocta-csrf', '1').send({ game: 'dice', ...input }).expect(200);
     expect(dice.body).toEqual({ game: 'dice', serverSeedHash: hashServerSeed(serverSeed), roll: diceRoll(input) });
-    const mines = await request(app.getHttpServer()).post('/v1/fair/verify').send({ game: 'mines', mines: 5, ...input }).expect(200);
+    const mines = await request(app.getHttpServer()).post('/v1/fair/verify').set('x-nocta-csrf', '1').send({ game: 'mines', mines: 5, ...input }).expect(200);
     expect(mines.body.mines).toEqual(minesLayout(input, 5));
   });
 
   it('rejects invalid input with field-level errors', async () => {
-    const res = await request(app.getHttpServer()).post('/v1/fair/verify').send({ game: 'dice', serverSeed: 'nope', clientSeed: '', nonce: -1 }).expect(400);
+    const res = await request(app.getHttpServer()).post('/v1/fair/verify').set('x-nocta-csrf', '1').send({ game: 'dice', serverSeed: 'nope', clientSeed: '', nonce: -1 }).expect(400);
     const paths = res.body.issues.map((i: { path: string }) => i.path);
     expect(paths).toEqual(expect.arrayContaining(['serverSeed', 'clientSeed', 'nonce']));
-    await request(app.getHttpServer()).post('/v1/fair/verify').send({ game: 'slots', serverSeed, clientSeed: 'a', nonce: 0 }).expect(400);
+    await request(app.getHttpServer()).post('/v1/fair/verify').set('x-nocta-csrf', '1').send({ game: 'slots', serverSeed, clientSeed: 'a', nonce: 0 }).expect(400);
   });
 
   it('serves OpenAPI docs', async () => {

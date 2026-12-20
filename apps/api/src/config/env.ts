@@ -13,6 +13,11 @@ export const EnvSchema = z.object({
   WEB_ORIGIN: z.url().default('http://localhost:3000'),
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(120),
   EVM_SEPOLIA_RPC: z.url().optional(),
+  /** 32-byte hex key used to encrypt 2FA secrets at rest (AES-256-GCM). */
+  APP_ENCRYPTION_KEY: z.string().regex(/^[0-9a-f]{64}$/i, 'APP_ENCRYPTION_KEY must be 64 hex characters (generate with: openssl rand -hex 32)'),
+  /** Public URL of the web app, used in email links. */
+  PUBLIC_WEB_URL: z.url().default('http://localhost:3000'),
+  COOKIE_SECURE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
 });
 export type Env = z.infer<typeof EnvSchema>;
 

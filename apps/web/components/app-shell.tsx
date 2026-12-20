@@ -1,11 +1,13 @@
 'use client';
 
-import { Badge, NoctaLogo, NoctaMark, cn } from '@nocta/ui';
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { NoctaLogo, NoctaMark, cn } from '@nocta/ui';
+import { LayoutDashboard, LogIn, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
-import { NAV } from '@/lib/nav';
+import { ACCOUNT_NAV, NAV, SANDBOX_NAV } from '@/lib/nav';
+import { useSession } from './session-provider';
+import { UserMenu } from './user-menu';
 
 function isActive(pathname: string, href: string) {
   return href === '/' ? pathname === '/' : pathname.startsWith(href);
@@ -14,6 +16,13 @@ function isActive(pathname: string, href: string) {
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
+  const { me } = useSession();
+  const groups = [
+    { title: null, items: NAV },
+    ...(me ? [{ title: 'Account', items: ACCOUNT_NAV }] : []),
+    { title: 'Sandbox', items: SANDBOX_NAV },
+  ];
+  const mobile = [...NAV.slice(0, 3), me ? { href: '/dashboard', label: 'Account', icon: LayoutDashboard } : { href: '/login', label: 'Sign in', icon: LogIn }, NAV[3]];
 
   return (
     <div className="flex min-h-[calc(100dvh-29px)]">
@@ -32,22 +41,28 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
           )}
         </div>
-        <nav className="flex flex-1 flex-col gap-1 p-3" aria-label="Main">
-          {NAV.map(({ href, label, icon: Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              title={collapsed ? label : undefined}
-              aria-current={isActive(pathname, href) ? 'page' : undefined}
-              className={cn(
-                'flex h-10 items-center gap-3 rounded-input px-3 text-sm transition-colors',
-                collapsed && 'justify-center px-0',
-                isActive(pathname, href) ? 'bg-overlay text-ink' : 'text-ink-2 hover:bg-overlay/60 hover:text-ink',
-              )}
-            >
-              <Icon size={18} className={isActive(pathname, href) ? 'text-accent' : undefined} />
-              {!collapsed && label}
-            </Link>
+        <nav className="flex flex-1 flex-col gap-1 overflow-y-auto p-3" aria-label="Main">
+          {groups.map((g) => (
+            <div key={g.title ?? 'main'} className="flex flex-col gap-1">
+              {g.title && !collapsed && <div className="mt-4 px-3 pb-1 text-[11px] font-medium uppercase tracking-wide text-ink-3">{g.title}</div>}
+              {g.title && collapsed && <div className="mx-3 my-3 border-t border-subtle" />}
+              {g.items.map(({ href, label, icon: Icon }) => (
+                <Link
+                  key={href}
+                  href={href}
+                  title={collapsed ? label : undefined}
+                  aria-current={isActive(pathname, href) ? 'page' : undefined}
+                  className={cn(
+                    'flex h-10 items-center gap-3 rounded-input px-3 text-sm transition-colors',
+                    collapsed && 'justify-center px-0',
+                    isActive(pathname, href) ? 'bg-overlay text-ink' : 'text-ink-2 hover:bg-overlay/60 hover:text-ink',
+                  )}
+                >
+                  <Icon size={18} className={isActive(pathname, href) ? 'text-accent' : undefined} />
+                  {!collapsed && label}
+                </Link>
+              ))}
+            </div>
           ))}
         </nav>
         {collapsed && (
@@ -62,7 +77,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-subtle bg-canvas/85 px-4 backdrop-blur md:px-8">
           <Link href="/" className="md:hidden" aria-label="Nocta home"><NoctaLogo /></Link>
           <div className="hidden text-sm text-ink-3 md:block">Premium, provably fair, sandbox build</div>
-          <Badge tone="neutral" title="Sign-in, wallet and balances arrive in Phase 2 and 3">Accounts open in Phase 2</Badge>
+          <UserMenu />
         </header>
 
         <main className="flex-1 px-4 pb-24 pt-6 md:px-8 md:pb-12">{children}</main>
@@ -70,7 +85,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Mobile bottom navigation */}
       <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-subtle bg-raised/95 backdrop-blur md:hidden" aria-label="Main">
-        {NAV.map(({ href, label, icon: Icon }) => (
+        {mobile.map(({ href, label, icon: Icon }) => (
           <Link
             key={href}
             href={href}

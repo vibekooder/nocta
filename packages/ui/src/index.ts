@@ -1,5 +1,5 @@
 export { cn } from './cn';
-export { Button, type ButtonProps } from './button';
+export { Button, buttonClasses, type ButtonProps } from './button';
 export { Card, StatTile } from './card';
 export { Badge } from './badge';
 export { Input, type InputProps } from './input';

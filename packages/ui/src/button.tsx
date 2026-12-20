@@ -16,6 +16,14 @@ const sizes: Record<Size, string> = {
   lg: 'h-12 px-6 text-[15px]',
 };
 
+/** Button styling for elements that are not buttons, such as links. */
+export function buttonClasses({ variant = 'primary', size = 'md', className }: { variant?: Variant; size?: Size; className?: string } = {}) {
+  return cn(
+    'inline-flex items-center justify-center gap-2 rounded-input font-medium transition-colors duration-150',
+    variants[variant], sizes[size], className,
+  );
+}
+
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
   size?: Size;

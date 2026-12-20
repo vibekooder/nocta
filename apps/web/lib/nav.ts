@@ -1,10 +1,19 @@
-import { Dice5, Home, LayoutGrid, LifeBuoy, Palette, ShieldCheck } from 'lucide-react';
+import { Home, LayoutDashboard, LayoutGrid, LifeBuoy, Mail, Palette, Settings, ShieldCheck } from 'lucide-react';
 
 export const NAV = [
   { href: '/', label: 'Home', icon: Home },
   { href: '/casino', label: 'Casino', icon: LayoutGrid },
   { href: '/fairness', label: 'Provably fair', icon: ShieldCheck },
   { href: '/responsible-gambling', label: 'Responsible gambling', icon: LifeBuoy },
+] as const;
+
+export const ACCOUNT_NAV = [
+  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/settings', label: 'Settings', icon: Settings },
+] as const;
+
+export const SANDBOX_NAV = [
+  { href: '/sandbox/mailbox', label: 'Sandbox mailbox', icon: Mail },
   { href: '/design', label: 'Design system', icon: Palette },
 ] as const;
 
@@ -19,5 +28,3 @@ export const GAMES = [
   { slug: 'coinflip', name: 'Coinflip', blurb: 'Heads or tails at 1.98×.' },
   { slug: 'baccarat', name: 'Baccarat', blurb: 'Player, banker or tie.' },
 ] as const;
-
-export { Dice5 };

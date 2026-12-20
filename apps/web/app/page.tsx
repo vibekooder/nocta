@@ -1,4 +1,4 @@
-import { Button, Card } from '@nocta/ui';
+import { Button, Card, buttonClasses } from '@nocta/ui';
 import { LifeBuoy, ShieldCheck, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { GameCard } from '@/components/game-card';
@@ -23,8 +23,8 @@ export default function HomePage() {
           Nine original games, outcomes you can verify, and a wallet built on an auditable ledger. This build runs in sandbox mode with demo funds only.
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
-          <Link href="/fairness"><Button size="lg">Verify an outcome</Button></Link>
-          <Link href="/casino"><Button size="lg" variant="secondary">Browse games</Button></Link>
+          <Link href="/register" className={buttonClasses({ size: 'lg' })}>Create a sandbox account</Link>
+          <Link href="/fairness" className={buttonClasses({ variant: 'secondary', size: 'lg' })}>Verify an outcome</Link>
         </div>
       </section>
 

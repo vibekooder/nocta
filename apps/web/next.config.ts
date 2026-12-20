@@ -6,7 +6,7 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "font-src 'self' data:",
-  `connect-src 'self' ${process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000'} ws://localhost:4000`,
+  "connect-src 'self' ws://localhost:4000",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -16,6 +16,11 @@ const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   transpilePackages: ['@nocta/ui'],
+  // The browser talks only to this origin; /api is proxied to the NestJS API, so the
+  // session cookie is first-party and no CORS is involved.
+  async rewrites() {
+    return [{ source: '/api/:path*', destination: `${process.env.API_INTERNAL_URL ?? 'http://localhost:4000'}/:path*` }];
+  },
   async headers() {
     return [{
       source: '/:path*',
