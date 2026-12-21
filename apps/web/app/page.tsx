@@ -35,7 +35,7 @@ export default function HomePage() {
           <div className="relative mx-auto hidden aspect-square w-full max-w-[380px] md:block" aria-hidden>
             <div className="absolute inset-[8%] rounded-full bg-[radial-gradient(circle_at_50%_40%,#2a1a3f_0%,#0d0a1c_70%)] shadow-[0_0_0_2px_rgba(255,138,31,0.55),0_0_80px_10px_rgba(255,138,31,0.35)]" />
             <div className="absolute inset-[8%] rounded-full [background:conic-gradient(from_0deg,transparent,rgba(255,255,255,0.35),transparent_30%)] animate-[spin_9s_linear_infinite]" />
-            <RaikaMark size={300} className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-[46%] drop-shadow-[0_24px_40px_rgba(0,0,0,0.55)]" />
+            <RaikaMark size={300} className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 drop-shadow-[0_24px_40px_rgba(0,0,0,0.55)]" />
           </div>
         </div>
       </section>
