@@ -1,22 +1,20 @@
-import { Play } from 'lucide-react';
+import { cn } from '@nocta/ui';
 import Link from 'next/link';
-import { GAME_THEME, GameArt } from './game-art';
+import { Art, themeBackground, type ArtName } from './game-art';
 
-export function GameCard({ slug, name, blurb, rtp }: { slug: string; name: string; blurb: string; rtp?: number }) {
-  const tag = GAME_THEME[slug]?.tag ?? 'Original';
+/** Poster tile for a game: flat colour field, oversized 3D object, name set across the foot. */
+export function GameCard({ slug, name, blurb, rtp, className }: { slug: string; name: string; blurb: string; rtp?: number; className?: string }) {
   return (
     <Link href={`/casino/${slug}`} title={blurb}
-      className="group relative block aspect-[4/5] overflow-hidden rounded-card border border-white/10 shadow-lift transition-transform duration-300 ease-[var(--ease-out-soft)] hover:-translate-y-1.5 focus-visible:-translate-y-1.5">
-      <GameArt slug={slug} className="absolute inset-0 size-full transition-transform duration-500 group-hover:scale-[1.06]" />
-      <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/75 via-black/30 to-transparent" />
-      <span className="absolute left-2.5 top-2.5 rounded-full bg-black/35 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white backdrop-blur">{tag}</span>
-      {rtp !== undefined && <span className="absolute right-2.5 top-2.5 rounded-full bg-black/35 px-2 py-0.5 font-mono text-[10px] text-white backdrop-blur">RTP {rtp.toFixed(2)}%</span>}
-      <div className="absolute inset-x-0 bottom-0 p-3">
-        <h3 className="font-display text-base font-bold uppercase leading-none tracking-tight text-white md:text-lg">{name}</h3>
-        <p className="mt-1 line-clamp-1 text-[11px] text-white/75">{blurb}</p>
-      </div>
-      <span className="absolute inset-0 grid place-items-center bg-black/0 opacity-0 transition duration-200 group-hover:bg-black/25 group-hover:opacity-100">
-        <span className="grid size-12 place-items-center rounded-full bg-accent text-accent-ink shadow-glow"><Play size={20} fill="currentColor" /></span>
+      className={cn('group relative isolate block aspect-square overflow-hidden rounded-card shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_14px_30px_-18px_rgb(0_0_0/0.9)] transition-transform duration-300 ease-[var(--ease-out-soft)] hover:-translate-y-1.5 focus-visible:-translate-y-1.5 sm:aspect-[4/5]', className)}
+      style={{ background: themeBackground(slug) }}>
+      <span className="sunburst absolute left-1/2 top-[40%] -z-10 size-[190%] -translate-x-1/2 -translate-y-1/2 text-white/12" aria-hidden />
+      <Art name={slug as ArtName}
+        className="absolute left-1/2 top-[41%] size-[118%] max-w-none -translate-x-1/2 -translate-y-1/2 drop-shadow-[0_18px_18px_rgb(0_0_0/0.35)] transition-transform duration-500 ease-[var(--ease-out-soft)] group-hover:-rotate-6 group-hover:scale-110" />
+      <span className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/55 to-transparent" aria-hidden />
+      <span className="absolute inset-x-0 bottom-0 px-2 pb-3 text-center text-white sm:pb-4">
+        <span className="block font-display text-[clamp(14px,1.25vw,19px)] font-black uppercase leading-none tracking-[-0.03em] [text-shadow:0_2px_0_rgb(0_0_0/0.3)]">{name}</span>
+        {rtp !== undefined && <span className="mt-1.5 block text-[11px] font-medium tabular text-white/80">RTP {rtp.toFixed(2)}%</span>}
       </span>
     </Link>
   );

@@ -1,11 +1,13 @@
 'use client';
 
-import { Badge, Button, Card, cn, buttonClasses } from '@nocta/ui';
+import { Button, Card, cn, buttonClasses } from '@nocta/ui';
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { ShieldCheck } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { parseAmount, useCatalogue, useWallet, verifyHref, walletChanged, type BetLimit, type HistoryRound } from '@/lib/games';
 import { fmt, newIdempotencyKey } from '@/lib/wallet';
+import { Art, GAME_THEME, GameThumb, type ArtName } from '../game-art';
 import { useSession } from '../session-provider';
 
 const CURRENCY_KEY = 'nocta:bet-currency';
@@ -70,41 +72,91 @@ export function useBet(game: string) {
     setAmount(fmt(v, limit.decimals).replace(/,/g, ''));
   };
 
-  return { me, loading, cat, info, limit, wallet, currency, setCurrency, amount, setAmount, stake, stakeError, balance, error, setError, busy, run, adjust, historyKey, refreshHistory: () => setHistoryKey((k) => k + 1) };
+  return { game, me, loading, cat, info, limit, wallet, currency, setCurrency, amount, setAmount, stake, stakeError, balance, error, setError, busy, run, adjust, historyKey, refreshHistory: () => setHistoryKey((k) => k + 1) };
 }
 export type BetState = ReturnType<typeof useBet>;
 
+/** One frame for every game: controls docked to the stage, a fairness bar under both, then the details. */
 export function GamePage({ bet, title, blurb, controls, children, note }: { bet: BetState; title: string; blurb: string; controls: ReactNode; children: ReactNode; note?: ReactNode }) {
+  const theme = GAME_THEME[bet.game]!;
   return (
-    <div className="mx-auto max-w-6xl">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="mx-auto max-w-[1200px]">
+      <div className="overflow-hidden rounded-card bg-raised shadow-lift md:rounded-modal">
+        <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)]">
+          <div className="order-2 min-w-0 p-4 md:p-5 lg:order-1">
+            {!bet.me && !bet.loading ? (
+              <div className="flex h-full flex-col justify-center gap-3 text-center text-sm text-ink-2">
+                <Art name={bet.game as ArtName} className="mx-auto hidden size-40 lg:block" />
+                <p>Sign in to play with sandbox test funds.</p>
+                <Link href={`/login?next=${encodeURIComponent(`/casino/${bet.game}`)}`} className={buttonClasses({ size: 'lg' })}>Sign in</Link>
+                <Link href="/register" className={buttonClasses({ variant: 'secondary' })}>Create an account</Link>
+              </div>
+            ) : controls}
+          </div>
+          <div className="relative isolate order-1 flex min-w-0 min-h-[340px] flex-col justify-center overflow-hidden bg-canvas p-4 md:min-h-[540px] md:p-8 lg:order-2"
+            style={{ backgroundImage: `radial-gradient(90% 80% at 50% 0%, color-mix(in oklab, ${theme.to} 55%, transparent), transparent 75%)` }}>
+            {children}
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 bg-canvas/40 px-4 py-3 text-xs text-ink-3 md:px-5">
+          {bet.info && <span>RTP <b className="font-semibold text-ink">{(100 - bet.info.houseEdge * 100).toFixed(2)}%</b></span>}
+          <span>Test funds only</span>
+          {bet.me ? <FairnessStrip refreshKey={bet.historyKey} /> : <Link href="/fairness" className="ml-auto flex items-center gap-1.5 font-semibold text-ink-2 hover:text-ink"><ShieldCheck size={15} className="text-positive" />Provably fair</Link>}
+        </div>
+      </div>
+      <div className="mt-5 flex items-center gap-4">
+        <GameThumb slug={bet.game} className="size-16 rounded-input" />
         <div>
-          <Link href="/casino" className="text-xs text-ink-3 hover:text-ink">Casino</Link>
-          <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight">{title}</h1>
+          <h1 className="font-display text-2xl font-black tracking-[-0.04em] md:text-3xl">{title}</h1>
           <p className="mt-1 max-w-2xl text-sm text-ink-2">{blurb}</p>
         </div>
-        <div className="flex items-center gap-2">
-          {bet.info && <Badge tone="neutral">RTP {(100 - bet.info.houseEdge * 100).toFixed(2)}%</Badge>}
-          <Badge tone="sandbox">Test funds only</Badge>
-        </div>
       </div>
-      <div className="mt-6 grid gap-4 lg:grid-cols-[320px_1fr]">
-        <Card className="order-2 p-5 lg:order-1">
-          {!bet.me && !bet.loading ? (
-            <div className="flex flex-col gap-3 text-sm text-ink-2">
-              <p>Sign in to play with sandbox test funds.</p>
-              <Link href={`/login?next=${encodeURIComponent(typeof window === 'undefined' ? '/casino' : window.location.pathname)}`} className={buttonClasses({})}>Sign in</Link>
-              <Link href="/register" className={buttonClasses({ variant: 'secondary' })}>Create an account</Link>
-            </div>
-          ) : controls}
-        </Card>
-        <div className="order-1 flex flex-col gap-4 lg:order-2">
-          <Card className="relative overflow-hidden p-5 md:p-6">{children}</Card>
-          {note}
-        </div>
-      </div>
-      {bet.me && <FairnessStrip refreshKey={bet.historyKey} />}
+      {note && <div className="mt-5">{note}</div>}
       {bet.me && bet.info && <RecentBets game={bet.info.code} refreshKey={bet.historyKey} />}
+    </div>
+  );
+}
+
+const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Eases a number to `value` each time `runKey` changes. `done` is false while it is still moving. */
+export function useCountTo(value: number | undefined, runKey: string | undefined, { from = 0, ms = 600 }: { from?: number; ms?: number } = {}) {
+  const [shown, setShown] = useState<number | undefined>(value);
+  const [doneKey, setDoneKey] = useState<string | undefined>(undefined);
+  const start = useRef(from);
+  start.current = from;
+  useEffect(() => {
+    if (value === undefined || !runKey) return;
+    if (reducedMotion()) { setShown(value); setDoneKey(runKey); return; }
+    const t0 = performance.now(); const a = start.current; let raf = 0;
+    const step = (t: number) => {
+      const k = Math.min(1, Math.max(0, (t - t0) / ms));
+      setShown(k === 1 ? value : a + (value - a) * (1 - (1 - k) ** 3));
+      if (k < 1) raf = requestAnimationFrame(step); else setDoneKey(runKey);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [value, runKey, ms]);
+  return { shown, done: runKey !== undefined && doneKey === runKey };
+}
+
+/** True once `ms` have passed since `runKey` last changed; used to hold back a result while it animates. */
+export function useSettled(runKey: string | undefined, ms: number) {
+  const [settled, setSettled] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    if (!runKey) return;
+    const t = setTimeout(() => setSettled(runKey), reducedMotion() ? 0 : ms);
+    return () => clearTimeout(t);
+  }, [runKey, ms]);
+  return runKey !== undefined && settled === runKey;
+}
+
+/** Result line under a stage. Only a net profit gets the win treatment. */
+export function Outcome({ tone, children, runKey }: { tone: 'idle' | 'win' | 'lose' | 'push'; children: ReactNode; runKey?: string }) {
+  return (
+    <div key={runKey} className={cn('mx-auto w-fit rounded-full px-4 py-2 text-center text-sm font-semibold',
+      tone === 'win' ? 'animate-win bg-positive text-[#00281a] shadow-[0_0_44px_-6px_var(--color-positive)]' : tone === 'lose' ? 'bg-black/35 text-ink-2' : 'bg-black/35 text-ink')}>
+      {children}
     </div>
   );
 }
@@ -128,7 +180,7 @@ export function StakeInputs({ bet, disabled }: { bet: BetState; disabled?: boole
     <div className="flex flex-col gap-3">
       <label className="flex flex-col gap-1.5 text-xs font-medium text-ink-2">Currency
         <select value={bet.currency} disabled={disabled} onChange={(e) => bet.setCurrency(e.target.value)}
-          className="h-10 rounded-input border border-subtle bg-overlay px-3 text-sm text-ink disabled:opacity-60">
+          className="h-12 rounded-input border border-subtle bg-canvas/70 px-3 text-sm font-semibold text-ink disabled:opacity-60">
           {currencies.map((l) => {
             const c = bet.wallet?.currencies.find((x) => x.code === l.currency);
             return <option key={l.currency} value={l.currency}>{l.displayCode}{c ? ` · ${fmt(c.available, c.decimals)}` : ''}</option>;
@@ -137,14 +189,13 @@ export function StakeInputs({ bet, disabled }: { bet: BetState; disabled?: boole
       </label>
       <div className="flex flex-col gap-1.5">
         <label htmlFor="stake" className="text-xs font-medium text-ink-2">Bet amount{bet.limit ? ` (${bet.limit.displayCode})` : ''}</label>
-        <div className="flex gap-1.5">
+        <div className={cn('flex h-12 items-center gap-1 rounded-input border bg-canvas/70 pr-1', bet.stakeError ? 'border-negative/60' : 'border-subtle focus-within:border-accent')}>
           <input id="stake" inputMode="decimal" value={bet.amount} disabled={disabled} onChange={(e) => bet.setAmount(e.target.value)}
             aria-invalid={!!bet.stakeError}
-            className={cn('h-10 min-w-0 flex-1 rounded-input border bg-overlay px-3 font-mono text-sm text-ink outline-none disabled:opacity-60',
-              bet.stakeError ? 'border-negative/60' : 'border-subtle focus:border-accent')} />
-          <button type="button" disabled={disabled} onClick={() => bet.adjust('half')} className="h-10 rounded-input border border-subtle bg-overlay px-2.5 text-xs text-ink-2 hover:text-ink disabled:opacity-60">½</button>
-          <button type="button" disabled={disabled} onClick={() => bet.adjust('double')} className="h-10 rounded-input border border-subtle bg-overlay px-2.5 text-xs text-ink-2 hover:text-ink disabled:opacity-60">2×</button>
-          <button type="button" disabled={disabled} onClick={() => bet.adjust('max')} className="h-10 rounded-input border border-subtle bg-overlay px-2.5 text-xs text-ink-2 hover:text-ink disabled:opacity-60">Max</button>
+            className="h-full min-w-0 flex-1 bg-transparent px-3 text-base font-semibold text-ink tabular outline-none disabled:opacity-60" />
+          {([['half', '½', 'Halve bet'], ['double', '2×', 'Double bet'], ['max', 'Max', 'Maximum bet']] as const).map(([f, label, aria]) => (
+            <button key={f} type="button" aria-label={aria} disabled={disabled} onClick={() => bet.adjust(f)} className="h-9 min-w-9 rounded-[9px] bg-overlay px-2.5 text-[13px] font-semibold text-ink-2 hover:bg-hover hover:text-ink disabled:opacity-60">{label}</button>
+          ))}
         </div>
         {bet.stakeError ? <p className="text-xs text-negative">{bet.stakeError}</p> : bet.limit && (
           <p className="text-xs text-ink-3">Bets {fmt(bet.limit.minBet, bet.limit.decimals)} to {fmt(bet.limit.maxBet, bet.limit.decimals)}. Max win {fmt(bet.limit.maxPayout, bet.limit.decimals)} {bet.limit.displayCode}.</p>
@@ -156,7 +207,7 @@ export function StakeInputs({ bet, disabled }: { bet: BetState; disabled?: boole
 
 export function PlaceButton({ bet, label = 'Place bet', disabled, onClick }: { bet: BetState; label?: string; disabled?: boolean; onClick: () => void }) {
   return (
-    <Button type="button" size="lg" loading={bet.busy} disabled={disabled || !!bet.stakeError || !bet.limit} onClick={onClick} className="w-full">
+    <Button type="button" size="lg" loading={bet.busy} disabled={disabled || !!bet.stakeError || !bet.limit} onClick={onClick} className="h-14 w-full text-base">
       {label}
     </Button>
   );
@@ -168,13 +219,11 @@ function FairnessStrip({ refreshKey }: { refreshKey: number }) {
   useEffect(() => { api<{ active: typeof seed }>('/v1/games/seeds').then((r) => setSeed(r.active)).catch(() => undefined); }, [refreshKey]);
   if (!seed) return null;
   return (
-    <Card className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3 text-xs">
-      <span className="font-medium text-ink-2">Provably fair</span>
-      <span className="text-ink-3">Server seed hash <span className="font-mono text-ink">{seed.serverSeedHash.slice(0, 16)}…</span></span>
-      <span className="text-ink-3">Client seed <span className="font-mono text-ink">{seed.clientSeed.length > 20 ? `${seed.clientSeed.slice(0, 20)}…` : seed.clientSeed}</span></span>
-      <span className="text-ink-3">Next nonce <span className="font-mono text-ink">{seed.nonce}</span></span>
-      <Link href="/fairness#seeds" className="ml-auto text-accent hover:underline">Change seeds</Link>
-    </Card>
+    <>
+      <span className="hidden md:inline">Seed hash <span className="font-mono text-ink-2">{seed.serverSeedHash.slice(0, 12)}…</span></span>
+      <span className="hidden md:inline">Next nonce <span className="font-mono text-ink-2">{seed.nonce}</span></span>
+      <Link href="/fairness#seeds" className="ml-auto flex items-center gap-1.5 font-semibold text-ink-2 hover:text-ink"><ShieldCheck size={15} className="text-positive" />Provably fair, change seeds</Link>
+    </>
   );
 }
 
@@ -186,14 +235,14 @@ export function RecentBets({ game, refreshKey }: { game?: string; refreshKey?: n
   return (
     <Card className="mt-4 p-5">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-medium">{game ? 'Your recent bets' : 'All bets'}</h2>
+        <h2 className="font-display text-base font-extrabold tracking-[-0.02em]">{game ? 'Your recent bets' : 'All bets'}</h2>
         {game && <Link href="/bets" className="text-xs text-accent hover:underline">All bets</Link>}
       </div>
       {!rows ? <div className="mt-4 h-10 animate-pulse rounded-input bg-overlay" /> : rows.length === 0 ? (
         <p className="mt-3 text-sm text-ink-2">No bets yet.</p>
       ) : (
         <div className="mt-3 overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full min-w-[600px] text-sm">
             <thead className="text-left text-xs text-ink-3">
               <tr><th className="py-2 font-medium">Game</th><th className="font-medium">Bet</th><th className="font-medium">Multiplier</th><th className="font-medium">Result</th><th className="font-medium">Nonce</th><th className="text-right font-medium">Fairness</th></tr>
             </thead>
@@ -203,7 +252,7 @@ export function RecentBets({ game, refreshKey }: { game?: string; refreshKey?: n
                 const href = verifyHref(r);
                 return (
                   <tr key={r.id} className="border-t border-subtle">
-                    <td className="py-2 capitalize">{r.game}</td>
+                    <td className="py-2.5"><span className="flex items-center gap-2.5 font-semibold capitalize"><GameThumb slug={r.game} className="size-7" />{r.game}</span></td>
                     <td className="font-mono tabular">{fmt(r.stake, r.decimals)} <span className="text-ink-3">{r.displayCode}</span></td>
                     <td className="font-mono tabular">{r.status === 'active' ? '–' : `${(r.multiplier ?? 0).toFixed(2)}×`}</td>
                     <td className={cn('font-mono tabular', r.status === 'active' ? 'text-ink-3' : net > 0n ? 'text-positive' : net < 0n ? 'text-negative' : 'text-ink-2')}>
@@ -230,10 +279,10 @@ export function Segmented<T extends string>({ value, options, onChange, disabled
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-xs font-medium text-ink-2">{label}</span>
-      <div className="grid gap-1 rounded-input border border-subtle bg-overlay p-1" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }} role="radiogroup" aria-label={label}>
+      <div className="grid gap-1 rounded-input bg-canvas/70 p-1" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }} role="radiogroup" aria-label={label}>
         {options.map((o) => (
           <button key={o.value} type="button" role="radio" aria-checked={value === o.value} disabled={disabled} onClick={() => onChange(o.value)}
-            className={cn('h-8 rounded-[4px] text-[13px] capitalize transition-colors disabled:opacity-60', value === o.value ? 'bg-accent text-accent-ink' : 'text-ink-2 hover:text-ink')}>
+            className={cn('h-10 rounded-[9px] text-[13px] font-semibold capitalize transition-colors disabled:opacity-60', value === o.value ? 'bg-hover text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.12)]' : 'text-ink-2 hover:text-ink')}>
             {o.label}
           </button>
         ))}

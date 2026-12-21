@@ -94,7 +94,7 @@ export default function SettingsPage() {
   return (
     <RequireAuth>{(me) => (
       <div className="mx-auto max-w-4xl">
-        <h1 className="mb-6 font-display text-3xl font-semibold tracking-tight">Settings</h1>
+        <h1 className="mb-6 font-display text-3xl font-black tracking-[-0.04em]">Settings</h1>
         <SettingsNav />
         <div className="flex flex-col gap-4"><Profile me={me} /><Password /></div>
       </div>

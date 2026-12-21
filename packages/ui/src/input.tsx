@@ -17,7 +17,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
     <div className={cn('flex flex-col gap-1.5', className)}>
       {label && <label htmlFor={inputId} className="text-xs font-medium text-ink-2">{label}</label>}
       <div className={cn(
-        'flex h-10 items-center rounded-input border bg-overlay px-3 transition-colors focus-within:border-accent',
+        'flex h-11 items-center rounded-input border bg-canvas/70 px-3 transition-colors focus-within:border-accent',
         error ? 'border-negative/60' : 'border-subtle',
       )}>
         <input

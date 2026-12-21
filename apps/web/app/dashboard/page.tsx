@@ -47,7 +47,7 @@ function DashboardView({ me }: { me: Me }) {
     <div className="mx-auto max-w-6xl">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-semibold tracking-tight">Dashboard</h1>
+          <h1 className="font-display text-3xl font-black tracking-[-0.04em]">Dashboard</h1>
           <p className="mt-1 text-sm text-ink-2">{me.username ?? me.email}</p>
         </div>
         <Badge tone="sandbox">Sandbox account</Badge>

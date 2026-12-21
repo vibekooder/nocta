@@ -16,7 +16,7 @@ const TOOLS = [
 export default function ResponsibleGamblingPage() {
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="font-display text-3xl font-semibold tracking-tight">Responsible gambling</h1>
+      <h1 className="font-display text-3xl font-black tracking-[-0.04em]">Responsible gambling</h1>
       <p className="mt-3 text-ink-2">
         Gambling should be entertainment, never a way to make money or escape problems. Raika is for adults 18 and over, or the legal age where you live if higher.
         These controls are enforced on our servers, so they cannot be bypassed from the browser.

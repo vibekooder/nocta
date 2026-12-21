@@ -329,7 +329,7 @@ function WalletView({ me }: { me: Me }) {
     <div className="mx-auto max-w-5xl">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-semibold tracking-tight">Wallet</h1>
+          <h1 className="font-display text-3xl font-black tracking-[-0.04em]">Wallet</h1>
           <p className="mt-1 text-sm text-ink-2">Sandbox test currencies on a simulated chain. Balances come from the ledger.</p>
         </div>
         <Badge tone="sandbox">No real value</Badge>

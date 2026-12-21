@@ -1,42 +1,48 @@
-import { RaikaMark } from '@nocta/ui';
-import { Crown, LifeBuoy, ShieldCheck, Wallet, Zap } from 'lucide-react';
+import { RaikaLogo } from '@nocta/ui';
 import Link from 'next/link';
+import { CrashLive } from '@/components/crash-live';
+import { Art } from '@/components/game-art';
 import { GameCard } from '@/components/game-card';
-import { HeroActions, PromoStrip } from '@/components/home-client';
+import { HeroCopy, PromoStrip } from '@/components/home-client';
 import { LiveBets, WinsTicker } from '@/components/live-feed';
 import { GAMES } from '@/lib/nav';
 
 const PILLARS = [
-  { icon: ShieldCheck, title: 'Provably fair', body: 'Every outcome comes from a committed server seed, your client seed and a nonce. Check any round yourself.' },
-  { icon: Wallet, title: 'Ledger-backed balances', body: 'Balances come from a double-entry ledger that is only ever appended to. Every movement is traceable.' },
-  { icon: LifeBuoy, title: 'Limits you control', body: 'Deposit, loss, wager and session limits, breaks and self-exclusion, enforced on the server.' },
-];
+  { art: 'dice', href: '/fairness', title: 'Check every roll', body: 'Each outcome comes from a committed server seed, your client seed and a nonce. Verify any round yourself.' },
+  { art: 'chip', href: '/wallet', title: 'Every coin accounted for', body: 'Balances come from a double-entry ledger that is only ever added to. You can trace each movement.' },
+  { art: 'gem', href: '/settings/limits', title: 'Limits you control', body: 'Set deposit, loss, wager and session limits, take a break or self-exclude. The server enforces them.' },
+] as const;
+
+const FOOTER = [
+  { title: 'Play', links: [['/casino', 'All games'], ['/promotions', 'Promotions'], ['/rewards', 'VIP club'], ['/affiliate', 'Affiliate']] },
+  { title: 'Trust', links: [['/fairness', 'Provably fair'], ['/responsible-gambling', 'Responsible gambling']] },
+  { title: 'Support', links: [['/help', 'Help centre'], ['/terms', 'Terms'], ['/privacy', 'Privacy']] },
+] as const;
 
 export default function HomePage() {
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-10">
-      <section className="relative isolate overflow-hidden rounded-modal border border-white/10 bg-[#120a06] px-6 py-12 md:px-12 md:py-16">
-        <div className="absolute -right-32 -top-40 -z-10 size-[560px] animate-drift rounded-full bg-accent/35 blur-[120px]" aria-hidden />
-        <div className="absolute -bottom-48 left-1/4 -z-10 size-[420px] animate-drift rounded-full bg-violet/25 blur-[110px] [animation-delay:-6s]" aria-hidden />
-        <div className="absolute inset-0 -z-10 opacity-[0.07] [background-image:radial-gradient(#fff_1px,transparent_1px)] [background-size:22px_22px]" aria-hidden />
-        <div className="grid items-center gap-10 md:grid-cols-[1.2fr_1fr]">
-          <div>
-            <span className="inline-flex items-center gap-2 rounded-full border border-accent/40 bg-accent/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-accent">
-              <Zap size={13} fill="currentColor" /> Sandbox season is live
-            </span>
-            <h1 className="mt-5 font-display text-[33px] font-black uppercase leading-[0.95] sm:text-[44px] tracking-[-0.04em] md:text-[68px]">
-              Nine lives.<br /><span className="text-brand">Nine games.</span><br />Zero guesswork.
+    <div className="mx-auto flex max-w-[1320px] flex-col gap-8 md:gap-10">
+      <section className="relative isolate overflow-hidden rounded-modal bg-[linear-gradient(105deg,#1a1266_0%,#3a1fb8_52%,#7a2bd6_100%)] shadow-[inset_0_1px_0_rgb(255_255_255/0.2)]">
+        <div className="absolute right-[-30%] top-1/2 -z-10 size-[760px] -translate-y-1/2 lg:right-[-4%] lg:size-[1100px]" aria-hidden>
+          <div className="sunburst size-full animate-rays text-white/10" />
+        </div>
+        <div className="absolute right-[-10%] top-1/3 -z-10 size-[300px] rounded-full bg-accent/60 blur-[90px] lg:right-[12%] lg:size-[420px]" aria-hidden />
+        <div className="px-5 pb-68 pt-8 sm:px-8 lg:flex lg:min-h-[440px] lg:max-w-[58%] lg:flex-col lg:justify-center lg:py-12 lg:pl-10 lg:pr-0 xl:pl-12">
+          <HeroCopy>
+            <h1 className="font-display text-[34px] font-black leading-[0.98] tracking-[-0.05em] sm:text-[46px] lg:text-[42px] xl:text-[58px] 2xl:text-[68px]">
+              Nine lives.<br /><span className="text-accent">Nine games.</span><br />Zero guesswork.
             </h1>
-            <p className="mt-6 max-w-lg text-base text-ink-2 md:text-lg">
-              Raika originals with outcomes you can verify, instant sandbox deposits, and VIP rewards from the first bet. Demo funds only in this build.
+            <p className="mt-5 max-w-md text-[15px] leading-relaxed text-white/85 md:text-base">
+              Raika originals with outcomes you can verify and VIP rewards from the first bet. Demo funds only in this build.
             </p>
-            <HeroActions />
-          </div>
-          <div className="relative mx-auto hidden aspect-square w-full max-w-[380px] md:block" aria-hidden>
-            <div className="absolute inset-[8%] rounded-full bg-[radial-gradient(circle_at_50%_40%,#2a1a3f_0%,#0d0a1c_70%)] shadow-[0_0_0_2px_rgba(255,138,31,0.55),0_0_80px_10px_rgba(255,138,31,0.35)]" />
-            <div className="absolute inset-[8%] rounded-full [background:conic-gradient(from_0deg,transparent,rgba(255,255,255,0.35),transparent_30%)] animate-[spin_9s_linear_infinite]" />
-            <RaikaMark size={300} className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 drop-shadow-[0_24px_40px_rgba(0,0,0,0.55)]" />
-          </div>
+          </HeroCopy>
+        </div>
+        <div className="pointer-events-none absolute bottom-0 right-1/2 size-[260px] translate-x-1/2 lg:right-[6%] lg:size-[310px] lg:translate-x-0 xl:right-[5%] xl:size-[430px]" aria-hidden>
+          <Art name="cat" eager className="absolute inset-x-0 -bottom-[6%] w-full drop-shadow-[0_24px_40px_rgb(0_0_0/0.4)]" />
+          <Art name="dice" eager className="absolute -left-[24%] bottom-[2%] w-[38%] animate-float lg:max-xl:hidden drop-shadow-[0_14px_16px_rgb(0_0_0/0.35)]" />
+          <Art name="heads" eager className="absolute -left-[12%] top-[8%] w-[24%] animate-float lg:max-[1400px]:hidden [animation-delay:-3s] drop-shadow-[0_14px_16px_rgb(0_0_0/0.35)]" />
+          <Art name="gem" eager className="absolute -right-[8%] top-0 w-[28%] animate-float [animation-delay:-5s] drop-shadow-[0_14px_16px_rgb(0_0_0/0.35)]" />
+          <Art name="chip" eager className="absolute -right-[10%] bottom-[8%] w-[30%] animate-float [animation-delay:-1.5s] drop-shadow-[0_14px_16px_rgb(0_0_0/0.35)]" />
         </div>
       </section>
 
@@ -44,18 +50,12 @@ export default function HomePage() {
 
       <section>
         <div className="mb-4 flex items-end justify-between">
-          <h2 className="font-display text-xl font-bold uppercase tracking-tight md:text-2xl">Raika originals</h2>
-          <Link href="/casino" className="text-sm font-semibold text-accent hover:text-accent-strong">View all</Link>
+          <h2 className="font-display text-xl font-extrabold tracking-[-0.03em] md:text-2xl">Raika originals</h2>
+          <Link href="/casino" className="rounded-input bg-raised px-3.5 py-2 text-sm font-semibold text-ink-2 hover:bg-overlay hover:text-ink">View all</Link>
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-5 xl:grid-cols-5">
-          {GAMES.map((g) => <GameCard key={g.slug} slug={g.slug} name={g.name} blurb={g.blurb} />)}
-          <Link href="/rewards" className="group relative flex aspect-[4/5] flex-col justify-between overflow-hidden rounded-card border border-accent/40 bg-gradient-to-br from-[#2a1406] to-[#120a06] p-4 shadow-lift transition-transform hover:-translate-y-1.5">
-            <Crown size={30} className="text-accent" />
-            <div>
-              <div className="font-display text-lg font-black uppercase leading-none">VIP club</div>
-              <p className="mt-1.5 text-xs text-ink-2">Rakeback, cashback and level-up rewards.</p>
-            </div>
-          </Link>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4 lg:grid-cols-6">
+          <CrashLive className="col-span-2 aspect-[5/4] md:row-span-2 md:aspect-auto" />
+          {GAMES.filter((g) => g.slug !== 'crash').map((g) => <GameCard key={g.slug} slug={g.slug} name={g.name} blurb={g.blurb} />)}
         </div>
       </section>
 
@@ -64,26 +64,27 @@ export default function HomePage() {
       <LiveBets />
 
       <section className="grid gap-4 md:grid-cols-3">
-        {PILLARS.map(({ icon: Icon, title, body }) => (
-          <div key={title} className="rounded-card border border-subtle bg-raised/70 p-5">
-            <span className="grid size-10 place-items-center rounded-input bg-accent/12 text-accent"><Icon size={20} /></span>
-            <h2 className="mt-4 font-display text-base font-bold uppercase tracking-tight">{title}</h2>
-            <p className="mt-1.5 text-sm text-ink-2">{body}</p>
-          </div>
+        {PILLARS.map(({ art, href, title, body }) => (
+          <Link key={title} href={href} className="group relative overflow-hidden rounded-card bg-raised p-5 pr-28 transition-colors hover:bg-overlay">
+            <Art name={art} className="absolute -right-5 top-1/2 size-32 max-w-none -translate-y-1/2 transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110" />
+            <h2 className="font-display text-base font-extrabold tracking-[-0.02em]">{title}</h2>
+            <p className="mt-2 text-sm leading-relaxed text-ink-2">{body}</p>
+          </Link>
         ))}
       </section>
 
-      <footer className="flex flex-col gap-4 border-t border-subtle pt-6 text-xs text-ink-3 md:flex-row md:items-center md:justify-between">
-        <div className="flex items-center gap-3">
-          <RaikaMark size={22} />
-          <span>18+ only. Gambling can be addictive; play responsibly. Raika does not accept real money in this build.</span>
-        </div>
-        <div className="flex flex-wrap gap-4">
-          <Link href="/responsible-gambling" className="hover:text-ink-2">Responsible gambling</Link>
-          <Link href="/fairness" className="hover:text-ink-2">Provably fair</Link>
-          <Link href="/help" className="hover:text-ink-2">Help</Link>
-          <Link href="/terms" className="hover:text-ink-2">Terms</Link>
-          <Link href="/privacy" className="hover:text-ink-2">Privacy</Link>
+      <footer className="rounded-card bg-raised p-6 md:p-8">
+        <div className="grid grid-cols-2 gap-8 md:grid-cols-[1.6fr_1fr_1fr_1fr]">
+          <div className="col-span-2 md:col-span-1">
+            <RaikaLogo />
+            <p className="mt-4 max-w-xs text-sm leading-relaxed text-ink-2">18+ only. Gambling can be addictive; play responsibly. Raika does not accept real money in this build.</p>
+          </div>
+          {FOOTER.map((c) => (
+            <div key={c.title}>
+              <h2 className="text-sm font-bold">{c.title}</h2>
+              <ul className="mt-3 flex flex-col gap-2.5 text-sm text-ink-2">{c.links.map(([href, label]) => <li key={href}><Link href={href} className="hover:text-ink">{label}</Link></li>)}</ul>
+            </div>
+          ))}
         </div>
       </footer>
     </div>

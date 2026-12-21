@@ -76,7 +76,7 @@ After that, roles are managed on the Staff page. Every admin action is written t
 
 ## Brand
 
-Raika's mark is the face of a white cat with ginger patches (`packages/ui/src/logo.tsx`, `apps/web/public/icon.svg`). The UI uses a deep navy canvas, ginger orange (`#FF8A1F`) as the action colour, Unbounded for display type and Inter for body text. Game tiles use original vector artwork (`apps/web/components/game-art.tsx`). Internal package names (`@nocta/*`), cookies, headers and database names keep the original `nocta` prefix so existing sessions and environments keep working.
+Raika's mark is the face of a white cat with ginger patches (`packages/ui/src/logo.tsx`, `apps/web/public/icon.svg`). The UI uses a deep navy canvas, ginger orange (`#FF8A1F`) as the action colour, Unbounded for display type and Inter for body text. Game tiles, icons and the hero cat are original 3D renders in `apps/web/public/art`, modelled in code in `tools/art/scenes.js`; change a scene and run `tools/art/render.mjs` to regenerate them. Internal package names (`@nocta/*`), cookies, headers and database names keep the original `nocta` prefix so existing sessions and environments keep working.
 
 ## Public sandbox at raika.talutech.ee
 

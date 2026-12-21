@@ -1,7 +1,7 @@
 'use client';
 
 import { Badge, Button, Card, StatTile } from '@nocta/ui';
-import { Crown } from 'lucide-react';
+import { Art } from '@/components/game-art';
 import { useCallback, useEffect, useState } from 'react';
 import { RequireAuth } from '@/components/require-auth';
 import { api, ApiError } from '@/lib/api';
@@ -48,22 +48,22 @@ function RewardsView() {
 
   return (
     <>
-      <Card className="mt-6 p-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+      <Card className="mt-6 overflow-hidden p-6">
+        <div className="-m-6 mb-0 flex flex-wrap items-center justify-between gap-4 bg-gradient-to-br from-[#8b5cff] to-[#4317b8] px-6 py-4 text-white">
           <div className="flex items-center gap-3">
-            <span className="grid size-11 place-items-center rounded-full bg-accent/10 text-accent"><Crown size={20} /></span>
+            <Art name="crown" eager className="-my-4 -ml-4 size-28" />
             <div>
-              <div className="text-xs text-ink-3">Your VIP tier</div>
-              <div className="font-display text-2xl font-semibold" data-testid="vip-tier">{vip.tier.name}</div>
+              <div className="text-xs text-white/80">Your VIP tier</div>
+              <div className="font-display text-2xl font-black tracking-[-0.04em]" data-testid="vip-tier">{vip.tier.name}</div>
             </div>
           </div>
           <div className="text-right text-sm">
-            <div className="text-ink-3">Wagered (USD equivalent)</div>
-            <div className="font-mono text-lg tabular">{usd(vip.wageredUsd)}</div>
+            <div className="text-white/80">Wagered (USD equivalent)</div>
+            <div className="text-lg font-bold tabular">{usd(vip.wageredUsd)}</div>
           </div>
         </div>
         <div className="mt-5">
-          <div className="h-2 overflow-hidden rounded-full bg-overlay" role="progressbar" aria-valuenow={Math.round(vip.progress * 100)} aria-valuemin={0} aria-valuemax={100}>
+          <div className="h-3 overflow-hidden rounded-full bg-canvas" role="progressbar" aria-valuenow={Math.round(vip.progress * 100)} aria-valuemin={0} aria-valuemax={100}>
             <div className="h-full rounded-full bg-accent" style={{ width: `${vip.progress * 100}%` }} />
           </div>
           <p className="mt-2 text-xs text-ink-2">
@@ -145,7 +145,7 @@ export default function RewardsPage() {
       {() => (
         <div className="mx-auto max-w-5xl">
           <div className="flex flex-wrap items-end justify-between gap-3">
-            <h1 className="font-display text-3xl font-semibold tracking-tight">VIP & rewards</h1>
+            <h1 className="font-display text-3xl font-black tracking-[-0.04em]">VIP & rewards</h1>
             <Badge tone="sandbox">Sandbox funds only</Badge>
           </div>
           <p className="mt-2 max-w-2xl text-sm text-ink-2">Your tier rises with the total you wager. Each tier returns a share of the house edge as rakeback, a share of weekly net losses as cashback, and a one-time reward when you reach it.</p>

@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import type { Round } from '@/lib/games';
-import { BetError, GamePage, PlaceButton, Segmented, StakeInputs, useBet } from './kit';
+import { Art } from '../game-art';
+import { BetError, GamePage, Outcome, PlaceButton, Segmented, StakeInputs, useBet } from './kit';
 import { Hand, type CardView } from './playing-card';
 
 export function BaccaratGame() {
@@ -22,19 +23,21 @@ export function BaccaratGame() {
           <PlaceButton bet={bet} label="Deal" onClick={play} />
         </div>
       }>
-      <div className="flex min-h-72 flex-col justify-center gap-6" aria-live="polite">
-        {!o ? <p className="text-center text-sm text-ink-2">Choose a side and deal.</p> : (
+      <div className="flex flex-col items-center justify-center gap-8" aria-live="polite">
+        {!o ? (
           <>
-            <div className="grid gap-6 sm:grid-cols-2">
-              <Hand label="Player" cards={o.player} total={o.playerTotal} />
-              <Hand label="Banker" cards={o.banker} total={o.bankerTotal} />
+            <Art name="baccarat" eager className="size-60 md:size-80" />
+            <Outcome tone="idle">Choose a side and deal</Outcome>
+          </>
+        ) : (
+          <>
+            <div className="grid w-full grid-cols-2 gap-3 md:gap-8">
+              <Hand key={`p${last!.id}`} label="Player" cards={o.player} total={o.playerTotal} />
+              <Hand key={`b${last!.id}`} label="Banker" cards={o.banker} total={o.bankerTotal} />
             </div>
-            <p className="text-center text-sm">
-              <span className="capitalize">{o.winner}</span> {o.winner === 'tie' ? '' : 'wins'} ·{' '}
-              <span className={BigInt(last!.payout) > BigInt(last!.stake) ? 'text-positive' : BigInt(last!.payout) === BigInt(last!.stake) ? 'text-ink-2' : 'text-negative'}>
-                {BigInt(last!.payout) > BigInt(last!.stake) ? `you won ${last!.multiplier?.toFixed(2)}×` : BigInt(last!.payout) === BigInt(last!.stake) ? 'your stake is returned' : 'you lost this hand'}
-              </span>
-            </p>
+            <Outcome runKey={last!.id} tone={BigInt(last!.payout) > BigInt(last!.stake) ? 'win' : BigInt(last!.payout) === BigInt(last!.stake) ? 'push' : 'lose'}>
+              {o.winner === 'tie' ? 'Tie' : o.winner === 'player' ? 'Player wins' : 'Banker wins'}, {BigInt(last!.payout) > BigInt(last!.stake) ? `you won ${last!.multiplier?.toFixed(2)}×` : BigInt(last!.payout) === BigInt(last!.stake) ? 'your stake is returned' : 'you lost this hand'}
+            </Outcome>
           </>
         )}
       </div>

@@ -210,7 +210,7 @@ export default function LimitsPage() {
   return (
     <RequireAuth>{() => (
       <div className="mx-auto max-w-4xl">
-        <h1 className="mb-6 font-display text-3xl font-semibold tracking-tight">Settings</h1>
+        <h1 className="mb-6 font-display text-3xl font-black tracking-[-0.04em]">Settings</h1>
         <SettingsNav />
         <Limits />
       </div>
