@@ -1,3 +1,5 @@
 10049	IGNORE	(Storable and cacheable content) informational for static assets
 10027	IGNORE	(Information disclosure: suspicious comments) minified framework bundles
 10109	IGNORE	(Modern web application) informational
+90005	IGNORE	(Sec-Fetch-Dest missing) request header that browsers send; the ZAP spider omits it
+10031	IGNORE	(User controllable attribute) ?next= is only used through safeNext() and React escapes attributes
