@@ -29,10 +29,10 @@ export function WalletBalance({ className }: { className?: string }) {
   return (
     <Link href="/wallet" className={cn('flex h-9 items-center gap-2 rounded-input border border-subtle bg-overlay px-3 text-sm hover:border-strong', className)}
       title="Sandbox balance from the ledger">
-      <span className="font-mono tabular">{fmt(shown.available, shown.decimals)}</span>
+      <span className="font-semibold tabular">{fmt(shown.available, shown.decimals)}</span>
       <span className="text-xs text-ink-2">{shown.displayCode}</span>
-      {BigInt(shown.bonus) > 0n && <span className="text-xs text-accent" title="Bonus balance, released by wagering">+{fmt(shown.bonus, shown.decimals)} bonus</span>}
-      {held.length > 1 && <span className="text-xs text-ink-3">+{held.length - 1}</span>}
+      {BigInt(shown.bonus) > 0n && <span className="hidden text-xs font-semibold text-accent xl:inline" title="Bonus balance, released by wagering">+{fmt(shown.bonus, shown.decimals)} bonus</span>}
+      {held.length > 1 && <span className="hidden text-xs text-ink-3 sm:inline">+{held.length - 1}</span>}
     </Link>
   );
 }

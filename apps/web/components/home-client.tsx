@@ -1,54 +1,86 @@
 'use client';
 
 import { buttonClasses } from '@nocta/ui';
-import { ArrowRight, Gift } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
+import { Art, type ArtName } from './game-art';
 import { useSession } from './session-provider';
 
-export function HeroActions() {
+interface Vip { tier: { name: string; rakebackPct: number }; next: { name: string; minWagerUsd: number } | null; wageredUsd: number; progress: number }
+const usd = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
+
+/** Hero copy: a pitch for visitors, VIP progress for signed-in players. */
+export function HeroCopy({ children }: { children: ReactNode }) {
   const { me } = useSession();
-  return (
-    <div className="mt-8 flex flex-wrap gap-3">
-      {me ? (
-        <>
-          <Link href="/casino" className={buttonClasses({ size: 'lg' })}>Play now <ArrowRight size={18} /></Link>
-          <Link href="/wallet?tab=deposit" className={buttonClasses({ variant: 'secondary', size: 'lg' })}>Get test funds</Link>
-        </>
-      ) : (
-        <>
+  const [vip, setVip] = useState<Vip | null>(null);
+  useEffect(() => { if (me) api<{ vip: Vip }>('/v1/rewards').then((r) => setVip(r.vip)).catch(() => undefined); }, [me]);
+
+  if (!me) {
+    return (
+      <>
+        {children}
+        <div className="mt-7 flex flex-wrap gap-3">
           <Link href="/register" className={buttonClasses({ size: 'lg' })}>Join Raika <ArrowRight size={18} /></Link>
-          <Link href="/fairness" className={buttonClasses({ variant: 'secondary', size: 'lg' })}>Verify an outcome</Link>
-        </>
+          <Link href="/casino" className={buttonClasses({ variant: 'secondary', size: 'lg' })}>See the games</Link>
+        </div>
+      </>
+    );
+  }
+  return (
+    <>
+      <h1 className="font-display text-[30px] font-black leading-[1.02] tracking-[-0.045em] sm:text-[40px] xl:text-[52px]">
+        Welcome back,<br /><span className="break-words text-accent">{me.username ?? me.email.split('@')[0]}</span>
+      </h1>
+      {vip && (
+        <Link href="/rewards" className="mt-6 block max-w-sm rounded-card bg-black/30 p-4 transition-colors hover:bg-black/40">
+          <span className="flex items-center gap-3">
+            <Art name="crown" className="-my-3 -ml-2 size-14 scale-125" eager />
+            <span className="flex-1"><span className="block font-display text-base font-extrabold tracking-tight">{vip.tier.name}</span><span className="block text-xs text-white/75">{vip.tier.rakebackPct}% rakeback on every bet</span></span>
+            <span className="text-sm font-semibold tabular">{Math.floor(vip.progress * 100)}%</span>
+          </span>
+          <span className="mt-3 block h-2.5 overflow-hidden rounded-full bg-black/40"><span className="block h-full rounded-full bg-gradient-to-r from-accent to-[#ffd23f]" style={{ width: `${Math.max(2, vip.progress * 100)}%` }} /></span>
+          <span className="mt-2 block text-xs text-white/75">{vip.next ? `${usd(Math.max(0, vip.next.minWagerUsd - vip.wageredUsd))} more wagered to ${vip.next.name}` : 'You are at the top tier.'}</span>
+        </Link>
       )}
-    </div>
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Link href="/casino" className={buttonClasses({ size: 'lg' })}>Play now <ArrowRight size={18} /></Link>
+        <Link href="/wallet?tab=deposit" className={buttonClasses({ variant: 'secondary', size: 'lg' })}>Get test funds</Link>
+      </div>
+    </>
   );
 }
 
 interface Promotion { code: string; name: string; kind: 'no_deposit' | 'deposit_match'; matchPct: number | null; amountUsd: number; wageringMultiple: number }
 
-/** Banners for the promotions that are running now, straight from the API. */
+function Banner({ href, art, tint, title, children }: { href: string; art: ArtName; tint: string; title: string; children: ReactNode }) {
+  return (
+    <Link href={href} className={`group relative isolate flex min-h-44 flex-col justify-center overflow-hidden rounded-card bg-gradient-to-br p-5 pr-[42%] text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.3)] md:p-6 md:pr-[42%] ${tint}`}>
+      <span className="sunburst absolute right-[-14%] top-1/2 -z-10 size-[420px] -translate-y-1/2 text-white/10" aria-hidden />
+      <Art name={art} className="absolute -right-6 top-1/2 -z-10 size-56 max-w-none -translate-y-1/2 drop-shadow-[0_16px_18px_rgb(0_0_0/0.35)] transition-transform duration-500 ease-[var(--ease-out-soft)] group-hover:-rotate-6 group-hover:scale-110" />
+      <span className="font-display text-[22px] font-black leading-[1.05] tracking-[-0.04em] [text-shadow:0_2px_0_rgb(0_0_0/0.2)] xl:text-[26px]">{title}</span>
+      <span className="mt-2.5 text-sm font-medium text-white/90">{children}</span>
+    </Link>
+  );
+}
+
+/** Banners for the promotions that are running now, straight from the API, plus the VIP club. */
 export function PromoStrip() {
   const [promos, setPromos] = useState<Promotion[]>([]);
   useEffect(() => { api<Promotion[]>('/v1/promotions').then(setPromos).catch(() => undefined); }, []);
-  if (promos.length === 0) return null;
   return (
-    <section className="grid gap-4 md:grid-cols-2">
+    <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-label="Promotions">
       {promos.slice(0, 2).map((p, i) => (
-        <Link key={p.code} href="/promotions"
-          className={`group relative isolate overflow-hidden rounded-card border border-white/10 p-6 shadow-lift transition-transform hover:-translate-y-1 ${i === 0 ? 'bg-gradient-to-br from-accent to-ember text-accent-ink' : 'bg-gradient-to-br from-[#2b2266] to-[#121033] text-ink'}`}>
-          <Gift size={120} strokeWidth={1.2} className="absolute -bottom-6 -right-4 -z-10 opacity-20 transition-transform duration-500 group-hover:rotate-12" aria-hidden />
-          <div className="text-xs font-bold uppercase tracking-[0.16em] opacity-80">{p.name}</div>
-          <div className="mt-2 font-display text-3xl font-black uppercase leading-none tracking-tight">
-            {p.kind === 'deposit_match' ? `${p.matchPct}% up to $${p.amountUsd}` : `$${p.amountUsd} free`}
-          </div>
-          <div className="mt-3 flex items-center gap-3 text-sm">
-            <span className="rounded-full bg-black/20 px-2.5 py-1 font-mono text-xs font-semibold">{p.code}</span>
-            <span className="opacity-80">{p.wageringMultiple}× wagering · sandbox only</span>
-          </div>
-        </Link>
+        <Banner key={p.code} href="/promotions" art={i === 0 ? 'gift' : 'coinflip'} tint={i === 0 ? 'from-[#2f7bff] to-[#1a2fc0]' : 'from-[#ff9a2e] to-[#e8410f]'}
+          title={p.kind === 'deposit_match' ? `${p.matchPct}% match up to $${p.amountUsd}` : `$${p.amountUsd} to start with`}>
+          Code <b className="rounded-md bg-black/25 px-1.5 py-0.5 font-mono text-[13px]">{p.code}</b>
+          <span className="mt-2 block text-xs text-white/80">{p.wageringMultiple}× wagering, sandbox funds</span>
+        </Banner>
       ))}
+      <Banner href="/rewards" art="crown" tint="from-[#8b5cff] to-[#4317b8]" title="VIP club from bet one">
+        Rakeback, weekly cashback and a reward at every level.
+      </Banner>
     </section>
   );
 }

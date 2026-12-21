@@ -2,9 +2,9 @@
 
 import { PromoCodeSchema } from '@nocta/contracts';
 import { Badge, Button, Card, Input, buttonClasses } from '@nocta/ui';
-import { Gift } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import { Art } from '@/components/game-art';
 import { useSession } from '@/components/session-provider';
 import { api, ApiError } from '@/lib/api';
 import { check, formatDate } from '@/lib/form';
@@ -75,7 +75,7 @@ export default function PromotionsPage() {
   return (
     <div className="mx-auto max-w-5xl">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="font-display text-3xl font-semibold tracking-tight">Promotions</h1>
+        <h1 className="font-display text-3xl font-black tracking-[-0.04em]">Promotions</h1>
         <Badge tone="sandbox">Sandbox bonuses, no real value</Badge>
       </div>
       <p className="mt-2 max-w-2xl text-sm text-ink-2">
@@ -101,10 +101,15 @@ export default function PromotionsPage() {
       <section className="mt-4 grid gap-4 md:grid-cols-2">
         {promos === null ? <div className="h-40 animate-pulse rounded-card bg-overlay md:col-span-2" /> : promos.length === 0 ? (
           <p className="text-sm text-ink-2">No promotions are running right now.</p>
-        ) : promos.map((p) => (
-          <Card key={p.code} className="flex flex-col p-5">
+        ) : promos.map((p, i) => (
+          <Card key={p.code} className="flex flex-col overflow-hidden p-5">
+            <div className={`relative isolate -mx-5 -mt-5 mb-5 flex h-40 items-center overflow-hidden bg-gradient-to-br px-5 text-white ${i % 2 ? 'from-[#ff9a2e] to-[#e8410f]' : 'from-[#2f7bff] to-[#1a2fc0]'}`}>
+              <span className="sunburst absolute -right-20 top-1/2 -z-10 size-[420px] -translate-y-1/2 text-white/10" aria-hidden />
+              <Art name={i % 2 ? 'coinflip' : 'gift'} className="absolute -right-3 top-1/2 -z-10 size-52 max-w-none -translate-y-1/2 drop-shadow-[0_16px_18px_rgb(0_0_0/0.35)]" />
+              <span className="max-w-[55%] font-display text-2xl font-black leading-[1.05] tracking-[-0.04em] md:text-[28px]">{p.kind === 'deposit_match' ? `${p.matchPct}% match up to $${p.amountUsd}` : `$${p.amountUsd} to start with`}</span>
+            </div>
             <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2"><Gift size={16} className="text-accent" /><h2 className="font-medium">{p.name}</h2></div>
+              <h2 className="font-semibold">{p.name}</h2>
               <Badge tone="accent" className="font-mono">{p.code}</Badge>
             </div>
             <p className="mt-2 text-sm">{summary(p)}</p>

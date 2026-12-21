@@ -2,12 +2,12 @@
 
 import { minesMultiplier } from '@nocta/fair';
 import { Button, cn } from '@nocta/ui';
-import { Bomb, Gem } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { walletChanged } from '@/lib/games';
 import { fmt } from '@/lib/wallet';
-import { BetError, GamePage, PlaceButton, StakeInputs, useBet } from './kit';
+import { Art } from '../game-art';
+import { BetError, GamePage, Outcome, PlaceButton, StakeInputs, useBet } from './kit';
 
 interface MinesRound {
   id: string; currency: string; stake: string; payout: string; status: 'active' | 'settled'; mines: number; revealed: number[];
@@ -54,30 +54,27 @@ export function MinesGame() {
         <div className="flex flex-col gap-4">
           <StakeInputs bet={bet} disabled={bet.busy || active} />
           <label className="flex flex-col gap-1.5 text-xs font-medium text-ink-2">Mines
-            <select value={mines} disabled={active} onChange={(e) => setMines(Number(e.target.value))} className="h-10 rounded-input border border-subtle bg-overlay px-3 text-sm text-ink disabled:opacity-60">
+            <select value={mines} disabled={active} onChange={(e) => setMines(Number(e.target.value))} className="h-12 rounded-input border border-subtle bg-canvas/70 px-3 text-sm font-semibold text-ink disabled:opacity-60">
               {Array.from({ length: 24 }, (_, i) => i + 1).map((m) => <option key={m} value={m}>{m}</option>)}
             </select>
           </label>
           {!active && <p className="text-xs text-ink-3">First gem pays {minesMultiplier(mines, 1, edge).toFixed(2)}×, five gems {mines <= 20 ? `${minesMultiplier(mines, 5, edge).toFixed(2)}×` : 'n/a'}.</p>}
           <BetError error={bet.error} />
           {active ? (
-            <Button size="lg" className="w-full" loading={acting} disabled={round!.revealed.length === 0} onClick={() => act('cashout')}>
+            <Button size="lg" className="h-14 w-full text-base" loading={acting} disabled={round!.revealed.length === 0} onClick={() => act('cashout')}>
               {round!.revealed.length === 0 ? 'Open a tile first' : `Cash out ${fmt(cashValue, decimals)}`}
             </Button>
           ) : <PlaceButton bet={bet} label="Start game" onClick={start} />}
         </div>
       }>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-sm" aria-live="polite">
-        {round ? (
-          <>
-            <span className="text-ink-2">Multiplier <span className="font-mono text-ink">{round.multiplier.toFixed(2)}×</span>{active && round.nextMultiplier && <> · next <span className="font-mono text-ink">{round.nextMultiplier.toFixed(2)}×</span></>}</span>
-            {round.status === 'settled' && (BigInt(round.payout) > 0n
-              ? <span className="text-positive">Cashed out {fmt(round.payout, decimals)}</span>
-              : <span className="text-negative">Hit a mine</span>)}
-          </>
-        ) : <span className="text-ink-2">Choose your stake and mines, then start.</span>}
+      <div className="mb-5 flex min-h-9 items-center justify-center" aria-live="polite">
+        {!round ? <Outcome tone="idle">Choose your stake and mines, then start</Outcome>
+          : active ? <Outcome tone="push"><span className="tabular">{round.multiplier.toFixed(2)}×{round.nextMultiplier ? <span className="text-ink-3"> next gem {round.nextMultiplier.toFixed(2)}×</span> : null}</span></Outcome>
+            : BigInt(round.payout) > BigInt(round.stake) ? <Outcome tone="win" runKey={round.id}>Cashed out {fmt(round.payout, decimals)} at {round.multiplier.toFixed(2)}×</Outcome>
+              : BigInt(round.payout) > 0n ? <Outcome tone="push">Cashed out {fmt(round.payout, decimals)}</Outcome>
+                : <Outcome tone="lose">You hit a mine</Outcome>}
       </div>
-      <div className="mx-auto grid max-w-md grid-cols-5 gap-2">
+      <div className="mx-auto grid w-full max-w-[440px] grid-cols-5 gap-2 md:gap-2.5">
         {Array.from({ length: 25 }, (_, i) => {
           const open = round?.revealed.includes(i);
           const mine = round?.status === 'settled' && round.layout?.includes(i);
@@ -85,10 +82,10 @@ export function MinesGame() {
           return (
             <button key={i} type="button" aria-label={`Tile ${i + 1}${open ? ', gem' : mine ? ', mine' : ''}`}
               disabled={!active || open || acting} onClick={() => act('reveal', { tile: i })}
-              className={cn('grid aspect-square place-items-center rounded-lg border transition-colors',
-                open ? 'border-positive/40 bg-positive/15 text-positive' : hit ? 'border-negative bg-negative/25 text-negative' : mine ? 'border-subtle bg-negative/10 text-negative/70'
-                  : active ? 'border-subtle bg-overlay hover:border-accent hover:bg-hover' : 'border-subtle bg-overlay/60')}>
-              {open ? <Gem className="size-6" /> : mine ? <Bomb className="size-6" /> : null}
+              className={cn('relative grid aspect-square place-items-center rounded-input transition-[background-color,transform,filter] duration-150',
+                open ? 'bg-canvas shadow-[inset_0_0_0_2px_rgb(47_227_162/0.35)]' : hit ? 'bg-negative/35 shadow-[inset_0_0_0_2px_var(--color-negative)]' : mine ? 'bg-canvas'
+                  : cn('key-secondary', active ? 'hover:-translate-y-1 hover:brightness-125' : round ? 'opacity-45' : 'opacity-80'))}>
+              {open ? <Art name="gem" eager className="size-full animate-win" /> : mine || hit ? <Art name="bomb" eager className={cn('size-full animate-win', !hit && 'opacity-60')} /> : null}
             </button>
           );
         })}

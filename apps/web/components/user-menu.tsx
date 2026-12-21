@@ -22,12 +22,12 @@ export function UserMenu() {
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
   }, [open]);
 
-  if (loading) return <div className="h-8 w-28 animate-pulse rounded-input bg-overlay" />;
+  if (loading) return <div className="h-11 w-28 animate-pulse rounded-input bg-overlay" />;
   if (!me) {
     return (
       <div className="flex items-center gap-2">
-        <Link href="/login" className={buttonClasses({ variant: 'ghost', size: 'sm' })}>Sign in</Link>
-        <Link href="/register" className={buttonClasses({ size: 'sm' })}>Register</Link>
+        <Link href="/login" className={buttonClasses({ variant: 'ghost', className: 'px-3 sm:px-5' })}>Sign in</Link>
+        <Link href="/register" className={buttonClasses({ className: 'px-4 sm:px-5' })}>Register</Link>
       </div>
     );
   }
@@ -35,13 +35,13 @@ export function UserMenu() {
   return (
     <div className="relative" ref={ref}>
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu"
-        className="flex h-9 items-center gap-2 rounded-input border border-subtle bg-overlay pl-1.5 pr-2.5 text-sm hover:border-strong">
-        <span className="grid size-6 place-items-center rounded-full bg-accent/15 text-[11px] font-semibold uppercase text-accent">{name.slice(0, 1)}</span>
-        <span className="max-w-[140px] truncate">{name}</span>
+        className="flex h-11 items-center gap-2 rounded-input bg-raised pl-1.5 pr-2.5 text-sm font-semibold hover:bg-overlay">
+        <span className="grid size-8 place-items-center rounded-[9px] bg-brand font-display text-xs font-extrabold uppercase text-accent-ink">{name.slice(0, 1)}</span>
+        <span className="hidden max-w-[140px] truncate lg:inline">{name}</span>
         <ChevronDown size={14} className="text-ink-3" />
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 top-11 z-40 w-52 rounded-card border border-subtle bg-overlay p-1.5 shadow-2xl shadow-black/40">
+        <div role="menu" className="absolute right-0 top-13 z-40 w-52 rounded-card bg-overlay p-1.5 shadow-2xl shadow-black/40">
           <div className="truncate px-2.5 py-2 text-xs text-ink-3">{me.email}</div>
           <Link role="menuitem" href="/dashboard" onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-input px-2.5 py-2 text-sm hover:bg-hover"><LayoutDashboard size={15} />Dashboard</Link>
           <Link role="menuitem" href="/settings" onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-input px-2.5 py-2 text-sm hover:bg-hover"><Settings size={15} />Settings</Link>

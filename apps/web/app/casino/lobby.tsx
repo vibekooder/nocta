@@ -28,7 +28,7 @@ export function Lobby() {
   return (
     <>
       <div className="mt-6 flex flex-wrap items-center gap-3">
-        <label className="flex h-11 min-w-56 flex-1 items-center gap-2 rounded-input border border-subtle bg-overlay px-3 focus-within:border-accent md:max-w-sm">
+        <label className="flex h-11 min-w-56 flex-1 items-center gap-2 rounded-input bg-raised px-3.5 ring-accent focus-within:ring-2 md:max-w-sm">
           <Search size={16} className="text-ink-3" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search games" aria-label="Search games"
             className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-ink-3" />
@@ -37,14 +37,14 @@ export function Lobby() {
           {FILTERS.map((f) => (
             <button key={f.id} role="tab" aria-selected={filter === f.id} onClick={() => setFilter(f.id)}
               className={cn('h-11 rounded-input px-4 text-sm font-semibold transition-colors',
-                filter === f.id ? 'bg-accent text-accent-ink' : 'border border-subtle bg-overlay text-ink-2 hover:text-ink')}>
+                filter === f.id ? 'bg-hover text-ink' : 'bg-raised text-ink-2 hover:bg-overlay hover:text-ink')}>
               {f.label}
             </button>
           ))}
         </div>
       </div>
       {list.length === 0 ? <p className="mt-8 text-sm text-ink-2">No games match “{q}”.</p> : (
-        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-5">
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4 xl:grid-cols-5">
           {list.map((g) => {
             const e = edge(g.slug);
             return <GameCard key={g.slug} slug={g.slug} name={g.name} blurb={g.blurb} rtp={e === undefined ? undefined : (1 - e) * 100} />;

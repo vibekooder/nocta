@@ -1,13 +1,14 @@
 'use client';
 
-import { crashMultiplierAt } from '@nocta/fair';
-import { Badge, Button, Card, Input, cn } from '@nocta/ui';
+import { crashMultiplierAt, crashTimeFor } from '@nocta/fair';
+import { Button, Card, Input, cn } from '@nocta/ui';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { walletChanged, type Round } from '@/lib/games';
 import { fmt } from '@/lib/wallet';
-import { BetError, GamePage, StakeInputs, useBet } from './kit';
+import { Art } from '../game-art';
+import { BetError, GamePage, Outcome, StakeInputs, useBet } from './kit';
 
 interface CrashState {
   serverTime: number;
@@ -16,6 +17,33 @@ interface CrashState {
   myBet: Round | null;
   history: { id: string; index: number; crashPoint: number; seed: string }[];
   chain: { commitment: string; salt: string } | null;
+}
+
+/** The climbing curve, drawn from the same growth function the server uses, with the rocket at its tip. */
+function CrashCurve({ multiplier, status }: { multiplier: number; status?: 'betting' | 'running' | 'crashed' }) {
+  const t = crashTimeFor(multiplier);
+  const spanT = Math.max(8000, t * 1.18);
+  const spanM = Math.max(1, (multiplier - 1) * 1.45);
+  const x = (ms: number) => (ms / spanT) * 100;
+  const y = (m: number) => 100 - ((m - 1) / spanM) * 100;
+  const pts = Array.from({ length: 49 }, (_, i) => { const ms = (t * i) / 48; return `${x(ms).toFixed(2)} ${y(i === 48 ? multiplier : Math.max(1, multiplier ** (i / 48))).toFixed(2)}`; });
+  const color = status === 'crashed' ? 'var(--color-negative)' : 'var(--color-accent)';
+  const flying = status === 'running' || status === 'crashed';
+  return (
+    <div className="absolute inset-x-0 bottom-0 top-14 -z-10" aria-hidden>
+      <div className="absolute inset-0 bg-[linear-gradient(rgb(255_255_255/0.05)_1px,transparent_1px)] bg-[length:100%_25%]" />
+      {flying && (
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full">
+          <defs><linearGradient id="crash-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={color} stopOpacity="0.55" /><stop offset="1" stopColor={color} stopOpacity="0.04" /></linearGradient></defs>
+          <path d={`M${pts.join(' L')} L${x(t).toFixed(2)} 100 L0 100Z`} fill="url(#crash-fill)" />
+          <path d={`M${pts.join(' L')}`} fill="none" stroke={color} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        </svg>
+      )}
+      <div className="absolute size-28 md:size-36" style={{ left: `${flying ? x(t) : 2}%`, top: `${flying ? y(multiplier) : 100}%`, transform: 'translate(-24%, -78%)' }}>
+        <Art name={status === 'crashed' ? 'bomb' : 'rocket'} eager className={cn('size-full', status === 'crashed' && 'animate-win')} />
+      </div>
+    </div>
+  );
 }
 
 export function CrashGame() {
@@ -64,11 +92,11 @@ export function CrashGame() {
   let action;
   if (!bet.me) action = null;
   else if (r?.status === 'running' && mine?.status === 'active') {
-    action = <Button size="lg" className="w-full" loading={acting} onClick={cashout}>Cash out {fmt((myStake * BigInt(Math.round(live * 100))) / 100n, decimals)}</Button>;
+    action = <Button size="lg" className="h-14 w-full text-base" loading={acting} onClick={cashout}>Cash out {fmt((myStake * BigInt(Math.round(live * 100))) / 100n, decimals)}</Button>;
   } else if (r?.status === 'betting' && !mine) {
-    action = <Button size="lg" className="w-full" loading={bet.busy} disabled={!!bet.stakeError || !autoValid} onClick={place}>Bet · {countdown.toFixed(1)}s left</Button>;
+    action = <Button size="lg" className="h-14 w-full text-base" loading={bet.busy} disabled={!!bet.stakeError || !autoValid} onClick={place}>Bet · {countdown.toFixed(1)}s left</Button>;
   } else {
-    action = <Button size="lg" className="w-full" disabled>{mine && r?.status === 'betting' ? 'Bet placed' : mine?.status === 'settled' && BigInt(mine.payout) > 0n ? `Cashed out at ${mine.multiplier?.toFixed(2)}×` : 'Wait for the next round'}</Button>;
+    action = <Button size="lg" className="h-14 w-full text-base" disabled>{mine && r?.status === 'betting' ? 'Bet placed' : mine?.status === 'settled' && BigInt(mine.payout) > 0n ? `Cashed out at ${mine.multiplier?.toFixed(2)}×` : 'Wait for the next round'}</Button>;
   }
 
   return (
@@ -109,22 +137,24 @@ export function CrashGame() {
           </Card>
         </div>
       }>
-      <div className="mb-4 flex gap-1.5 overflow-x-auto" aria-label="Past rounds">
+      <div className="absolute inset-x-0 top-0 z-10 flex gap-1.5 overflow-x-auto p-4 [scrollbar-width:none]" aria-label="Past rounds">
         {st?.history.map((h) => (
           <Link key={h.id} href={`/fairness?game=crash&roundSeed=${h.seed}&salt=${st.chain?.salt ?? ''}&commitment=${st.chain?.commitment ?? ''}#verify`}
-            className={cn('shrink-0 rounded-full px-2.5 py-1 font-mono text-xs', h.crashPoint >= 2 ? 'bg-positive/15 text-positive' : 'bg-overlay text-ink-2')}
+            className={cn('shrink-0 rounded-[9px] px-2.5 py-1.5 text-xs font-bold tabular', h.crashPoint >= 2 ? 'bg-positive text-[#00281a]' : 'bg-black/40 text-ink-2')}
             title={`Round ${h.index}: verify`}>
             {h.crashPoint.toFixed(2)}×
           </Link>
         ))}
       </div>
-      <div className="grid min-h-72 place-items-center text-center" aria-live="polite">
-        <div>
-          <div className={cn('font-mono text-7xl tabular', r?.status === 'crashed' ? 'text-negative' : r?.status === 'running' ? 'text-ink' : 'text-ink-3')}>{live.toFixed(2)}×</div>
-          <div className="mt-3 text-sm text-ink-2">
-            {!r ? 'Waiting for the room to open…' : r.status === 'betting' ? `Next round starts in ${countdown.toFixed(1)}s` : r.status === 'running' ? `Round ${r.index}` : `Crashed at ${r.crashPoint!.toFixed(2)}×`}
-          </div>
-          {r?.status === 'crashed' && <Badge tone="neutral" className="mt-3">Seed revealed</Badge>}
+      <CrashCurve multiplier={live} status={r?.status} />
+      <div className="pointer-events-none relative text-center" aria-live={r?.status === 'running' ? 'off' : 'polite'}>
+        <div className={cn('font-display text-[clamp(52px,9vw,120px)] font-black leading-none tracking-[-0.06em] tabular [text-shadow:0_4px_30px_rgb(9_11_32/0.8)]', r?.status === 'crashed' ? 'text-negative' : 'text-ink')}>
+          {r?.status === 'betting' ? `${countdown.toFixed(1)}s` : `${live.toFixed(2)}×`}
+        </div>
+        <div className="mt-5">
+          <Outcome tone={r?.status === 'crashed' ? 'lose' : 'idle'}>
+            {!r ? 'Waiting for the room to open' : r.status === 'betting' ? 'Place your bets' : r.status === 'running' ? `Round ${r.index}` : `Crashed at ${r.crashPoint!.toFixed(2)}×`}
+          </Outcome>
         </div>
       </div>
     </GamePage>

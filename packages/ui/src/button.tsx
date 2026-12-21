@@ -5,21 +5,21 @@ type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 type Size = 'sm' | 'md' | 'lg';
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-accent text-accent-ink font-semibold shadow-[0_6px_22px_-8px_rgb(255_138_31/0.7)] hover:bg-accent-strong hover:shadow-glow active:translate-y-px',
-  secondary: 'bg-overlay text-ink border border-subtle hover:bg-hover hover:border-strong active:translate-y-px',
+  primary: 'key-primary text-accent-ink font-bold hover:brightness-110 active:translate-y-px active:brightness-95',
+  secondary: 'key-secondary text-ink font-semibold hover:brightness-125 active:translate-y-px',
   ghost: 'text-ink-2 hover:text-ink hover:bg-overlay',
   danger: 'bg-negative/15 text-negative border border-negative/30 hover:bg-negative/25',
 };
 const sizes: Record<Size, string> = {
-  sm: 'h-8 px-3 text-[13px]',
-  md: 'h-10 px-4 text-sm',
-  lg: 'h-12 px-7 text-[15px]',
+  sm: 'h-9 px-3.5 text-[13px]',
+  md: 'h-11 px-5 text-sm',
+  lg: 'h-13 px-7 text-[15px]',
 };
 
 /** Button styling for elements that are not buttons, such as links. */
 export function buttonClasses({ variant = 'primary', size = 'md', className }: { variant?: Variant; size?: Size; className?: string } = {}) {
   return cn(
-    'inline-flex items-center justify-center gap-2 rounded-input font-medium transition-[background-color,border-color,box-shadow,transform,color] duration-150',
+    'inline-flex items-center justify-center gap-2 rounded-input font-medium transition-[background-color,border-color,box-shadow,transform,color,filter] duration-150',
     variants[variant], sizes[size], className,
   );
 }
@@ -39,7 +39,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-input font-medium transition-[background-color,border-color,box-shadow,transform,color] duration-150',
+        'inline-flex items-center justify-center gap-2 rounded-input font-medium transition-[background-color,border-color,box-shadow,transform,color,filter] duration-150',
         'disabled:cursor-not-allowed disabled:opacity-50',
         variants[variant], sizes[size], className,
       )}

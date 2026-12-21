@@ -104,7 +104,7 @@ export function Verifier() {
   const hashMatches = result?.hash && expectedHash ? result.hash === expectedHash.toLowerCase() : null;
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <Card className="p-5">
         <div className="mb-4 flex flex-wrap gap-1.5" role="tablist" aria-label="Game">
           {GAMES.map((g) => (
@@ -131,7 +131,7 @@ export function Verifier() {
             <>
               <Input label="Server seed hash shown before play (optional)" value={expectedHash} onChange={(e) => setExpectedHash(e.target.value.trim())}
                 placeholder="Paste the commitment to check it" spellCheck={false} error={errors.expectedHash} />
-              <div className="grid grid-cols-[1fr_120px] gap-3">
+              <div className="grid grid-cols-[minmax(0,1fr)_96px] gap-3">
                 <Input label="Client seed" value={clientSeed} onChange={(e) => setClientSeed(e.target.value)} error={errors.clientSeed} />
                 <Input label="Nonce" inputMode="numeric" value={nonce} onChange={(e) => setNonce(e.target.value.trim())} error={errors.nonce} />
               </div>

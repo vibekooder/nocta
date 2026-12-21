@@ -4,9 +4,9 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = { title: 'Design system' };
 
 const COLORS = [
-  ['canvas', '#0B0D10'], ['raised', '#12151A'], ['overlay', '#1A1E25'], ['subtle', '#242932'],
-  ['ink', '#F2F4F7'], ['ink-2', '#9AA3AF'], ['accent', '#C8A76A'], ['positive', '#3CCB8F'],
-  ['negative', '#F0616D'], ['info', '#6FA8FF'], ['sandbox', '#E5B84B'],
+  ['canvas', '#090B20'], ['raised', '#12152F'], ['overlay', '#1B1F45'], ['hover', '#272C5E'], ['subtle', '#242958'],
+  ['ink', '#F5F6FF'], ['ink-2', '#B3B8E0'], ['accent', '#FF8A1F'], ['positive', '#2FE3A2'],
+  ['negative', '#FF4D6D'], ['info', '#5CC0FF'], ['sandbox', '#F5D742'],
 ] as const;
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -21,7 +21,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 export default function DesignPage() {
   return (
     <div className="mx-auto max-w-5xl">
-      <h1 className="font-display text-3xl font-semibold tracking-tight">Design system</h1>
+      <h1 className="font-display text-3xl font-black tracking-[-0.04em]">Design system</h1>
       <p className="mt-2 text-sm text-ink-2">Tokens and components from <code className="font-mono text-ink">@nocta/ui</code>.</p>
 
       <Section title="Brand">

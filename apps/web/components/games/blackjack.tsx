@@ -5,7 +5,8 @@ import { useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { walletChanged } from '@/lib/games';
 import { fmt } from '@/lib/wallet';
-import { BetError, GamePage, PlaceButton, StakeInputs, useBet } from './kit';
+import { Art } from '../game-art';
+import { BetError, GamePage, Outcome, PlaceButton, StakeInputs, useBet } from './kit';
 import { Hand, type CardView } from './playing-card';
 
 interface BjRound {
@@ -52,23 +53,30 @@ export function BlackjackGame() {
           <BetError error={bet.error} />
           {active ? (
             <div className="grid grid-cols-3 gap-2">
-              <Button variant="secondary" loading={acting} disabled={!round!.allowed.includes('hit')} onClick={() => act('hit')}>Hit</Button>
-              <Button variant="secondary" loading={acting} disabled={!round!.allowed.includes('stand')} onClick={() => act('stand')}>Stand</Button>
-              <Button variant="secondary" loading={acting} disabled={!round!.allowed.includes('double')} onClick={() => act('double')}>Double</Button>
+              <Button variant="secondary" size="lg" className="px-2" loading={acting} disabled={!round!.allowed.includes('hit')} onClick={() => act('hit')}>Hit</Button>
+              <Button variant="secondary" size="lg" className="px-2" loading={acting} disabled={!round!.allowed.includes('stand')} onClick={() => act('stand')}>Stand</Button>
+              <Button variant="secondary" size="lg" className="px-2" loading={acting} disabled={!round!.allowed.includes('double')} onClick={() => act('double')}>Double</Button>
             </div>
           ) : <PlaceButton bet={bet} label="Deal" onClick={deal} />}
         </div>
       }>
-      <div className="flex min-h-80 flex-col justify-center gap-8" aria-live="polite">
-        {!round ? <p className="text-center text-sm text-ink-2">Set your stake and deal.</p> : (
+      <div className="flex flex-col items-center justify-center gap-6 md:gap-8" aria-live="polite">
+        {!round ? (
           <>
-            <Hand label="Dealer" cards={round.dealer} total={active ? undefined : round.dealerTotal} hideSecond={active} />
-            <Hand label={`You${round.doubled ? ' (doubled)' : ''}`} cards={round.player} total={`${round.playerSoft && round.playerTotal < 21 ? 'soft ' : ''}${round.playerTotal}`} />
-            {round.result && (
-              <p className={round.result === 'lose' ? 'text-negative' : round.result === 'push' ? 'text-ink-2' : 'text-positive'}>
-                {RESULT[round.result]}{BigInt(round.payout) > 0n ? ` · returned ${fmt(round.payout, decimals)}` : ''}
-              </p>
-            )}
+            <Art name="blackjack" eager className="size-60 md:size-80" />
+            <Outcome tone="idle">Set your stake and deal</Outcome>
+          </>
+        ) : (
+          <>
+            <Hand key={`d${round.id}`} label="Dealer" cards={round.dealer} total={active ? undefined : round.dealerTotal} hideSecond={active} />
+            <div className="min-h-9">
+              {round.result ? (
+                <Outcome runKey={round.id} tone={round.result === 'lose' ? 'lose' : round.result === 'push' ? 'push' : 'win'}>
+                  {RESULT[round.result]}{BigInt(round.payout) > 0n ? `, returned ${fmt(round.payout, decimals)}` : ''}
+                </Outcome>
+              ) : <Outcome tone="idle">Blackjack pays 3:2</Outcome>}
+            </div>
+            <Hand key={`p${round.id}`} label={`You${round.doubled ? ' (doubled)' : ''}`} cards={round.player} total={`${round.playerSoft && round.playerTotal < 21 ? 'soft ' : ''}${round.playerTotal}`} />
           </>
         )}
       </div>

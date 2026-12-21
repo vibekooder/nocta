@@ -1,15 +1,15 @@
 /* Raika design tokens for Tailwind CSS v4. Import after "tailwindcss" in an app stylesheet. */
 @theme {
-  --color-canvas: #070817;
-  --color-raised: #0e1029;
-  --color-overlay: #161937;
-  --color-hover: #1e2246;
-  --color-subtle: #22264d;
-  --color-strong: #353a6e;
+  --color-canvas: #090b20;
+  --color-raised: #12152f;
+  --color-overlay: #1b1f45;
+  --color-hover: #272c5e;
+  --color-subtle: #242958;
+  --color-strong: #3d4384;
 
   --color-ink: #f5f6ff;
-  --color-ink-2: #a5aad6;
-  --color-ink-3: #6e739f;
+  --color-ink-2: #b3b8e0;
+  --color-ink-3: #8087b8;
 
   /* Ginger: the action colour, from the Raika cat's orange coat. */
   --color-accent: #ff8a1f;
@@ -30,8 +30,8 @@
   --font-display: "Unbounded Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
 
-  --radius-input: 10px;
-  --radius-card: 16px;
+  --radius-input: 12px;
+  --radius-card: 18px;
   --radius-modal: 24px;
 
   --shadow-glow: 0 0 0 1px rgb(255 138 31 / 0.45), 0 8px 28px -6px rgb(255 138 31 / 0.5);
@@ -41,6 +41,10 @@
 
   --animate-drift: drift 18s ease-in-out infinite alternate;
   --animate-marquee: marquee 40s linear infinite;
+  --animate-float: float 7s ease-in-out infinite;
+  --animate-rays: spin 90s linear infinite;
+  --animate-win: win 0.5s cubic-bezier(0.2, 1.6, 0.4, 1);
+  --animate-deal: deal 0.4s var(--ease-out-soft) backwards;
   --animate-pop: pop 0.45s var(--ease-out-soft);
 
   @keyframes drift {
@@ -50,6 +54,18 @@
   @keyframes marquee {
     from { transform: translateX(0); }
     to { transform: translateX(-50%); }
+  }
+  @keyframes float {
+    0%, 100% { translate: 0 0; rotate: 0deg; }
+    50% { translate: 0 -14px; rotate: 5deg; }
+  }
+  @keyframes win {
+    0% { opacity: 0; scale: 0.6; }
+    100% { opacity: 1; scale: 1; }
+  }
+  @keyframes deal {
+    0% { opacity: 0; transform: translate(60px, -70px) rotate(14deg); }
+    100% { opacity: 1; transform: none; }
   }
   @keyframes pop {
     0% { opacity: 0; transform: translateY(-6px) scale(0.98); }
@@ -73,12 +89,27 @@
   backdrop-filter: blur(12px);
 }
 
+/* Chunky action key: lit top edge, solid lower lip that compresses on press. */
+@utility key-primary {
+  background: linear-gradient(180deg, #ffa63d 0%, var(--color-accent) 55%, #ff7612 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45), inset 0 -3px 0 rgb(150 50 0 / 0.45), 0 10px 24px -12px rgb(255 118 18 / 0.8);
+}
+@utility key-secondary {
+  background: linear-gradient(180deg, #30366f 0%, var(--color-hover) 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), inset 0 -3px 0 rgb(0 0 0 / 0.28);
+}
+
+/* Slow sunburst used behind artwork. Colour comes from currentColor. */
+@utility sunburst {
+  background: repeating-conic-gradient(currentColor 0deg 7deg, transparent 7deg 18deg);
+  mask-image: radial-gradient(circle, #000 0%, transparent 68%);
+}
+
 @layer base {
   html { color-scheme: dark; }
   body {
     background:
-      radial-gradient(1200px 600px at 85% -10%, rgb(255 138 31 / 0.12), transparent 60%),
-      radial-gradient(900px 500px at -10% 10%, rgb(107 92 255 / 0.1), transparent 60%),
+      radial-gradient(1100px 620px at 70% -12%, rgb(107 92 255 / 0.16), transparent 62%),
       var(--color-canvas);
     background-attachment: fixed;
     color: var(--color-ink);
@@ -87,9 +118,23 @@
     -webkit-font-smoothing: antialiased;
   }
   :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { appearance: none; }
   .tabular { font-variant-numeric: tabular-nums; }
   ::selection { background: rgb(255 138 31 / 0.35); }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
   }
+}
+
+/* Range input drawn as a chunky key riding a custom track (see the Dice game). */
+@layer components {
+  .slider-key { appearance: none; background: transparent; cursor: grab; }
+  .slider-key:active { cursor: grabbing; }
+  .slider-key::-webkit-slider-runnable-track { height: 100%; background: transparent; }
+  .slider-key::-webkit-slider-thumb {
+    appearance: none; width: 34px; height: 34px; margin-top: -9px; border: 0; border-radius: 11px;
+    background: linear-gradient(180deg, #ffb255, var(--color-accent) 60%, #ff7612);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), inset 0 -3px 0 rgb(150 50 0 / 0.45), 0 6px 14px rgb(0 0 0 / 0.45);
+  }
+  .slider-key::-moz-range-thumb { width: 34px; height: 34px; border: 0; border-radius: 11px; background: linear-gradient(180deg, #ffb255, var(--color-accent) 60%, #ff7612); }
 }
