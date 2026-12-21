@@ -31,13 +31,21 @@ import { AffiliateService } from './rewards/affiliate.service.js';
 import { BonusService } from './rewards/bonus.service.js';
 import { RewardsController, RewardsPublicController } from './rewards/rewards.controller.js';
 import { RewardsService } from './rewards/rewards.service.js';
+import { AdminAuthController, AdminController } from './admin/admin.controller.js';
+import { AdminAuthService } from './admin/admin-auth.service.js';
+import { AdminGuard } from './admin/admin.guard.js';
+import { AdminService } from './admin/admin.service.js';
+import { AuditService } from './admin/audit.service.js';
+import { HelpController, SupportController } from './support/support.controller.js';
+import { SupportService } from './support/support.service.js';
 
 @Module({})
 export class AppModule {
   static forRoot(env: Env): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, CurrenciesController, FairController, AuthController, MeController, WalletController, RgController, GamesPublicController, GamesController, RewardsPublicController, RewardsController, env.SANDBOX_TOOLS === 'account' ? DevAccountController : DevController],
+      controllers: [HealthController, CurrenciesController, FairController, AuthController, MeController, WalletController, RgController, GamesPublicController, GamesController, RewardsPublicController, RewardsController, env.SANDBOX_TOOLS === 'account' ? DevAccountController : DevController,
+        AdminAuthController, AdminController, HelpController, SupportController],
       providers: [
         { provide: ENV, useValue: env },
         DbService,
@@ -57,6 +65,11 @@ export class AppModule {
         RewardsService,
         BonusService,
         AffiliateService,
+        AuditService,
+        AdminAuthService,
+        AdminService,
+        AdminGuard,
+        SupportService,
         SessionGuard,
         RateLimitGuard,
         CsrfGuard,

@@ -57,7 +57,7 @@ export function RaikaLogo({ className, size = 30 }: { className?: string; size?:
     <span className={cn('inline-flex items-center gap-2', className)}>
       <RaikaMark size={size} />
       <span className="font-display text-[19px] font-extrabold lowercase leading-none tracking-[-0.04em] text-ink">
-        raika<span className="text-accent">.vip</span>
+        raika<span className="text-accent">.wtf</span>
       </span>
     </span>
   );

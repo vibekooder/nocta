@@ -13,6 +13,8 @@ export const EnvSchema = z.object({
   API_HOST: z.string().default('127.0.0.1'),
   API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   WEB_ORIGIN: z.url().default('http://localhost:3000'),
+  /** Origin of the separate admin app. Admin routes accept writes only from here. */
+  ADMIN_ORIGIN: z.url().default('http://localhost:3002'),
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(120),
   EVM_SEPOLIA_RPC: z.url().optional(),
   /** 32-byte hex key used to encrypt 2FA secrets at rest (AES-256-GCM). */

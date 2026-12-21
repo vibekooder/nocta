@@ -1,4 +1,4 @@
-# Raika (raika.vip)
+# Raika (raika.wtf)
 
 A premium, provably fair crypto casino platform, built **sandbox-only**. Demo funds, testnets and simulated chains; there is no real-money code path in this build.
 

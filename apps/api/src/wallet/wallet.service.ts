@@ -213,8 +213,10 @@ export class WalletService {
     });
   }
 
-  async approveWithdrawal(id: string) {
-    const rows = await this.db.query(`UPDATE withdrawal_request SET status = 'approved', review_note = 'Approved in sandbox', updated_at = now() WHERE id = $1 AND status = 'review' RETURNING id`, [id]);
+  async approveWithdrawal(id: string, reviewerId: string | null = null, note = 'Approved in sandbox', c: Queryable = this.db.pool) {
+    const rows = await this.db.query(
+      `UPDATE withdrawal_request SET status = 'approved', review_note = $2, reviewed_by = $3, updated_at = now()
+        WHERE id = $1 AND status = 'review' RETURNING id`, [id, note, reviewerId], c);
     if (rows.length === 0) throw new ConflictException('Only withdrawals in review can be approved');
   }
 

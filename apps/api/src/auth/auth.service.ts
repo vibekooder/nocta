@@ -253,7 +253,7 @@ export class AuthService {
     return { required: true, ok: await this.checkSecondFactor(userId, row.secret_ciphertext, code) };
   }
 
-  private async checkSecondFactor(userId: string, ciphertext: Buffer, code: string): Promise<boolean> {
+  async checkSecondFactor(userId: string, ciphertext: Buffer, code: string): Promise<boolean> {
     const clean = code.replace(/\s/g, '').toLowerCase();
     if (/^\d{6}$/.test(clean)) {
       const totp = this.totp(decrypt(ciphertext, this.env.APP_ENCRYPTION_KEY), 'x');
