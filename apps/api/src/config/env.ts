@@ -16,7 +16,15 @@ export const EnvSchema = z.object({
   /** Origin of the separate admin app. Admin routes accept writes only from here. */
   ADMIN_ORIGIN: z.url().default('http://localhost:3002'),
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(120),
-  EVM_SEPOLIA_RPC: z.url().optional(),
+  /** Sepolia JSON-RPC endpoint for the watch-only deposit watcher. Must answer chain id 11155111. */
+  EVM_SEPOLIA_RPC: z.url().default('https://ethereum-sepolia-rpc.publicnode.com'),
+  /**
+   * Extended PUBLIC key (xpub at m/44'/60'/0'/0) for Sepolia deposit addresses. Unset = Sepolia
+   * deposits stay off. A key that carries a private key is refused at start-up.
+   */
+  SEPOLIA_XPUB: z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? undefined : v), z.string().trim().min(1).optional()),
+  /** How often the Sepolia watcher polls, in ms. 0 disables the timer (tests drive it by hand). */
+  SEPOLIA_POLL_MS: z.coerce.number().int().min(0).default(15000),
   /** 32-byte hex key used to encrypt 2FA secrets at rest (AES-256-GCM). */
   APP_ENCRYPTION_KEY: z.string().regex(/^[0-9a-f]{64}$/i, 'APP_ENCRYPTION_KEY must be 64 hex characters (generate with: openssl rand -hex 32)'),
   /** Public URL of the web app, used in email links. */

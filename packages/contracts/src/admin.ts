@@ -62,3 +62,19 @@ export const FaqSchema = z.object({
 });
 
 export const RoleChangeSchema = z.object({ email, role: z.enum(ADMIN_ROLES), grant: z.boolean() });
+
+export const GATE_STATUSES = ['not_started', 'in_progress', 'met'] as const;
+export const ComplianceGateSchema = z.object({
+  status: z.enum(GATE_STATUSES),
+  evidence: z.string().trim().max(1000).optional(),
+}).refine((g) => g.status !== 'met' || (g.evidence ?? '').length >= 5, { message: 'Add the document, certificate or report that shows this is met', path: ['evidence'] });
+
+export const JurisdictionSchema = z.object({
+  allowed: z.boolean(),
+  minAge: z.number().int().min(18, 'At least 18').max(25),
+  kycTierToDeposit: z.number().int().min(0).max(2),
+  kycTierToWithdraw: z.number().int().min(0).max(2),
+  note: z.string().trim().max(300).optional(),
+});
+
+export const REPORT_KINDS = ['daily-ggr', 'large-transactions', 'self-exclusions', 'rg-limits'] as const;

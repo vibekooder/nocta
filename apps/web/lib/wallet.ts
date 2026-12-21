@@ -3,6 +3,7 @@ import { fromMinor } from '@nocta/contracts';
 export interface NetworkInfo {
   code: string; name: string; confirmations: number; minDeposit: string; maxSandboxDeposit: string;
   minWithdrawal: string; maxWithdrawal: string; withdrawalFee: string;
+  family: string; testnet: boolean; withdrawals: boolean;
 }
 export interface CurrencyInfo { code: string; displayCode: string; decimals: number; available: string; locked: string; bonus: string; networks: NetworkInfo[] }
 export interface WalletOverview { mode: string; currencies: CurrencyInfo[] }

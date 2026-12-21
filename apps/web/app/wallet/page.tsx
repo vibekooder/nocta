@@ -16,15 +16,15 @@ type Tab = 'deposit' | 'withdraw' | 'history';
 const TABS: { id: Tab; label: string }[] = [{ id: 'deposit', label: 'Deposit' }, { id: 'withdraw', label: 'Withdraw' }, { id: 'history', label: 'History' }];
 const notifyWallet = () => window.dispatchEvent(new Event('nocta:wallet'));
 
-interface Deposit { id: string; displayCode: string; decimals: number; amount: string; confirmations: number; requiredConfirmations: number; status: string; txHash: string; detectedAt: string }
+interface Deposit { id: string; network: string; displayCode: string; decimals: number; amount: string; confirmations: number; requiredConfirmations: number; status: string; txHash: string; detectedAt: string }
 interface Withdrawal { id: string; displayCode: string; decimals: number; amount: string; fee: string; status: string; toAddress: string; txHash: string | null; confirmations: number; requiredConfirmations: number; riskFlags: string[]; createdAt: string }
 interface LedgerTx { id: string; kind: string; memo: string | null; displayCode: string; decimals: number; availableChange: string | null; lockedChange: string | null; createdAt: string }
 
 const STATUS_TONE: Record<string, 'neutral' | 'info' | 'positive' | 'negative' | 'accent'> = {
-  detected: 'info', confirming: 'info', credited: 'positive', below_minimum: 'negative',
+  detected: 'info', confirming: 'info', credited: 'positive', below_minimum: 'negative', dropped: 'negative',
   pending: 'info', review: 'accent', approved: 'info', broadcast: 'info', completed: 'positive', rejected: 'negative', cancelled: 'neutral',
 };
-const STATUS_LABEL: Record<string, string> = { below_minimum: 'Below minimum', review: 'In review', broadcast: 'Sent, confirming' };
+const STATUS_LABEL: Record<string, string> = { below_minimum: 'Below minimum', dropped: 'Dropped (reorg)', review: 'In review', broadcast: 'Sent, confirming' };
 const KIND_LABEL: Record<string, string> = { deposit: 'Deposit', withdrawal_lock: 'Withdrawal requested', withdrawal_release: 'Withdrawal cancelled', withdrawal_complete: 'Withdrawal sent' };
 
 function useWallet() {
@@ -56,8 +56,10 @@ function CurrencyPicker({ w, value, onChange }: { w: WalletOverview; value: stri
 }
 
 function DepositTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
-  const net = cur.networks[0]!;
+  const [netCode, setNetCode] = useState(cur.networks[0]!.code);
+  const net = cur.networks.find((x) => x.code === netCode) ?? cur.networks[0]!;
   const [address, setAddress] = useState<string | null>(null);
+  const [addressError, setAddressError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [amount, setAmount] = useState('');
   const [fieldError, setFieldError] = useState<string>();
@@ -67,9 +69,9 @@ function DepositTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
 
   const loadDeposits = useCallback(() => api<Deposit[]>('/v1/wallet/deposits').then(setDeposits).catch(() => undefined), []);
   useEffect(() => {
-    setAddress(null);
+    setAddress(null); setAddressError(null);
     api<{ address: string }>('/v1/wallet/deposit-address', { body: { currency: cur.code, network: net.code } })
-      .then((r) => setAddress(r.address)).catch(() => undefined);
+      .then((r) => setAddress(r.address)).catch((e) => setAddressError(e instanceof ApiError ? e.message : 'Could not load the address'));
   }, [cur.code, net.code]);
   useEffect(() => {
     void loadDeposits();
@@ -101,17 +103,45 @@ function DepositTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
     <div className="grid gap-4 lg:grid-cols-2">
       <Card className="p-5">
         <h2 className="text-sm font-medium">Your {cur.displayCode} deposit address</h2>
-        <p className="mt-1 text-xs text-ink-2">Network: {net.name}. Credited after {net.confirmations} confirmations. Minimum {fmt(net.minDeposit, cur.decimals)} {cur.displayCode}; smaller deposits are not credited.</p>
+        {cur.networks.length > 1 && (
+          <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Network">
+            {cur.networks.map((x) => (
+              <button key={x.code} type="button" role="radio" aria-checked={x.code === net.code} onClick={() => setNetCode(x.code)}
+                className={cn('rounded-full border px-3 py-1 text-xs transition-colors',
+                  x.code === net.code ? 'border-accent bg-accent/10 text-ink' : 'border-subtle text-ink-2 hover:border-strong')}>
+                {x.name}
+              </button>
+            ))}
+          </div>
+        )}
+        <p className="mt-2 text-xs text-ink-2">Network: {net.name}. Credited after {net.confirmations} confirmations. Minimum {fmt(net.minDeposit, cur.decimals)} {cur.displayCode}; smaller deposits are not credited.</p>
         <div className="mt-4 flex items-center gap-2 rounded-input border border-subtle bg-overlay p-2 pl-3">
-          <code className="min-w-0 flex-1 break-all font-mono text-sm">{address ?? '…'}</code>
+          <code className="min-w-0 flex-1 break-all font-mono text-sm">{address ?? (addressError ? '—' : '…')}</code>
           <button type="button" disabled={!address} aria-label="Copy address"
             onClick={async () => { if (address) { await navigator.clipboard.writeText(address); setCopied(true); setTimeout(() => setCopied(false), 1500); } }}
             className="grid size-8 shrink-0 place-items-center rounded-input text-ink-2 hover:bg-hover hover:text-ink">
             {copied ? <Check size={15} className="text-positive" /> : <Copy size={15} />}
           </button>
         </div>
+        <FormError message={addressError} />
+        {net.testnet && (
+          <p className="mt-3 rounded-input border border-accent/40 bg-accent/5 p-3 text-xs text-ink-2">
+            Send only <strong className="text-ink">{net.name} test {cur.displayCode}</strong>, from a testnet faucet. Mainnet coins sent here are lost.
+            Testnet coins have no value, and withdrawals on this network are not available yet.
+          </p>
+        )}
       </Card>
 
+      {net.testnet ? (
+        <Card className="p-5">
+          <div className="flex items-center justify-between"><h2 className="text-sm font-medium">How testnet deposits work</h2><Badge tone="sandbox">Testnet</Badge></div>
+          <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm text-ink-2">
+            <li>Get free {net.name} {cur.displayCode} from a public faucet.</li>
+            <li>Send it to the address on the left from your own wallet.</li>
+            <li>It shows below within a minute and is credited after {net.confirmations} confirmations (about {Math.ceil(net.confirmations * 12 / 60)} minutes).</li>
+          </ol>
+        </Card>
+      ) : (
       <Card className="p-5">
         <div className="flex items-center justify-between"><h2 className="text-sm font-medium">Sandbox faucet</h2><Badge tone="sandbox">Test funds</Badge></div>
         <p className="mt-1 text-xs text-ink-2">Simulates someone sending {cur.displayCode} to your address. Up to {fmt(net.maxSandboxDeposit, cur.decimals)} at a time, 10 per hour.</p>
@@ -125,6 +155,7 @@ function DepositTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
           </form>
         )}
       </Card>
+      )}
 
       <Card className="p-5 lg:col-span-2">
         <h2 className="text-sm font-medium">Recent deposits</h2>
@@ -134,7 +165,10 @@ function DepositTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
               <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm">
                 <div className="min-w-0">
                   <div className="font-mono tabular">+{fmt(d.amount, d.decimals)} {d.displayCode}</div>
-                  <div className="truncate font-mono text-[11px] text-ink-3">{d.txHash}</div>
+                  {d.network === 'ethereum-sepolia' ? (
+                    <a href={`https://eth-sepolia.blockscout.com/tx/${d.txHash}`} target="_blank" rel="noopener noreferrer"
+                      className="block truncate font-mono text-[11px] text-ink-3 hover:text-accent">{d.txHash}</a>
+                  ) : <div className="truncate font-mono text-[11px] text-ink-3">{d.txHash}</div>}
                 </div>
                 <div className="flex items-center gap-3">
                   {(d.status === 'detected' || d.status === 'confirming') && (
@@ -157,7 +191,7 @@ function DepositTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
 }
 
 function WithdrawTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
-  const net = cur.networks[0]!;
+  const net = cur.networks.find((x) => x.withdrawals) ?? cur.networks[0]!;
   const [form, setForm] = useState({ address: '', amount: '', code: '' });
   const [idemKey, setIdemKey] = useState(newIdempotencyKey);
   const [errors, setErrors] = useState<FieldErrors>({});

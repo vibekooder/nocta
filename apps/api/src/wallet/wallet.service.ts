@@ -7,11 +7,12 @@ import { DbService, type Queryable } from '../db/db.service.js';
 import { LedgerService } from '../ledger/ledger.service.js';
 import { RedisService } from '../redis/redis.service.js';
 import { RgService } from '../rg/rg.service.js';
+import { SepoliaWatcherService } from '../chain/sepolia-watcher.service.js';
 
 interface Route {
   currency_code: string; network_code: string; decimals: number; display_code: string; network_name: string;
   family: string; confirmations: number; min_deposit: string; min_withdrawal: string; max_withdrawal: string;
-  withdrawal_fee: string; review_threshold: string; sandbox_max_deposit: string;
+  withdrawal_fee: string; review_threshold: string; sandbox_max_deposit: string; withdrawals_enabled: boolean;
 }
 
 const FAUCET_PER_HOUR = 10;
@@ -30,13 +31,14 @@ export class WalletService {
     private readonly mailer: MailerService,
     private readonly redis: RedisService,
     private readonly rg: RgService,
+    private readonly sepolia: SepoliaWatcherService,
   ) {}
 
   private async route(currency: string, network: string, c: Queryable = this.db.pool): Promise<Route> {
     const r = await this.db.one<Route>(
       `SELECT cn.currency_code, cn.network_code, c.decimals, c.display_code, n.name AS network_name, n.family, n.confirmations,
               cn.min_deposit::text, cn.min_withdrawal::text, cn.max_withdrawal::text, cn.withdrawal_fee::text,
-              cn.review_threshold::text, cn.sandbox_max_deposit::text
+              cn.review_threshold::text, cn.sandbox_max_deposit::text, cn.withdrawals_enabled
          FROM currency_network cn JOIN currency c ON c.code = cn.currency_code JOIN network n ON n.code = cn.network_code
         WHERE cn.currency_code = $1 AND cn.network_code = $2 AND cn.enabled AND c.enabled`, [currency, network], c,
     );
@@ -53,9 +55,9 @@ export class WalletService {
     const routes = await this.db.query<Route>(
       `SELECT cn.currency_code, cn.network_code, c.decimals, c.display_code, n.name AS network_name, n.family, n.confirmations,
               cn.min_deposit::text, cn.min_withdrawal::text, cn.max_withdrawal::text, cn.withdrawal_fee::text,
-              cn.review_threshold::text, cn.sandbox_max_deposit::text
+              cn.review_threshold::text, cn.sandbox_max_deposit::text, cn.withdrawals_enabled
          FROM currency_network cn JOIN currency c ON c.code = cn.currency_code JOIN network n ON n.code = cn.network_code
-        WHERE cn.enabled AND c.enabled ORDER BY c.code, n.code`,
+        WHERE cn.enabled AND c.enabled ORDER BY c.code, n.family <> 'simulated', n.code`,
     );
     const balances = await this.db.query<{ currency: string; kind: string; balance: string }>(
       `SELECT a.currency_code AS currency, a.kind, b.balance::text AS balance
@@ -71,7 +73,8 @@ export class WalletService {
         networks: [],
       };
       cur.networks.push({
-        code: r.network_code, name: r.network_name, confirmations: r.confirmations,
+        code: r.network_code, name: r.network_name, family: r.family, testnet: r.family !== 'simulated',
+        withdrawals: r.withdrawals_enabled, confirmations: r.confirmations,
         minDeposit: r.min_deposit, maxSandboxDeposit: r.sandbox_max_deposit,
         minWithdrawal: r.min_withdrawal, maxWithdrawal: r.max_withdrawal, withdrawalFee: r.withdrawal_fee,
       });
@@ -82,14 +85,32 @@ export class WalletService {
 
   async depositAddress(userId: string, currency: string, network: string) {
     const r = await this.route(currency, network);
-    if (r.family !== 'simulated') throw new BadRequestException('Only the simulated network is enabled in this sandbox');
-    const address = simulatedAddress(`${userId}:${currency}:${network}`);
-    const row = await this.db.one<{ address: string; created_at: Date }>(
-      `INSERT INTO deposit_address (user_id, currency_code, network_code, address) VALUES ($1, $2, $3, $4)
-       ON CONFLICT (user_id, currency_code, network_code) DO UPDATE SET address = deposit_address.address
-       RETURNING address, created_at`, [userId, currency, network, address],
-    );
-    return { currency, network, address: row!.address, confirmationsRequired: r.confirmations, minDeposit: r.min_deposit };
+    await this.rg.assertJurisdiction(userId);
+    if (r.family === 'simulated') {
+      const address = simulatedAddress(`${userId}:${currency}:${network}`);
+      const row = await this.db.one<{ address: string }>(
+        `INSERT INTO deposit_address (user_id, currency_code, network_code, address) VALUES ($1, $2, $3, $4)
+         ON CONFLICT (user_id, currency_code, network_code) DO UPDATE SET address = deposit_address.address
+         RETURNING address`, [userId, currency, network, address],
+      );
+      return { currency, network, address: row!.address, confirmationsRequired: r.confirmations, minDeposit: r.min_deposit };
+    }
+    if (network !== 'ethereum-sepolia' || currency !== 'ETH' || !this.sepolia.enabled) {
+      throw new BadRequestException({ message: 'Deposits on that network are not available', field: 'network' });
+    }
+    // Watch-only testnet address from the xpub. Serialised per user so two tabs get the same one.
+    const address = await this.db.tx(async (c) => {
+      await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`deposit-address:${userId}`]);
+      const existing = await this.db.one<{ address: string }>(
+        'SELECT address FROM deposit_address WHERE user_id = $1 AND currency_code = $2 AND network_code = $3', [userId, currency, network], c);
+      if (existing) return existing.address;
+      const a = await this.sepolia.allocateAddress(c);
+      await c.query(
+        'INSERT INTO deposit_address (user_id, currency_code, network_code, address, derivation_index) VALUES ($1, $2, $3, $4, $5)',
+        [userId, currency, network, a.address, a.index]);
+      return a.address;
+    });
+    return { currency, network, address, confirmationsRequired: r.confirmations, minDeposit: r.min_deposit, testnet: true };
   }
 
   /** Sandbox faucet: pretends someone sent test coins to the user's deposit address on the simulated chain. */
@@ -98,6 +119,7 @@ export class WalletService {
     if (!user?.email_verified_at) throw new ForbiddenException('Verify your email before depositing.');
     if (user.status !== 'active') throw new ForbiddenException('Deposits are not available on this account.');
     const r = await this.route(currency, network);
+    if (r.family !== 'simulated') throw new BadRequestException({ message: 'The faucet only sends on the simulated network', field: 'network' });
     const minor = this.parse(amount, r.decimals);
     if (minor > BigInt(r.sandbox_max_deposit)) {
       throw new BadRequestException({ message: `The faucet sends at most ${fromMinor(r.sandbox_max_deposit, r.decimals)} ${r.display_code} at a time`, field: 'amount' });
@@ -144,6 +166,9 @@ export class WalletService {
     if (user.kyc_tier < (user.kyc_needed ?? 1)) throw new ForbiddenException({ message: 'Verify your identity before withdrawing.', code: 'kyc_required' });
 
     const r = await this.route(input.currency, input.network);
+    if (!r.withdrawals_enabled) {
+      throw new BadRequestException({ message: `Withdrawals on ${r.network_name} are not available yet. Raika holds no signing keys for it.`, field: 'network' });
+    }
     if (r.family === 'simulated' && !SIM_ADDRESS.test(input.address)) {
       throw new BadRequestException({ message: 'Enter a simulated-chain address (sim1 followed by 38 hex characters)', field: 'address' });
     }

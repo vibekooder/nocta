@@ -6,9 +6,11 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
 import { AppModule } from './app.module.js';
 import type { Env } from './config/env.js';
+import type { EvmRpc } from './chain/sepolia-watcher.service.js';
 
-export async function createApp(env: Env) {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(env), { logger: ['error', 'warn', 'log'] });
+/** `overrides.evmRpc` lets tests run the Sepolia watcher against a fake chain. */
+export async function createApp(env: Env, overrides: { evmRpc?: EvmRpc } = {}) {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(env, overrides), { logger: ['error', 'warn', 'log'] });
   // The web app proxies /api to this server, so trust X-Forwarded-For from loopback only.
   app.set('trust proxy', 'loopback');
   app.use(helmet());

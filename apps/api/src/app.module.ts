@@ -38,15 +38,18 @@ import { AdminService } from './admin/admin.service.js';
 import { AuditService } from './admin/audit.service.js';
 import { ReconciliationService } from './ops/reconciliation.service.js';
 import { HelpController, SupportController } from './support/support.controller.js';
+import { ComplianceController } from './compliance/compliance.controller.js';
+import { ComplianceService } from './compliance/compliance.service.js';
 import { SupportService } from './support/support.service.js';
+import { EVM_RPC, HttpEvmRpc, SepoliaWatcherService, type EvmRpc } from './chain/sepolia-watcher.service.js';
 
 @Module({})
 export class AppModule {
-  static forRoot(env: Env): DynamicModule {
+  static forRoot(env: Env, overrides: { evmRpc?: EvmRpc } = {}): DynamicModule {
     return {
       module: AppModule,
       controllers: [HealthController, CurrenciesController, FairController, AuthController, MeController, WalletController, RgController, GamesPublicController, GamesController, RewardsPublicController, RewardsController, env.SANDBOX_TOOLS === 'account' ? DevAccountController : DevController,
-        AdminAuthController, AdminController, HelpController, SupportController],
+        AdminAuthController, AdminController, HelpController, SupportController, ComplianceController],
       providers: [
         { provide: ENV, useValue: env },
         DbService,
@@ -58,6 +61,8 @@ export class AppModule {
         IdempotencyService,
         WalletService,
         ChainSimulatorService,
+        { provide: EVM_RPC, useValue: overrides.evmRpc ?? new HttpEvmRpc(env.EVM_SEPOLIA_RPC) },
+        SepoliaWatcherService,
         RgService,
         SeedsService,
         GameEngine,
@@ -68,6 +73,7 @@ export class AppModule {
         AffiliateService,
         AuditService,
         ReconciliationService,
+        ComplianceService,
         AdminAuthService,
         AdminService,
         AdminGuard,

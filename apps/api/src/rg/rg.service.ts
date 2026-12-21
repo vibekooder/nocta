@@ -154,7 +154,20 @@ export class RgService {
 
   // -------------------------------------------------------------- enforcement
 
+  /**
+   * A country can be blocked after players from it signed up (for example when a licence does not
+   * cover it). Those players can no longer deposit or play, but can still withdraw their balance.
+   */
+  async assertJurisdiction(userId: string, c: Queryable = this.db.pool) {
+    const r = await this.db.one<{ allowed: boolean | null }>(
+      'SELECT j.allowed FROM app_user u LEFT JOIN jurisdiction_rule j ON j.country_code = u.country_code WHERE u.id = $1', [userId], c);
+    if (r?.allowed === false) {
+      throw new ForbiddenException({ message: 'Raika is no longer available in your country. You can still withdraw your balance.', code: 'jurisdiction_blocked' });
+    }
+  }
+
   async assertCanDeposit(userId: string, currency: string, amount: bigint) {
+    await this.assertJurisdiction(userId);
     const ex = await this.exclusion(userId);
     if (ex) throw new RgBlocked(this.breakMessage(ex.ends_at), 'rg_excluded');
     for (const l of (await this.activeLimits(userId)).filter((x) => x.kind === 'deposit' && x.currency_code === currency && x.amount !== null)) {
@@ -174,6 +187,7 @@ export class RgService {
    * two concurrent bets cannot both squeeze under the same limit.
    */
   async assertCanPlay(c: Queryable, userId: string, sessionId: string | null, currency: string, stake: bigint) {
+    await this.assertJurisdiction(userId, c);
     const ex = await this.exclusion(userId, c);
     if (ex) throw new RgBlocked(this.breakMessage(ex.ends_at), 'rg_excluded');
     const limits = await this.activeLimits(userId, c);

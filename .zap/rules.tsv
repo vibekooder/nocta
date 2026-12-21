@@ -3,3 +3,4 @@
 10109	IGNORE	(Modern web application) informational
 90005	IGNORE	(Sec-Fetch-Dest missing) request header that browsers send; the ZAP spider omits it
 10031	IGNORE	(User controllable attribute) ?next= is only used through safeNext() and React escapes attributes
+10094	IGNORE	(Base64 disclosure) matches are the per-request CSP nonce, React Server Component payload ids and bytes inside .webp images, not secrets
