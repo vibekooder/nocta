@@ -99,6 +99,19 @@ describe('games', () => {
     expect(hist[0].serverSeed).toBe(rot.revealed.serverSeed);
   });
 
+  it('public live feed shows settled bets with masked player names', async () => {
+    const u = await user('feed');
+    await db.query("UPDATE app_user SET username = $1 WHERE id = $2", [`feeder${run}`.slice(0, 20), u.id]);
+    const b = (await post(u.agent, '/v1/games/dice/bet', { currency: 'USDT', amount: '1', target: 98, direction: 'under' }).expect(201)).body;
+    const feed = (await request(app.getHttpServer()).get('/v1/games/feed').expect(200)).body;
+    const row = feed.find((x: { id: string }) => x.id === b.roundId || x.id === b.id);
+    expect(row).toMatchObject({ game: 'dice', gameName: 'Dice', player: 'fe•••', currency: 'tUSDT', stake: b.stake, payout: b.payout });
+    expect(JSON.stringify(feed)).not.toContain(u.email);
+    expect(JSON.stringify(feed)).not.toContain(`feeder${run}`);
+    const big = (await request(app.getHttpServer()).get('/v1/games/feed?kind=big').expect(200)).body;
+    expect(big.every((x: { multiplier: number }) => x.multiplier >= 2)).toBe(true);
+  });
+
   it('validates stakes, targets and the max payout', async () => {
     const u = await user('limits');
     const bet = (b: object) => post(u.agent, '/v1/games/limbo/bet', { currency: 'USDT', target: 2, ...b });

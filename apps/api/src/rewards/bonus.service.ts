@@ -69,7 +69,8 @@ export class BonusService implements OnModuleInit, OnModuleDestroy {
       `SELECT g.user_id FROM bonus_grant g
          JOIN device d2 ON d2.user_id = g.user_id
          JOIN device d1 ON d1.fingerprint_hash = d2.fingerprint_hash AND d1.user_id = $1
-        WHERE g.promotion_code = $2 AND g.user_id <> $1 LIMIT 1`, [userId, promo.code],
+         JOIN promotion p ON p.code = g.promotion_code
+        WHERE p.family = (SELECT family FROM promotion WHERE code = $2) AND g.user_id <> $1 LIMIT 1`, [userId, promo.code],
     );
     if (shared) {
       await this.db.query(`INSERT INTO fraud_flag (user_id, kind, detail) VALUES ($1, 'bonus_shared_device', $2)`, [userId, { promotion: promo.code, otherUser: shared.user_id }]);
@@ -78,7 +79,9 @@ export class BonusService implements OnModuleInit, OnModuleDestroy {
 
     return this.db.tx(async (c) => {
       await c.query('SELECT 1 FROM app_user WHERE id = $1 FOR UPDATE', [userId]);
-      const used = await c.query('SELECT 1 FROM bonus_grant WHERE user_id = $1 AND promotion_code = $2', [userId, promo.code]);
+      const used = await c.query(
+        `SELECT 1 FROM bonus_grant g JOIN promotion p ON p.code = g.promotion_code
+          WHERE g.user_id = $1 AND p.family = (SELECT family FROM promotion WHERE code = $2)`, [userId, promo.code]);
       if (used.rowCount) throw new ConflictException({ message: 'You have already used this offer', field: 'code' });
 
       let currency = NO_DEPOSIT_CURRENCY;

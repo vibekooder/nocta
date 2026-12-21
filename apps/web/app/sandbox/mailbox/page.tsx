@@ -28,7 +28,7 @@ export default function MailboxPage() {
       <div className="flex items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl font-semibold tracking-tight">Sandbox mailbox</h1>
-          <p className="mt-1 text-sm text-ink-2">Emails Nocta would have sent. Nothing leaves this machine in sandbox mode.</p>
+          <p className="mt-1 text-sm text-ink-2">Emails Raika would have sent. Nothing leaves this machine in sandbox mode.</p>
         </div>
         <Button variant="secondary" size="sm" onClick={load}>Refresh</Button>
       </div>

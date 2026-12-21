@@ -46,11 +46,11 @@ export class AuthService {
     const rule = await this.db.one<{ allowed: boolean; min_age: number }>(
       'SELECT allowed, min_age FROM jurisdiction_rule WHERE country_code = $1', [input.countryCode],
     );
-    if (rule && !rule.allowed) throw new ForbiddenException({ message: 'Nocta is not available in your country.', field: 'countryCode' });
+    if (rule && !rule.allowed) throw new ForbiddenException({ message: 'Raika is not available in your country.', field: 'countryCode' });
     const minAge = rule?.min_age ?? 18;
     const age = ageOn(input.dateOfBirth);
     if (age > 120) throw new BadRequestException({ message: 'Enter a valid date of birth', field: 'dateOfBirth' });
-    if (age < minAge) throw new ForbiddenException({ message: `You must be at least ${minAge} to use Nocta.`, field: 'dateOfBirth' });
+    if (age < minAge) throw new ForbiddenException({ message: `You must be at least ${minAge} to use Raika.`, field: 'dateOfBirth' });
 
     const passwordHash = await hash(input.password, ARGON);
     try {
@@ -78,7 +78,7 @@ export class AuthService {
       [userId, sha256(token), VERIFY_HOURS],
     );
     await this.mailer.send({
-      userId, to: email, template: 'verify_email', subject: 'Verify your Nocta email',
+      userId, to: email, template: 'verify_email', subject: 'Verify your Raika email',
       body: `Confirm this address to finish setting up your account. The link expires in ${VERIFY_HOURS} hours.`,
       actionPath: `/verify-email?token=${token}`,
     }, c);
@@ -165,7 +165,7 @@ export class AuthService {
     });
     if (newDevice) {
       await this.mailer.send({
-        userId, to: email, template: 'new_device', subject: 'New sign-in to your Nocta account',
+        userId, to: email, template: 'new_device', subject: 'New sign-in to your Raika account',
         body: `We noticed a sign-in from ${deviceLabel(client.userAgent)}${client.ip ? ` (IP ${client.ip})` : ''}. If this wasn't you, reset your password and sign out of all sessions.`,
         actionPath: '/settings/security',
       });
@@ -189,7 +189,7 @@ export class AuthService {
       [user.id, sha256(token), RESET_MINUTES],
     );
     await this.mailer.send({
-      userId: user.id, to: email, template: 'password_reset', subject: 'Reset your Nocta password',
+      userId: user.id, to: email, template: 'password_reset', subject: 'Reset your Raika password',
       body: `Use this link to choose a new password. It expires in ${RESET_MINUTES} minutes. If you didn't ask for this, you can ignore this email.`,
       actionPath: `/reset-password?token=${token}`,
     });
@@ -213,7 +213,7 @@ export class AuthService {
     if (!user) throw new BadRequestException('This link is invalid or has expired. Request a new one.');
     await this.redis.client.del(`login_fail:${user.email}`);
     await this.mailer.send({
-      userId: user.id, to: user.email, template: 'password_changed', subject: 'Your Nocta password was changed',
+      userId: user.id, to: user.email, template: 'password_changed', subject: 'Your Raika password was changed',
       body: 'Your password was reset and every session was signed out. If this wasn\'t you, contact support immediately.',
     });
   }
@@ -234,14 +234,14 @@ export class AuthService {
       await c.query(`INSERT INTO security_event (user_id, kind) VALUES ($1, 'password_changed')`, [userId]);
     });
     await this.mailer.send({
-      userId, to: row.email, template: 'password_changed', subject: 'Your Nocta password was changed',
+      userId, to: row.email, template: 'password_changed', subject: 'Your Raika password was changed',
       body: 'Your password was changed and your other sessions were signed out. If this wasn\'t you, reset your password now.',
     });
   }
 
   // ---------------------------------------------------------------- two-factor
   private totp(secretBase32: string, label: string) {
-    return new TOTP({ issuer: 'Nocta (sandbox)', label, algorithm: 'SHA1', digits: 6, period: 30, secret: Secret.fromBase32(secretBase32) });
+    return new TOTP({ issuer: 'Raika (sandbox)', label, algorithm: 'SHA1', digits: 6, period: 30, secret: Secret.fromBase32(secretBase32) });
   }
 
   /** Validates a TOTP code (once per time step) or an unused recovery code. */
@@ -296,7 +296,7 @@ export class AuthService {
       for (const rc of codes) await c.query('INSERT INTO recovery_code (user_id, code_hash) VALUES ($1, $2)', [userId, sha256(rc).toString('hex')]);
       await c.query(`INSERT INTO security_event (user_id, kind) VALUES ($1, '2fa_enabled')`, [userId]);
     });
-    await this.mailer.send({ userId, to: email, template: '2fa_enabled', subject: 'Two-factor authentication is on', body: 'Two-factor authentication was turned on for your Nocta account.' });
+    await this.mailer.send({ userId, to: email, template: '2fa_enabled', subject: 'Two-factor authentication is on', body: 'Two-factor authentication was turned on for your Raika account.' });
     return { recoveryCodes: codes };
   }
 
@@ -319,6 +319,6 @@ export class AuthService {
       await c.query('DELETE FROM recovery_code WHERE user_id = $1', [userId]);
       await c.query(`INSERT INTO security_event (user_id, kind) VALUES ($1, '2fa_disabled')`, [userId]);
     });
-    await this.mailer.send({ userId, to: email, template: '2fa_disabled', subject: 'Two-factor authentication was turned off', body: 'Two-factor authentication was turned off for your Nocta account. If this wasn\'t you, reset your password now.' });
+    await this.mailer.send({ userId, to: email, template: '2fa_disabled', subject: 'Two-factor authentication was turned off', body: 'Two-factor authentication was turned off for your Raika account. If this wasn\'t you, reset your password now.' });
   }
 }

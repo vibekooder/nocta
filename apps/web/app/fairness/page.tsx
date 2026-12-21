@@ -18,7 +18,7 @@ export default function FairnessPage() {
     <div className="mx-auto max-w-6xl">
       <h1 className="font-display text-3xl font-semibold tracking-tight">Provably fair</h1>
       <p className="mt-2 max-w-2xl text-sm text-ink-2">
-        Every Nocta outcome is computed on our servers from inputs we commit to in advance. This verifier runs the same open-source code in your browser, so you never have to trust us.
+        Every Raika outcome is computed on our servers from inputs we commit to in advance. This verifier runs the same open-source code in your browser, so you never have to trust us.
       </p>
       <ol className="mt-8 grid gap-3 md:grid-cols-4">
         {STEPS.map(([title, body], i) => (

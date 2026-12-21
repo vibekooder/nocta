@@ -10,6 +10,7 @@ import type { AuthedRequest } from '../auth/request-context.js';
 import { SessionGuard } from '../auth/session.guard.js';
 import { IdempotencyService } from '../common/idempotency.service.js';
 import { ZodPipe } from '../common/zod.pipe.js';
+import { DbService } from '../db/db.service.js';
 import { CrashService } from './crash.service.js';
 import { GameEngine, type Player } from './engine.service.js';
 import { GamesService } from './games.service.js';
@@ -22,7 +23,24 @@ type In<S extends z.ZodType> = z.infer<S>;
 @ApiTags('games')
 @Controller('v1/games')
 export class GamesPublicController {
-  constructor(private readonly engine: GameEngine, private readonly crash: CrashService) {}
+  constructor(private readonly engine: GameEngine, private readonly crash: CrashService, private readonly db: DbService) {}
+
+  @Get('feed')
+  @ApiOperation({ summary: 'Latest settled bets across the site, for the live feed. Player names are masked; "big" keeps wins of 2x or more.' })
+  async feed(@Query('kind') kind?: string) {
+    const big = kind === 'big';
+    const rows = await this.db.query<{ id: string; game: string; name: string; username: string | null; currency: string; decimals: number; stake: string; payout: string; multiplier: string | null; settled_at: Date }>(
+      `SELECT r.id, r.game_code AS game, g.name, u.username, c.display_code AS currency, c.decimals, r.stake::text, r.payout::text, r.multiplier::text, r.settled_at
+         FROM game_round r JOIN game g ON g.code = r.game_code JOIN currency c ON c.code = r.currency_code JOIN app_user u ON u.id = r.user_id
+        WHERE r.status = 'settled' AND ($1::boolean IS FALSE OR (r.payout > 0 AND r.payout >= r.stake * 2))
+        ORDER BY r.settled_at DESC LIMIT 20`, [big],
+    );
+    return rows.map((r) => ({
+      id: r.id, game: r.game, gameName: r.name, player: r.username ? `${r.username.slice(0, 2)}•••` : 'Hidden',
+      currency: r.currency, decimals: r.decimals, stake: r.stake, payout: r.payout,
+      multiplier: BigInt(r.stake) > 0n ? Number((BigInt(r.payout) * 10000n) / BigInt(r.stake)) / 10000 : 0, settledAt: r.settled_at,
+    }));
+  }
 
   @Get()
   @ApiOperation({ summary: 'Games with their house edge, and per-currency min bet, max bet and max payout (minor units).' })

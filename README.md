@@ -1,4 +1,4 @@
-# Nocta
+# Raika (raika.vip)
 
 A premium, provably fair crypto casino platform, built **sandbox-only**. Demo funds, testnets and simulated chains; there is no real-money code path in this build.
 
@@ -52,3 +52,7 @@ API tests create and reset their own database, `nocta_api_test`, on the same ser
 - **Affiliates** earn 25% of lifetime net gaming revenue (GGR minus rewards and completed bonuses) from players who signed up through their `/r/<code>` link, so negative months carry over. Self-referral from the same device is refused; the same IP is flagged in `fraud_flag`.
 - Known limits: wager totals are computed live from `game_round` (fine for the sandbox; a daily rollup table comes with hardening in Phase 7), and promotions are seeded by migration until the admin panel in Phase 6.
 - Ledger tables are append-only and every transaction must balance to zero, enforced by PostgreSQL.
+
+## Brand
+
+Raika's mark is the face of a white cat with ginger patches (`packages/ui/src/logo.tsx`, `apps/web/public/icon.svg`). The UI uses a deep navy canvas, ginger orange (`#FF8A1F`) as the action colour, Unbounded for display type and Inter for body text. Game tiles use original vector artwork (`apps/web/components/game-art.tsx`). Internal package names (`@nocta/*`), cookies, headers and database names keep the original `nocta` prefix so existing sessions and environments keep working.

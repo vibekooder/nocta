@@ -17,7 +17,7 @@ export async function createApp(env: Env) {
   app.enableShutdownHooks();
 
   const doc = new DocumentBuilder()
-    .setTitle('Nocta API')
+    .setTitle('Raika API')
     .setDescription('Sandbox API. Demo funds only; real-money operations do not exist in this build.')
     .setVersion('0.1.0')
     .build();

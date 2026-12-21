@@ -85,7 +85,7 @@ export default function PromotionsPage() {
       {me ? (
         <Card className="mt-6 p-5">
           <form className="flex flex-wrap items-end gap-3" noValidate onSubmit={(e) => { e.preventDefault(); void activate(code); }}>
-            <div className="min-w-56 flex-1"><Input label="Promotion code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="e.g. NOCTA10" /></div>
+            <div className="min-w-56 flex-1"><Input label="Promotion code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="e.g. RAIKA10" /></div>
             <Button type="submit" loading={busy === code.trim().toUpperCase() && code !== ''}>Activate</Button>
           </form>
           {error && <p className="mt-3 text-sm text-negative" role="alert">{error}</p>}

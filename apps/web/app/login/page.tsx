@@ -48,7 +48,7 @@ function LoginForm() {
   return (
     <AuthCard
       title={needsCode ? 'Two-factor code' : 'Sign in'}
-      subtitle={needsCode ? 'Enter the 6-digit code from your authenticator app, or a recovery code.' : 'Welcome back to Nocta.'}
+      subtitle={needsCode ? 'Enter the 6-digit code from your authenticator app, or a recovery code.' : 'Welcome back to Raika.'}
       footer={<>New here? <Link href="/register" className="text-accent hover:underline">Create an account</Link></>}
     >
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>

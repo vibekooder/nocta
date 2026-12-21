@@ -9,7 +9,7 @@ export default function PrivacyPage() {
       <p className="text-ink-3">Draft for the sandbox build.</p>
       <p>We store your email, date of birth, country, a hashed password (Argon2id), sign-in history (IP address and browser), and devices you sign in from. Two-factor secrets are encrypted at rest. Identity document numbers are not stored by the sandbox verification mock.</p>
       <p>Session cookies are first-party, httpOnly and used only to keep you signed in. We use no advertising trackers.</p>
-      <p>In sandbox mode, emails are not sent; they are kept in a local mailbox on the machine running Nocta.</p>
+      <p>In sandbox mode, emails are not sent; they are kept in a local mailbox on the machine running Raika.</p>
     </article>
   );
 }

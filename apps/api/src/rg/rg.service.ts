@@ -128,7 +128,7 @@ export class RgService {
     const until = row.ends_at ? `until ${row.ends_at.toUTCString()}` : 'permanently';
     await this.mailer.send({
       userId, to: email, template: kind, subject: kind === 'cooling_off' ? 'Your break has started' : 'Your self-exclusion has started',
-      body: `You can't play or deposit on Nocta ${until}. This can't be shortened. You can still sign in and withdraw your balance. If you need support, see the responsible gambling page.`,
+      body: `You can't play or deposit on Raika ${until}. This can't be shortened. You can still sign in and withdraw your balance. If you need support, see the responsible gambling page.`,
       actionPath: '/responsible-gambling',
     });
     return { kind, endsAt: row.ends_at };

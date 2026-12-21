@@ -148,7 +148,7 @@ export class WalletService {
       throw new BadRequestException({ message: 'Enter a simulated-chain address (sim1 followed by 38 hex characters)', field: 'address' });
     }
     const own = await this.db.one('SELECT 1 FROM deposit_address WHERE network_code = $1 AND address = $2', [input.network, input.address]);
-    if (own) throw new BadRequestException({ message: 'You cannot withdraw to a Nocta deposit address', field: 'address' });
+    if (own) throw new BadRequestException({ message: 'You cannot withdraw to a Raika deposit address', field: 'address' });
     const amount = this.parse(input.amount, r.decimals);
     if (amount < BigInt(r.min_withdrawal)) throw new BadRequestException({ message: `Minimum withdrawal is ${fromMinor(r.min_withdrawal, r.decimals)} ${r.display_code}`, field: 'amount' });
     if (amount > BigInt(r.max_withdrawal)) throw new BadRequestException({ message: `Maximum withdrawal is ${fromMinor(r.max_withdrawal, r.decimals)} ${r.display_code}`, field: 'amount' });

@@ -18,7 +18,7 @@ export default function ResponsibleGamblingPage() {
     <div className="mx-auto max-w-3xl">
       <h1 className="font-display text-3xl font-semibold tracking-tight">Responsible gambling</h1>
       <p className="mt-3 text-ink-2">
-        Gambling should be entertainment, never a way to make money or escape problems. Nocta is for adults 18 and over, or the legal age where you live if higher.
+        Gambling should be entertainment, never a way to make money or escape problems. Raika is for adults 18 and over, or the legal age where you live if higher.
         These controls are enforced on our servers, so they cannot be bypassed from the browser.
       </p>
       <div className="mt-5 flex flex-wrap gap-2">

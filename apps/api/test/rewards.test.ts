@@ -112,18 +112,19 @@ describe('VIP and reward claims', () => {
 describe('bonuses', () => {
   it('lists promotions with their terms', async () => {
     const p = (await request(app.getHttpServer()).get('/v1/promotions').expect(200)).body;
-    expect(p.map((x: { code: string }) => x.code)).toEqual(['NOCTA10', 'WELCOME']);
+    expect(p.map((x: { code: string }) => x.code)).toEqual(['RAIKA10', 'WELCOME']);
     expect(p[0].terms).toMatch(/Wager 40 times/);
   });
 
   it('a no-deposit bonus is locked until weighted wagering is met, then released', async () => {
     const u = await user('nodep', { funds: '1000' });
     await post(u.agent, '/v1/bonuses/activate', { code: 'NOPE99' }).expect(404);
-    const g = (await post(u.agent, '/v1/bonuses/activate', { code: 'nocta10' }).expect(201)).body;
+    const g = (await post(u.agent, '/v1/bonuses/activate', { code: 'raika10' }).expect(201)).body;
     expect(g.amount).toBe(String(U(10)));
     expect(g.wageringRequired).toBe(String(U(400)));
     expect(await bal(u.agent)).toEqual({ available: U(1000), bonus: U(10) });
-    await post(u.agent, '/v1/bonuses/activate', { code: 'NOCTA10' }).expect(409);
+    await post(u.agent, '/v1/bonuses/activate', { code: 'RAIKA10' }).expect(409);
+    await post(u.agent, '/v1/bonuses/activate', { code: 'NOCTA10' }).expect(404); // retired code
 
     // Roulette counts 10%: a 100 stake adds 10 toward the requirement.
     await post(u.agent, '/v1/games/roulette/bet', { currency: 'USDT', bets: [{ type: 'red', amount: '100' }] }).expect(201);
@@ -142,6 +143,17 @@ describe('bonuses', () => {
     expect(after.available).toBe(before.available - BigInt(last.stake) + BigInt(last.payout) + U(10));
   });
 
+  it('a player who used the retired starter code cannot claim its replacement', async () => {
+    const u = await user('family', { funds: '0' });
+    await db.query("UPDATE promotion SET active = true WHERE code = 'NOCTA10'");
+    try {
+      await post(u.agent, '/v1/bonuses/activate', { code: 'NOCTA10' }).expect(201);
+    } finally {
+      await db.query("UPDATE promotion SET active = false WHERE code = 'NOCTA10'");
+    }
+    await post(u.agent, '/v1/bonuses/activate', { code: 'RAIKA10' }).expect(409);
+  });
+
   it('the welcome match needs a recent deposit, caps at 100 USD, and can be forfeited', async () => {
     const none = await user('nomatch', { funds: '0' });
     await post(none.agent, '/v1/bonuses/activate', { code: 'WELCOME' }).expect(400);
@@ -158,8 +170,8 @@ describe('bonuses', () => {
     const device = `dev-${run}-shared-device-cookie`;
     const a = await user('deva', { funds: '0', device });
     const b = await user('devb', { funds: '0', device });
-    await post(a.agent, '/v1/bonuses/activate', { code: 'NOCTA10' }).expect(201);
-    expect((await post(b.agent, '/v1/bonuses/activate', { code: 'NOCTA10' }).expect(403)).body.message).toMatch(/device/);
+    await post(a.agent, '/v1/bonuses/activate', { code: 'RAIKA10' }).expect(201);
+    expect((await post(b.agent, '/v1/bonuses/activate', { code: 'RAIKA10' }).expect(403)).body.message).toMatch(/device/);
     expect((await db.query("SELECT 1 FROM fraud_flag WHERE user_id = $1 AND kind = 'bonus_shared_device'", [b.id])).rowCount).toBe(1);
 
     await db.query("UPDATE bonus_grant SET expires_at = now() - interval '1 minute' WHERE user_id = $1", [a.id]);
@@ -169,7 +181,7 @@ describe('bonuses', () => {
 
     const c = await user('devc', { funds: '0' });
     await post(c.agent, '/v1/rg/break', { kind: 'cooling_off', duration: '24h', password: PASSWORD }, null).expect(201);
-    expect((await post(c.agent, '/v1/bonuses/activate', { code: 'NOCTA10' }).expect(403)).body.code).toBe('rg_excluded');
+    expect((await post(c.agent, '/v1/bonuses/activate', { code: 'RAIKA10' }).expect(403)).body.code).toBe('rg_excluded');
   });
 });
 

@@ -1,4 +1,4 @@
-import { Badge, Button, Card, Input, NoctaLogo, NoctaMark, StatTile } from '@nocta/ui';
+import { Badge, Button, Card, Input, RaikaLogo, RaikaMark, StatTile } from '@nocta/ui';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = { title: 'Design system' };
@@ -26,9 +26,9 @@ export default function DesignPage() {
 
       <Section title="Brand">
         <Card className="flex flex-wrap items-center gap-10 p-8">
-          <NoctaLogo className="scale-150" />
-          <NoctaMark size={48} />
-          <NoctaMark size={16} />
+          <RaikaLogo className="scale-150" />
+          <RaikaMark size={48} />
+          <RaikaMark size={16} />
         </Card>
       </Section>
 

@@ -28,7 +28,7 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
     });
   } catch {
-    throw new ApiError('Cannot reach the Nocta API. Is it running on port 4000?', 0);
+    throw new ApiError('Cannot reach the Raika API. Is it running on port 4000?', 0);
   }
   const data = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
