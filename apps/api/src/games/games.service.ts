@@ -201,7 +201,7 @@ export class GamesService {
       if (action === 'double') {
         const extra = BigInt(round.stake);
         await this.rg.assertCanPlay(c, p.id, p.sessionId, round.currency_code, extra);
-        await this.engine.debitStake(c, p.id, round.currency_code, extra, round.id, 'blackjack double');
+        await this.engine.debitStake(c, p.id, round.currency_code, extra, round.id, 'blackjack double', 'blackjack');
         const { rows } = await c.query<RoundRow>('UPDATE game_round SET stake = stake * 2 WHERE id = $1 RETURNING *', [round.id]);
         round = rows[0]!;
       }

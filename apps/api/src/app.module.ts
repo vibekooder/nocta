@@ -27,13 +27,17 @@ import { GameEngine } from './games/engine.service.js';
 import { GamesController, GamesPublicController } from './games/games.controller.js';
 import { GamesService } from './games/games.service.js';
 import { SeedsService } from './games/seeds.service.js';
+import { AffiliateService } from './rewards/affiliate.service.js';
+import { BonusService } from './rewards/bonus.service.js';
+import { RewardsController, RewardsPublicController } from './rewards/rewards.controller.js';
+import { RewardsService } from './rewards/rewards.service.js';
 
 @Module({})
 export class AppModule {
   static forRoot(env: Env): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, CurrenciesController, FairController, AuthController, MeController, WalletController, RgController, GamesPublicController, GamesController, DevController],
+      controllers: [HealthController, CurrenciesController, FairController, AuthController, MeController, WalletController, RgController, GamesPublicController, GamesController, RewardsPublicController, RewardsController, DevController],
       providers: [
         { provide: ENV, useValue: env },
         DbService,
@@ -50,6 +54,9 @@ export class AppModule {
         GameEngine,
         GamesService,
         CrashService,
+        RewardsService,
+        BonusService,
+        AffiliateService,
         SessionGuard,
         RateLimitGuard,
         CsrfGuard,

@@ -2,12 +2,12 @@
 
 A premium, provably fair crypto casino platform, built **sandbox-only**. Demo funds, testnets and simulated chains; there is no real-money code path in this build.
 
-## What is here (Phases 1 to 4)
+## What is here (Phases 1 to 5)
 
 | Path | What it is |
 | --- | --- |
-| `apps/web` | Next.js 16 player app: accounts and security settings, sandbox wallet, nine playable games, bet history, seed management and verifier, responsible-gambling limits and reality checks |
-| `apps/api` | NestJS 12 API: auth, wallet and ledger, game engine (`/v1/games`), seeds, shared Crash room, responsible gambling (`/v1/rg`). Every endpoint is documented at `/docs` |
+| `apps/web` | Next.js 16 player app: accounts and security settings, sandbox wallet, nine playable games, bet history, seed management and verifier, responsible-gambling limits and reality checks, VIP and rewards, promotions, affiliate dashboard |
+| `apps/api` | NestJS 12 API: auth, wallet and ledger, game engine (`/v1/games`), seeds, shared Crash room, responsible gambling (`/v1/rg`), VIP rewards, bonuses and affiliates (`/v1/rewards`, `/v1/bonuses`, `/v1/affiliate`). Every endpoint is documented at `/docs` |
 | `packages/fair` | Provably fair maths for all games, shared by server and the public verifier |
 | `packages/db` | PostgreSQL schema as plain SQL migrations, migration runner, ledger invariant tests |
 | `packages/ui` | Design tokens (Tailwind v4 theme) and React components |
@@ -43,4 +43,12 @@ API tests create and reset their own database, `nocta_api_test`, on the same ser
 - Sandbox currencies display as tBTC, tETH, tUSDT, tUSDC, tSOL, and every page shows a demo-funds banner.
 - Every bet is settled on the server from the player's committed seed pair; stakes and payouts are ledger postings in the same database transaction.
 - Responsible-gambling limits and breaks are checked by the API before every bet and sandbox deposit.
+
+## Rewards (Phase 5)
+
+- **VIP tiers** rise with lifetime wagered volume in USD equivalent, using fixed sandbox reference rates (`currency.usd_rate`). Bronze, Silver, Gold, Platinum, Diamond.
+- **Rakeback** pays the tier's share of the house edge on bets since the last claim; **cashback** pays the tier's share of net losses over the last 7 days; **level-up rewards** are paid once per tier in USDT. All are recomputed on the server at claim time and posted from `promotions_expense`.
+- **Bonuses** sit in a separate `user_bonus` balance and move to available only after weighted wagering (table games count 10%). They expire, can be forfeited, are limited to one per account and one per device, and are blocked during a responsible-gambling break. The exact terms accepted are stored with each grant.
+- **Affiliates** earn 25% of lifetime net gaming revenue (GGR minus rewards and completed bonuses) from players who signed up through their `/r/<code>` link, so negative months carry over. Self-referral from the same device is refused; the same IP is flagged in `fraud_flag`.
+- Known limits: wager totals are computed live from `game_round` (fine for the sandbox; a daily rollup table comes with hardening in Phase 7), and promotions are seeded by migration until the admin panel in Phase 6.
 - Ledger tables are append-only and every transaction must balance to zero, enforced by PostgreSQL.

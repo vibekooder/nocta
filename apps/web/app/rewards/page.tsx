@@ -1,0 +1,157 @@
+'use client';
+
+import { Badge, Button, Card, StatTile } from '@nocta/ui';
+import { Crown } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { RequireAuth } from '@/components/require-auth';
+import { api, ApiError } from '@/lib/api';
+import { formatDate } from '@/lib/form';
+import { fmt, newIdempotencyKey } from '@/lib/wallet';
+
+interface Tier { level: number; name: string; minWagerUsd: number; rakebackPct: number; cashbackPct: number; levelUpUsd: number }
+interface Rewards {
+  vip: { tier: Tier; next: Tier | null; wageredUsd: number; progress: number; tiers: Tier[] };
+  claimable: {
+    currencies: { currency: string; displayCode: string; decimals: number; rakeback: string; cashback: string; netLoss: string }[];
+    levelUps: { level: number; name: string; currency: string; amount: string }[];
+  };
+  history: { id: string; kind: string; displayCode: string; decimals: number; amount: string; ratePct: number | null; tierLevel: number | null; createdAt: string }[];
+}
+
+const KIND_LABEL: Record<string, string> = { rakeback: 'Rakeback', cashback: 'Cashback', level_up: 'Level-up reward' };
+const usd = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+
+function RewardsView() {
+  const [data, setData] = useState<Rewards | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const load = useCallback(() => api<Rewards>('/v1/rewards').then(setData).catch((e) => setMsg({ ok: false, text: e instanceof ApiError ? e.message : 'Could not load rewards' })), []);
+  useEffect(() => { void load(); }, [load]);
+
+  async function claim(id: string, body: Record<string, unknown>, label: string) {
+    setBusy(id); setMsg(null);
+    try {
+      await api('/v1/rewards/claim', { body, idempotencyKey: newIdempotencyKey() });
+      setMsg({ ok: true, text: `${label} paid to your available balance.` });
+      window.dispatchEvent(new Event('nocta:wallet'));
+    } catch (e) {
+      setMsg({ ok: false, text: e instanceof ApiError ? e.message : 'Claim failed' });
+    } finally {
+      setBusy(null); void load();
+    }
+  }
+
+  if (!data) return <div className="mt-8 h-40 animate-pulse rounded-card bg-overlay" />;
+  const { vip, claimable } = data;
+  const rows = claimable.currencies.filter((c) => BigInt(c.rakeback) > 0n || BigInt(c.cashback) > 0n);
+
+  return (
+    <>
+      <Card className="mt-6 p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <span className="grid size-11 place-items-center rounded-full bg-accent/10 text-accent"><Crown size={20} /></span>
+            <div>
+              <div className="text-xs text-ink-3">Your VIP tier</div>
+              <div className="font-display text-2xl font-semibold" data-testid="vip-tier">{vip.tier.name}</div>
+            </div>
+          </div>
+          <div className="text-right text-sm">
+            <div className="text-ink-3">Wagered (USD equivalent)</div>
+            <div className="font-mono text-lg tabular">{usd(vip.wageredUsd)}</div>
+          </div>
+        </div>
+        <div className="mt-5">
+          <div className="h-2 overflow-hidden rounded-full bg-overlay" role="progressbar" aria-valuenow={Math.round(vip.progress * 100)} aria-valuemin={0} aria-valuemax={100}>
+            <div className="h-full rounded-full bg-accent" style={{ width: `${vip.progress * 100}%` }} />
+          </div>
+          <p className="mt-2 text-xs text-ink-2">
+            {vip.next ? `${usd(Math.max(0, vip.next.minWagerUsd - vip.wageredUsd))} more to reach ${vip.next.name}.` : 'You are at the top tier.'}
+          </p>
+        </div>
+        <div className="mt-5 grid gap-3 sm:grid-cols-3">
+          <StatTile label="Rakeback" value={`${vip.tier.rakebackPct}%`} hint="of the house edge on every bet" />
+          <StatTile label="Cashback" value={vip.tier.cashbackPct ? `${vip.tier.cashbackPct}%` : 'From Silver'} hint="of net losses, last 7 days" />
+          <StatTile label="Next level-up reward" value={vip.next ? usd(vip.next.levelUpUsd) : 'None'} hint="paid once in USDT" />
+        </div>
+      </Card>
+
+      {msg && <p className={`mt-4 text-sm ${msg.ok ? 'text-positive' : 'text-negative'}`} role="status">{msg.text}</p>}
+
+      <section className="mt-4 grid gap-4 lg:grid-cols-2">
+        <Card className="p-5">
+          <h2 className="text-sm font-medium">Ready to claim</h2>
+          {rows.length === 0 && claimable.levelUps.length === 0 ? (
+            <p className="mt-3 text-sm text-ink-2">Nothing to claim yet. Rakeback builds up with every bet you place; cashback starts at Silver.</p>
+          ) : (
+            <ul className="mt-3 divide-y divide-subtle text-sm">
+              {claimable.levelUps.map((l) => (
+                <li key={`lu${l.level}`} className="flex items-center justify-between gap-3 py-2.5">
+                  <span>Level-up: {l.name}</span>
+                  <span className="flex items-center gap-3"><span className="font-mono tabular">{fmt(l.amount, 6)} USDT</span>
+                    <Button size="sm" loading={busy === `lu${l.level}`} onClick={() => claim(`lu${l.level}`, { kind: 'level_up', level: l.level }, 'Level-up reward')}>Claim</Button></span>
+                </li>
+              ))}
+              {rows.flatMap((c) => (['rakeback', 'cashback'] as const).filter((k) => BigInt(c[k]) > 0n).map((k) => (
+                <li key={`${k}${c.currency}`} className="flex items-center justify-between gap-3 py-2.5">
+                  <span>{KIND_LABEL[k]} <span className="text-ink-3">{c.displayCode}</span></span>
+                  <span className="flex items-center gap-3"><span className="font-mono tabular">{fmt(c[k], c.decimals)}</span>
+                    <Button size="sm" loading={busy === `${k}${c.currency}`} onClick={() => claim(`${k}${c.currency}`, { kind: k, currency: c.currency }, KIND_LABEL[k]!)}>Claim</Button></span>
+                </li>
+              )))}
+            </ul>
+          )}
+        </Card>
+
+        <Card className="p-5">
+          <h2 className="text-sm font-medium">Tiers</h2>
+          <table className="mt-3 w-full text-sm">
+            <thead className="text-left text-xs text-ink-3"><tr><th className="py-1.5 font-medium">Tier</th><th className="font-medium">Wagered</th><th className="font-medium">Rakeback</th><th className="font-medium">Cashback</th><th className="font-medium">Level-up</th></tr></thead>
+            <tbody>
+              {vip.tiers.map((t) => (
+                <tr key={t.level} className="border-t border-subtle">
+                  <td className="py-2">{t.name} {t.level === vip.tier.level && <Badge tone="accent" className="ml-1">You</Badge>}</td>
+                  <td className="font-mono tabular">{usd(t.minWagerUsd)}</td><td>{t.rakebackPct}%</td><td>{t.cashbackPct}%</td>
+                  <td>{t.levelUpUsd ? usd(t.levelUpUsd) : '–'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-3 text-xs text-ink-3">Wagers in other currencies count at fixed sandbox reference rates. Rewards are recomputed on the server from your bets at the moment you claim.</p>
+        </Card>
+      </section>
+
+      <Card className="mt-4 p-5">
+        <h2 className="text-sm font-medium">Claim history</h2>
+        {data.history.length === 0 ? <p className="mt-3 text-sm text-ink-2">No claims yet.</p> : (
+          <ul className="mt-3 divide-y divide-subtle text-sm">
+            {data.history.map((h) => (
+              <li key={h.id} className="flex justify-between gap-4 py-2">
+                <span>{KIND_LABEL[h.kind] ?? h.kind}{h.ratePct != null && <span className="text-ink-3"> at {h.ratePct}%</span>}</span>
+                <span className="flex gap-4"><span className="font-mono tabular">{fmt(h.amount, h.decimals)} {h.displayCode}</span><span className="text-ink-3">{formatDate(h.createdAt)}</span></span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </>
+  );
+}
+
+export default function RewardsPage() {
+  return (
+    <RequireAuth>
+      {() => (
+        <div className="mx-auto max-w-5xl">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <h1 className="font-display text-3xl font-semibold tracking-tight">VIP & rewards</h1>
+            <Badge tone="sandbox">Sandbox funds only</Badge>
+          </div>
+          <p className="mt-2 max-w-2xl text-sm text-ink-2">Your tier rises with the total you wager. Each tier returns a share of the house edge as rakeback, a share of weekly net losses as cashback, and a one-time reward when you reach it.</p>
+          <RewardsView />
+        </div>
+      )}
+    </RequireAuth>
+  );
+}

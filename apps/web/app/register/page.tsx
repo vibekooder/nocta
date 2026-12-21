@@ -8,12 +8,14 @@ import { AuthCard, FormError, FormNotice } from '@/components/auth-card';
 import { api, ApiError, type FieldErrors } from '@/lib/api';
 import { countryOptions } from '@/lib/countries';
 import { check } from '@/lib/form';
+import { clearReferral, storedReferral } from '@/lib/referral';
 
 export default function RegisterPage() {
   // Built after mount: country names and "today" differ between the prerendered HTML and the browser.
   const [countries, setCountries] = useState<{ code: string; name: string }[]>([]);
   const [today, setToday] = useState<string>();
-  useEffect(() => { setCountries(countryOptions()); setToday(new Date().toISOString().slice(0, 10)); }, []);
+  const [referralCode, setReferralCode] = useState<string>();
+  useEffect(() => { setCountries(countryOptions()); setToday(new Date().toISOString().slice(0, 10)); setReferralCode(storedReferral()); }, []);
   const [form, setForm] = useState({ email: '', password: '', dateOfBirth: '', countryCode: '', acceptTerms: false });
   const [errors, setErrors] = useState<FieldErrors>({});
   const [error, setError] = useState<string | null>(null);
@@ -26,12 +28,13 @@ export default function RegisterPage() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    const r = check(RegisterSchema, form);
+    const r = check(RegisterSchema, referralCode ? { ...form, referralCode } : form);
     if (r.errors) return setErrors(r.errors);
     setErrors({});
     setBusy(true);
     try {
       const res = await api<{ message: string }>('/v1/auth/register', { body: r.data });
+      clearReferral();
       setDone(res.message);
     } catch (err) {
       if (err instanceof ApiError) { setErrors(err.fields); if (!Object.keys(err.fields).length) setError(err.message); }
@@ -61,6 +64,7 @@ export default function RegisterPage() {
     >
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
         <FormError message={error} />
+        {referralCode && <p className="text-xs text-ink-3">Invited with code <span className="font-mono text-ink-2">{referralCode}</span>.</p>}
         <Input label="Email" type="email" autoComplete="email" value={form.email} onChange={set('email')} error={errors.email} />
         <Input label="Password" type="password" autoComplete="new-password" value={form.password} onChange={set('password')}
           error={errors.password} hint="At least 10 characters. A short phrase works well." />

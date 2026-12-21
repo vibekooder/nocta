@@ -164,7 +164,7 @@ export class CrashService implements OnModuleInit, OnModuleDestroy {
          VALUES ($1, 'crash', $2, $3, $4, $5, $6) RETURNING *`,
         [p.id, currency, round.id, stake.toString(), { autoCashout: auto, roundIndex: round.round_index }, cfg.edge],
       );
-      await this.engine.debitStake(c, p.id, currency, stake, ins.rows[0]!.id, 'crash bet');
+      await this.engine.debitStake(c, p.id, currency, stake, ins.rows[0]!.id, 'crash bet', 'crash');
       return { ...this.engine.view(ins.rows[0]!), balance: await this.engine.availableBalance(c, p.id, currency) };
     });
   }

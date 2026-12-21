@@ -3,6 +3,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { ENV, type Env } from '../config/env.js';
+import { AffiliateService } from '../rewards/affiliate.service.js';
 import { AuthService } from './auth.service.js';
 import { randomToken } from './crypto.js';
 import { clientIp, DEVICE_COOKIE, SESSION_COOKIE, type AuthedRequest } from './request-context.js';
@@ -15,7 +16,7 @@ import { SessionGuard } from './session.guard.js';
 @ApiTags('auth')
 @Controller('v1/auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService, @Inject(ENV) private readonly env: Env) {}
+  constructor(private readonly auth: AuthService, private readonly affiliates: AffiliateService, @Inject(ENV) private readonly env: Env) {}
 
   private cookieBase() {
     return { httpOnly: true, sameSite: 'lax' as const, secure: this.env.COOKIE_SECURE, path: '/' };
@@ -24,8 +25,12 @@ export class AuthController {
   @Post('register')
   @HttpCode(201)
   @ApiOperation({ summary: 'Create an account. Checks age and jurisdiction, sends a verification email.' })
-  async register(@Body(new ZodPipe(RegisterSchema)) body: RegisterInput) {
-    await this.auth.register(body);
+  async register(@Body(new ZodPipe(RegisterSchema)) body: RegisterInput, @Req() req: Request) {
+    const { userId } = await this.auth.register(body);
+    if (body.referralCode && /^[a-z0-9]{4,20}$/i.test(body.referralCode)) {
+      const device: unknown = req.cookies?.[DEVICE_COOKIE];
+      await this.affiliates.attribute(userId, body.referralCode, clientIp(req), typeof device === 'string' ? device : undefined);
+    }
     return { ok: true, message: 'Account created. Check your email to verify your address, then sign in.' };
   }
 

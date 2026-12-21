@@ -3,6 +3,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import type { SeedInput } from '@nocta/fair';
 import { DbService, type Queryable } from '../db/db.service.js';
 import { LedgerService } from '../ledger/ledger.service.js';
+import { BonusService } from '../rewards/bonus.service.js';
 import { RgService } from '../rg/rg.service.js';
 import { SeedsService } from './seeds.service.js';
 
@@ -34,6 +35,7 @@ export class GameEngine {
     private readonly ledger: LedgerService,
     private readonly seeds: SeedsService,
     private readonly rg: RgService,
+    private readonly bonus: BonusService,
   ) {}
 
   async catalogue() {
@@ -89,10 +91,12 @@ export class GameEngine {
   }
 
   // ---------------------------------------------------------------- ledger helpers
-  async debitStake(c: Queryable, userId: string, currency: string, stake: bigint, roundId: string, memo: string) {
+  async debitStake(c: Queryable, userId: string, currency: string, stake: bigint, roundId: string, memo: string, game: string) {
     const available = await this.ledger.userAccount(c, userId, 'user_available', currency);
     const house = await this.ledger.houseAccount(c, 'house_bankroll', currency);
-    return this.ledger.post(c, { kind: 'bet', legs: [{ accountId: available, amount: -stake }, { accountId: house, amount: stake }], referenceType: 'game_round', referenceId: roundId, memo, createdBy: userId });
+    const tx = await this.ledger.post(c, { kind: 'bet', legs: [{ accountId: available, amount: -stake }, { accountId: house, amount: stake }], referenceType: 'game_round', referenceId: roundId, memo, createdBy: userId });
+    await this.bonus.recordWager(c, userId, currency, stake, game); // bonus wagering progress, same transaction
+    return tx;
   }
 
   async creditPayout(c: Queryable, userId: string, currency: string, payout: bigint, roundId: string, memo: string) {
@@ -140,7 +144,7 @@ export class GameEngine {
         [player.id, game, currency, seed.id, seed.nonce, stake.toString(), payout.toString(), multiplier, params, { ...r.outcome, capped }, cfg.edge],
       );
       const round = rows[0]!;
-      await this.debitStake(c, player.id, currency, stake, round.id, `${game} bet`);
+      await this.debitStake(c, player.id, currency, stake, round.id, `${game} bet`, game);
       await this.creditPayout(c, player.id, currency, payout, round.id, `${game} win`);
       await this.seeds.consumeNonce(c, seed.id);
       return { ...this.view(round, seed.serverSeedHash, seed.input.clientSeed), balance: await this.availableBalance(c, player.id, currency) };
@@ -164,7 +168,7 @@ export class GameEngine {
         [player.id, game, currency, seed.id, seed.nonce, stake.toString(), params, { actions: [] }, cfg.edge],
       );
       let round = rows[0]!;
-      await this.debitStake(c, player.id, currency, stake, round.id, `${game} bet`);
+      await this.debitStake(c, player.id, currency, stake, round.id, `${game} bet`, game);
       await this.seeds.consumeNonce(c, seed.id);
       await c.query('INSERT INTO round_action (round_id, action, payload) VALUES ($1, $2, $3)', [round.id, 'start', params]);
       if (onDeal) round = await onDeal(c, round, seed.input, cfg.edge);

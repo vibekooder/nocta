@@ -13,6 +13,7 @@ const env = loadEnv({
   PLATFORM_MODE: 'sandbox',
   DATABASE_URL: TEST_DATABASE_URL,
   CRASH_TICK_MS: '0',
+  BONUS_SWEEP_MS: '0',
   REDIS_URL: process.env.REDIS_URL ?? 'redis://localhost:6379',
   RATE_LIMIT_PER_MINUTE: '100000',
   APP_ENCRYPTION_KEY: 'ef'.repeat(32),

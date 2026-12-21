@@ -21,6 +21,8 @@ export const EnvSchema = z.object({
   SIM_BLOCK_MS: z.coerce.number().int().min(0).default(3000),
   /** Crash room tick in ms. 0 disables the background loop (tests drive it by hand). */
   CRASH_TICK_MS: z.coerce.number().int().min(0).default(200),
+  /** How often expired bonuses are swept, in ms. 0 disables the timer (tests). */
+  BONUS_SWEEP_MS: z.coerce.number().int().min(0).default(60000),
   COOKIE_SECURE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
 });
 export type Env = z.infer<typeof EnvSchema>;

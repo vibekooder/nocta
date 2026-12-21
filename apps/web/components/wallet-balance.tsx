@@ -23,7 +23,7 @@ export function WalletBalance({ className }: { className?: string }) {
   }, [me]);
 
   if (!me || !w) return null;
-  const held = w.currencies.filter((c) => BigInt(c.available) > 0n);
+  const held = w.currencies.filter((c) => BigInt(c.available) > 0n || BigInt(c.bonus) > 0n);
   const shown = held[0] ?? w.currencies.find((c) => c.code === 'USDT') ?? w.currencies[0];
   if (!shown) return null;
   return (
@@ -31,6 +31,7 @@ export function WalletBalance({ className }: { className?: string }) {
       title="Sandbox balance from the ledger">
       <span className="font-mono tabular">{fmt(shown.available, shown.decimals)}</span>
       <span className="text-xs text-ink-2">{shown.displayCode}</span>
+      {BigInt(shown.bonus) > 0n && <span className="text-xs text-accent" title="Bonus balance, released by wagering">+{fmt(shown.bonus, shown.decimals)} bonus</span>}
       {held.length > 1 && <span className="text-xs text-ink-3">+{held.length - 1}</span>}
     </Link>
   );

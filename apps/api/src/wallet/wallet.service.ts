@@ -61,12 +61,13 @@ export class WalletService {
       `SELECT a.currency_code AS currency, a.kind, b.balance::text AS balance
          FROM ledger_account a JOIN account_balance b ON b.account_id = a.id WHERE a.owner_user_id = $1`, [userId],
     );
-    const byCurrency = new Map<string, { code: string; displayCode: string; decimals: number; available: string; locked: string; networks: unknown[] }>();
+    const byCurrency = new Map<string, { code: string; displayCode: string; decimals: number; available: string; locked: string; bonus: string; networks: unknown[] }>();
     for (const r of routes) {
       const cur = byCurrency.get(r.currency_code) ?? {
         code: r.currency_code, displayCode: r.display_code, decimals: r.decimals,
         available: balances.find((b) => b.currency === r.currency_code && b.kind === 'user_available')?.balance ?? '0',
         locked: balances.find((b) => b.currency === r.currency_code && b.kind === 'user_locked')?.balance ?? '0',
+        bonus: balances.find((b) => b.currency === r.currency_code && b.kind === 'user_bonus')?.balance ?? '0',
         networks: [],
       };
       cur.networks.push({

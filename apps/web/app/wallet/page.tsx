@@ -48,6 +48,7 @@ function CurrencyPicker({ w, value, onChange }: { w: WalletOverview; value: stri
           <div className="text-xs text-ink-2">{c.displayCode}</div>
           <div className="mt-0.5 truncate font-mono text-sm tabular">{fmt(c.available, c.decimals)}</div>
           {BigInt(c.locked) > 0n && <div className="truncate font-mono text-[11px] text-ink-3">{fmt(c.locked, c.decimals)} locked</div>}
+          {BigInt(c.bonus) > 0n && <div className="truncate font-mono text-[11px] text-accent">{fmt(c.bonus, c.decimals)} bonus</div>}
         </button>
       ))}
     </div>

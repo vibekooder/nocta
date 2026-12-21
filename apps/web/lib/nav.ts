@@ -1,4 +1,4 @@
-import { History, Home, LayoutDashboard, Wallet, LayoutGrid, LifeBuoy, Mail, Palette, Settings, ShieldCheck } from 'lucide-react';
+import { Crown, Gift, History, Share2, Home, LayoutDashboard, Wallet, LayoutGrid, LifeBuoy, Mail, Palette, Settings, ShieldCheck } from 'lucide-react';
 
 export const NAV = [
   { href: '/', label: 'Home', icon: Home },
@@ -11,6 +11,9 @@ export const ACCOUNT_NAV = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/wallet', label: 'Wallet', icon: Wallet },
   { href: '/bets', label: 'Bets', icon: History },
+  { href: '/rewards', label: 'VIP & rewards', icon: Crown },
+  { href: '/promotions', label: 'Promotions', icon: Gift },
+  { href: '/affiliate', label: 'Affiliate', icon: Share2 },
   { href: '/settings', label: 'Settings', icon: Settings },
 ] as const;
 

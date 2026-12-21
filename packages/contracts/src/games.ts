@@ -49,3 +49,15 @@ export const RgBreakSchema = z.object({
   if (!ok) ctx.addIssue({ code: 'custom', message: 'Choose a duration for this kind of break', path: ['duration'] });
 });
 export const RealityCheckSchema = z.object({ minutes: z.union([z.literal(15), z.literal(30), z.literal(60), z.literal(120)]).nullable() });
+
+// ---------------- rewards, bonuses, affiliates
+export const RewardClaimSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.enum(['rakeback', 'cashback']), currency }),
+  z.object({ kind: z.literal('level_up'), level: z.number().int().min(1).max(20) }),
+]);
+export type RewardClaimInput = z.infer<typeof RewardClaimSchema>;
+export const PromoCodeSchema = z.object({ code: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{3,20}$/, 'Enter a promotion code') });
+export const AffiliateJoinSchema = z.object({
+  code: z.string().trim().toLowerCase().regex(/^[a-z0-9]{4,20}$/, '4 to 20 lowercase letters or digits').optional(),
+});
+export const AffiliateClaimSchema = z.object({ currency });

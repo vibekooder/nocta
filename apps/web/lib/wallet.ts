@@ -4,7 +4,7 @@ export interface NetworkInfo {
   code: string; name: string; confirmations: number; minDeposit: string; maxSandboxDeposit: string;
   minWithdrawal: string; maxWithdrawal: string; withdrawalFee: string;
 }
-export interface CurrencyInfo { code: string; displayCode: string; decimals: number; available: string; locked: string; networks: NetworkInfo[] }
+export interface CurrencyInfo { code: string; displayCode: string; decimals: number; available: string; locked: string; bonus: string; networks: NetworkInfo[] }
 export interface WalletOverview { mode: string; currencies: CurrencyInfo[] }
 
 /** Display amount, trimmed to at most 8 fraction digits. */

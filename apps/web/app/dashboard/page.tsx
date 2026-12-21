@@ -28,10 +28,12 @@ function units(amount: string, decimals: number) {
 function DashboardView({ me }: { me: Me }) {
   const [data, setData] = useState<Dashboard | null>(null);
   const [events, setEvents] = useState<SecurityEvent[]>([]);
+  const [vip, setVip] = useState<string | null>(null);
   const [resend, setResend] = useState<'idle' | 'busy' | 'sent' | string>('idle');
 
   useEffect(() => {
     api<Dashboard>('/v1/me/dashboard').then(setData).catch(() => setData({ balances: [], recentTransactions: [] }));
+    api<{ vip: { tier: { name: string } } }>('/v1/rewards').then((r) => setVip(r.vip.tier.name)).catch(() => undefined);
     api<SecurityEvent[]>('/v1/me/security-events').then((e) => setEvents(e.slice(0, 6))).catch(() => undefined);
   }, []);
 
@@ -94,9 +96,9 @@ function DashboardView({ me }: { me: Me }) {
           <StatusRow ok={me.emailVerified} icon={MailWarning} label="Email" value={me.emailVerified ? 'Verified' : 'Not verified'} />
           <StatusRow ok={me.twoFactorEnabled} icon={me.twoFactorEnabled ? ShieldCheck : ShieldAlert} label="Two-factor" value={me.twoFactorEnabled ? 'On' : 'Off'} href="/settings/security" />
           <StatusRow ok={me.kycTier > 0} icon={UserCheck} label="Identity" value={me.kycTier > 0 ? `Level ${me.kycTier}` : 'Not verified'} href="/settings/verification" />
-          <div className="mt-1 flex items-center justify-between border-t border-subtle pt-3 text-sm">
-            <span className="text-ink-2">VIP level</span><span className="text-ink-3">Starts in Phase 5</span>
-          </div>
+          <Link href="/rewards" className="mt-1 flex items-center justify-between border-t border-subtle pt-3 text-sm hover:text-ink">
+            <span className="text-ink-2">VIP level</span><span className="text-accent">{vip ?? '…'} <span className="ml-1">→</span></span>
+          </Link>
         </Card>
       </section>
 
