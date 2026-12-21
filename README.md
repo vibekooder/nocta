@@ -2,12 +2,13 @@
 
 A premium, provably fair crypto casino platform, built **sandbox-only**. Demo funds, testnets and simulated chains; there is no real-money code path in this build.
 
-## What is here (Phases 1 to 5)
+## What is here (Phases 1 to 6)
 
 | Path | What it is |
 | --- | --- |
-| `apps/web` | Next.js 16 player app: accounts and security settings, sandbox wallet, nine playable games, bet history, seed management and verifier, responsible-gambling limits and reality checks, VIP and rewards, promotions, affiliate dashboard |
-| `apps/api` | NestJS 12 API: auth, wallet and ledger, game engine (`/v1/games`), seeds, shared Crash room, responsible gambling (`/v1/rg`), VIP rewards, bonuses and affiliates (`/v1/rewards`, `/v1/bonuses`, `/v1/affiliate`). Every endpoint is documented at `/docs` |
+| `apps/web` | Next.js 16 player app: accounts and security settings, sandbox wallet, nine playable games, bet history, seed management and verifier, responsible-gambling limits and reality checks, VIP and rewards, promotions, affiliate dashboard, help centre (`/help`) and support tickets (`/support`) |
+| `apps/admin` | Next.js staff console on port 3002: overview, players (status, notes, KYC tier, balance adjustments), withdrawal review, risk flags, promotions, games and bet limits, support tickets, help articles, audit log with chain check, staff roles |
+| `apps/api` | NestJS 12 API: auth, wallet and ledger, game engine (`/v1/games`), seeds, shared Crash room, responsible gambling (`/v1/rg`), VIP rewards, bonuses and affiliates (`/v1/rewards`, `/v1/bonuses`, `/v1/affiliate`), support (`/v1/help`, `/v1/support`) and the admin API (`/v1/admin`). Every endpoint is documented at `/docs` |
 | `packages/fair` | Provably fair maths for all games, shared by server and the public verifier |
 | `packages/db` | PostgreSQL schema as plain SQL migrations, migration runner, ledger invariant tests |
 | `packages/ui` | Design tokens (Tailwind v4 theme) and React components |
@@ -23,7 +24,7 @@ pnpm install
 pnpm db:up          # starts PostgreSQL and Redis in Docker
 pnpm build
 pnpm db:migrate     # applies packages/db/migrations
-pnpm dev            # web on http://localhost:3000, API on http://localhost:4000
+pnpm dev            # web on :3000, admin on :3002, API on :4000
 ```
 
 API docs: http://localhost:4000/docs
@@ -53,15 +54,30 @@ API tests create and reset their own database, `nocta_api_test`, on the same ser
 - Known limits: wager totals are computed live from `game_round` (fine for the sandbox; a daily rollup table comes with hardening in Phase 7), and promotions are seeded by migration until the admin panel in Phase 6.
 - Ledger tables are append-only and every transaction must balance to zero, enforced by PostgreSQL.
 
+## Admin console (Phase 6)
+
+Staff are normal Raika accounts that hold one or more roles (`super_admin`, `finance`, `risk`, `support`, `marketing`, `analyst`). Admin sign-in is separate from the player session: it needs password plus a 2FA code every time, uses its own cookie (`raika_admin`, SameSite strict), ends after 30 idle minutes or 12 hours, and only accepts requests from `ADMIN_ORIGIN` (default `http://localhost:3002`).
+
+Give the first staff member a role from the command line (they must turn on 2FA in their player settings before they can sign in):
+
+```bash
+cd apps/api && set -a && . ../../.env && set +a
+node dist/cli/grant-role.js you@example.com super_admin
+```
+
+After that, roles are managed on the Staff page. Every admin action is written to the hash-chained audit log inside the same transaction; the Audit page can recompute the chain. A staff member cannot approve their own withdrawal, adjust their own balance, change their own status or remove their own `super_admin`.
+
 ## Brand
 
 Raika's mark is the face of a white cat with ginger patches (`packages/ui/src/logo.tsx`, `apps/web/public/icon.svg`). The UI uses a deep navy canvas, ginger orange (`#FF8A1F`) as the action colour, Unbounded for display type and Inter for body text. Game tiles use original vector artwork (`apps/web/components/game-art.tsx`). Internal package names (`@nocta/*`), cookies, headers and database names keep the original `nocta` prefix so existing sessions and environments keep working.
 
 ## Public sandbox at raika.talutech.ee
 
-Runs on the talutech VPS (nginx + Let's Encrypt in front, systemd services `raika-api` on 127.0.0.1:4000 and `raika-web` on 127.0.0.1:3200, Postgres and Redis from apt, code in `/opt/raika/app` owned by user `raika`). The public `.env` sets `SANDBOX_TOOLS=account` (each player sees only their own sandbox mailbox) and `COOKIE_SECURE=true`. The VPS cannot pull this private repo, so updates go from a checkout on a machine with SSH access:
+Runs on the talutech VPS (nginx + Let's Encrypt in front, systemd services `raika-api` on 127.0.0.1:4000, `raika-web` on 127.0.0.1:3200 and `raika-admin` on 127.0.0.1:3202, Postgres and Redis from apt, code in `/opt/raika/app` owned by user `raika`). The public `.env` sets `SANDBOX_TOOLS=account` (each player sees only their own sandbox mailbox) and `COOKIE_SECURE=true`. The VPS cannot pull this private repo, so updates go from a checkout on a machine with SSH access:
 
 ```bash
 rsync -a --delete --exclude node_modules --exclude .next --exclude dist --exclude .turbo --exclude .env --exclude .git ./ root@VPS:/opt/raika/app/
-ssh root@VPS "chown -R raika:raika /opt/raika/app && sudo -u raika -H bash -c 'cd /opt/raika/app && set -a && . ./.env && set +a && npx -y pnpm@10.28.0 install --frozen-lockfile && npx pnpm@10.28.0 build && npx pnpm@10.28.0 db:migrate' && systemctl restart raika-api raika-web"
+ssh root@VPS "chown -R raika:raika /opt/raika/app && sudo -u raika -H bash -c 'cd /opt/raika/app && set -a && . ./.env && set +a && npx -y pnpm@10.28.0 install --frozen-lockfile && npx pnpm@10.28.0 build && npx pnpm@10.28.0 db:migrate' && systemctl restart raika-api raika-web raika-admin"
 ```
+
+The admin console is not published through nginx. Reach it with an SSH tunnel: `ssh -L 3202:127.0.0.1:3202 root@VPS`, then open http://localhost:3202 (the VPS `.env` sets `ADMIN_ORIGIN=http://localhost:3202`).

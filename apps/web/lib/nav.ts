@@ -1,10 +1,11 @@
-import { Crown, Gift, History, Share2, Home, LayoutDashboard, Wallet, LayoutGrid, LifeBuoy, Mail, Palette, Settings, ShieldCheck } from 'lucide-react';
+import { CircleHelp, Headset, Crown, Gift, History, Share2, Home, LayoutDashboard, Wallet, LayoutGrid, LifeBuoy, Mail, Palette, Settings, ShieldCheck } from 'lucide-react';
 
 export const NAV = [
   { href: '/', label: 'Home', icon: Home },
   { href: '/casino', label: 'Casino', icon: LayoutGrid },
   { href: '/fairness', label: 'Provably fair', icon: ShieldCheck },
   { href: '/responsible-gambling', label: 'Responsible gambling', icon: LifeBuoy },
+  { href: '/help', label: 'Help centre', icon: CircleHelp },
 ] as const;
 
 export const ACCOUNT_NAV = [
@@ -14,6 +15,7 @@ export const ACCOUNT_NAV = [
   { href: '/rewards', label: 'VIP & rewards', icon: Crown },
   { href: '/promotions', label: 'Promotions', icon: Gift },
   { href: '/affiliate', label: 'Affiliate', icon: Share2 },
+  { href: '/support', label: 'Support', icon: Headset },
   { href: '/settings', label: 'Settings', icon: Settings },
 ] as const;
 

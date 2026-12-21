@@ -81,6 +81,7 @@ export default function HomePage() {
         <div className="flex flex-wrap gap-4">
           <Link href="/responsible-gambling" className="hover:text-ink-2">Responsible gambling</Link>
           <Link href="/fairness" className="hover:text-ink-2">Provably fair</Link>
+          <Link href="/help" className="hover:text-ink-2">Help</Link>
           <Link href="/terms" className="hover:text-ink-2">Terms</Link>
           <Link href="/privacy" className="hover:text-ink-2">Privacy</Link>
         </div>
