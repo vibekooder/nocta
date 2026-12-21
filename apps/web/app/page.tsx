@@ -5,7 +5,9 @@ import { Art } from '@/components/game-art';
 import { GameCard } from '@/components/game-card';
 import { HeroCopy, PromoStrip } from '@/components/home-client';
 import { LiveBets, WinsTicker } from '@/components/live-feed';
-import { GAMES } from '@/lib/nav';
+import { GAMES, SLOTS } from '@/lib/nav';
+
+const isSlot = (slug: string) => (SLOTS as readonly string[]).includes(slug);
 
 const PILLARS = [
   { art: 'dice', href: '/fairness', title: 'Check every roll', body: 'Each outcome comes from a committed server seed, your client seed and a nonce. Verify any round yourself.' },
@@ -30,7 +32,7 @@ export default function HomePage() {
         <div className="px-5 pb-68 pt-8 sm:px-8 lg:flex lg:min-h-[440px] lg:max-w-[58%] lg:flex-col lg:justify-center lg:py-12 lg:pl-10 lg:pr-0 xl:pl-12">
           <HeroCopy>
             <h1 className="font-display text-[34px] font-black leading-[0.98] tracking-[-0.05em] sm:text-[46px] lg:text-[42px] xl:text-[58px] 2xl:text-[68px]">
-              Nine lives.<br /><span className="text-accent">Nine games.</span><br />Zero guesswork.
+              Nine lives.<br /><span className="text-accent">17 games.</span><br />Zero guesswork.
             </h1>
             <p className="mt-5 max-w-md text-[15px] leading-relaxed text-white/85 md:text-base">
               Raika originals with outcomes you can verify and VIP rewards from the first bet. Demo funds only in this build.
@@ -49,13 +51,20 @@ export default function HomePage() {
       <WinsTicker />
 
       <section>
+        <h2 className="mb-4 font-display text-xl font-extrabold tracking-[-0.03em] md:text-2xl">Slots</h2>
+        <div className="grid grid-cols-3 gap-3 md:gap-4">
+          {GAMES.filter((g) => isSlot(g.slug)).map((g) => <GameCard key={g.slug} slug={g.slug} name={g.name} blurb={g.blurb} className="aspect-[3/4] sm:aspect-[8/5]" />)}
+        </div>
+      </section>
+
+      <section>
         <div className="mb-4 flex items-end justify-between">
           <h2 className="font-display text-xl font-extrabold tracking-[-0.03em] md:text-2xl">Raika originals</h2>
           <Link href="/casino" className="rounded-input bg-raised px-3.5 py-2 text-sm font-semibold text-ink-2 hover:bg-overlay hover:text-ink">View all</Link>
         </div>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4 lg:grid-cols-6">
           <CrashLive className="col-span-2 aspect-[5/4] md:row-span-2 md:aspect-auto" />
-          {GAMES.filter((g) => g.slug !== 'crash').map((g) => <GameCard key={g.slug} slug={g.slug} name={g.name} blurb={g.blurb} />)}
+          {GAMES.filter((g) => g.slug !== 'crash' && !isSlot(g.slug)).map((g) => <GameCard key={g.slug} slug={g.slug} name={g.name} blurb={g.blurb} />)}
         </div>
       </section>
 

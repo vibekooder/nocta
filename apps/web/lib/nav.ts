@@ -24,7 +24,12 @@ export const SANDBOX_NAV = [
   { href: '/design', label: 'Design system', icon: Palette },
 ] as const;
 
+export const SLOTS = ['market', 'yarn', 'catwalk'] as const;
+
 export const GAMES = [
+  { slug: 'market', name: 'Midnight Market', blurb: 'Tumbling slot with lanterns that multiply and nine free spins.' },
+  { slug: 'yarn', name: 'Yarn Burst', blurb: 'Cluster slot where every burst raises the multiplier.' },
+  { slug: 'catwalk', name: 'Cat Walk', blurb: 'Ten-line slot with a wild cat that walks across the reels.' },
   { slug: 'dice', name: 'Dice', blurb: 'Roll over or under a target you choose.' },
   { slug: 'crash', name: 'Crash', blurb: 'Cash out before the multiplier stops.' },
   { slug: 'mines', name: 'Mines', blurb: 'Reveal gems on a 5×5 grid, avoid the mines.' },
@@ -34,4 +39,9 @@ export const GAMES = [
   { slug: 'roulette', name: 'Roulette', blurb: 'Single-zero European wheel.' },
   { slug: 'coinflip', name: 'Coinflip', blurb: 'Heads or tails at 1.98×.' },
   { slug: 'baccarat', name: 'Baccarat', blurb: 'Player, banker or tie.' },
+  { slug: 'keno', name: 'Keno', blurb: 'Pick up to ten numbers and match the draw.' },
+  { slug: 'wheel', name: 'Wheel', blurb: 'Choose the risk and spin.' },
+  { slug: 'hilo', name: 'Hilo', blurb: 'Will the next card be higher or lower?' },
+  { slug: 'towers', name: 'Towers', blurb: 'Climb eight rows and dodge the bombs.' },
+  { slug: 'street', name: 'Street Cat', blurb: 'Cross lane by lane before a car comes.' },
 ] as const;

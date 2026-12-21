@@ -11,9 +11,20 @@ export const GAME_THEME: Record<string, { from: string; to: string; tag: string 
   roulette: { from: '#b04dff', to: '#4511a8', tag: 'Table' },
   coinflip: { from: '#ff5d62', to: '#a80f45', tag: 'Original' },
   baccarat: { from: '#25d3e0', to: '#0a5c9c', tag: 'Table' },
+  market: { from: '#5b6bff', to: '#1a0f6b', tag: 'Slot' },
+  yarn: { from: '#ffd36b', to: '#e0457b', tag: 'Slot' },
+  catwalk: { from: '#8f5bff', to: '#2b0f8a', tag: 'Slot' },
+  keno: { from: '#38c6ff', to: '#1b45c4', tag: 'Original' },
+  wheel: { from: '#ff7ab8', to: '#a5148c', tag: 'Original' },
+  hilo: { from: '#ffb03d', to: '#d6470a', tag: 'Original' },
+  towers: { from: '#c06bff', to: '#4b1aa8', tag: 'Original' },
+  street: { from: '#62d98b', to: '#0c6b5c', tag: 'Original' },
 };
 
 export type ArtName = 'dice' | 'crash' | 'mines' | 'plinko' | 'limbo' | 'blackjack' | 'roulette' | 'coinflip' | 'baccarat'
+  | 'market' | 'yarn' | 'catwalk' | 'keno' | 'wheel' | 'hilo' | 'towers' | 'street'
+  | 'lemon' | 'milk' | 'can' | 'shell' | 'sushi' | 'fish' | 'crab' | 'bell' | 'lantern' | 'paw' | 'car'
+  | 'yarn0' | 'yarn1' | 'yarn2' | 'yarn3' | 'yarn4' | 'yarn5'
   | 'cat' | 'crown' | 'gift' | 'chip' | 'gem' | 'bomb' | 'rocket' | 'heads' | 'tails';
 
 /** A decorative render from public/art. Size it with a class; the source is a transparent square. */

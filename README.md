@@ -6,7 +6,7 @@ A premium, provably fair crypto casino platform, built **sandbox-only**. Demo fu
 
 | Path | What it is |
 | --- | --- |
-| `apps/web` | Next.js 16 player app: accounts and security settings, sandbox wallet, nine playable games, bet history, seed management and verifier, responsible-gambling limits and reality checks, VIP and rewards, promotions, affiliate dashboard, help centre (`/help`) and support tickets (`/support`) |
+| `apps/web` | Next.js 16 player app: accounts and security settings, sandbox wallet, 17 playable games (three of them slots), bet history, seed management and verifier, responsible-gambling limits and reality checks, VIP and rewards, promotions, affiliate dashboard, help centre (`/help`) and support tickets (`/support`) |
 | `apps/admin` | Next.js staff console on port 3002: overview, players (status, notes, KYC tier, balance adjustments), withdrawal review, risk flags, promotions, games and bet limits, support tickets, help articles, audit log with chain check, staff roles, adjustment approvals, reconciliation, regulator reports, jurisdiction rules, go-live readiness |
 | `apps/api` | NestJS 12 API: auth, wallet and ledger, game engine (`/v1/games`), seeds, shared Crash room, responsible gambling (`/v1/rg`), VIP rewards, bonuses and affiliates (`/v1/rewards`, `/v1/bonuses`, `/v1/affiliate`), support (`/v1/help`, `/v1/support`) and the admin API (`/v1/admin`). Every endpoint is documented at `/docs` |
 | `packages/fair` | Provably fair maths for all games, shared by server and the public verifier |
@@ -46,6 +46,16 @@ API tests create and reset their own database, `nocta_api_test`, on the same ser
 - Sandbox currencies display as tBTC, tETH, tUSDT, tUSDC, tSOL, and every page shows a demo-funds banner.
 - Every bet is settled on the server from the player's committed seed pair; stakes and payouts are ledger postings in the same database transaction.
 - Responsible-gambling limits and breaks are checked by the API before every bet and sandbox deposit.
+
+## Slots and the newer originals
+
+The rules live in `packages/fair` (`market.ts`, `yarn.ts`, `catwalk.ts`, `keno.ts`, `ladder.ts`) as pure functions of the seed pair, so the API settles them and the verifier replays them from the same code.
+
+- **Midnight Market** (6x5, pays anywhere, tumbles, lantern multipliers, free spins), **Yarn Burst** (7x7 clusters, rising chain) and **Cat Walk** (ten lines, walking wild). Names, rules, pays and art are Raika's own.
+- **Slot returns are simulated, not derived.** After changing a weight or a pay, simulate at least 10 million rounds, keep the return near 96%, and update `game.house_edge` if it moves. The unit test only catches large shifts.
+- **Buying free spins** charges the full price as the stake, so limits, rakeback and wagering count what was really paid.
+- **Slot ceiling:** `game.max_payout_factor` lets a slot round pay up to 10 times the currency's maximum win. Bets whose top prize would pass that are refused, so no slot win is cut short.
+- **Hilo, Towers and Street Cat** share one start, step and cash-out API (`/v1/games/ladder/:game`). A step carries the number of moves already made, so a double tap cannot move twice.
 
 ## Rewards (Phase 5)
 

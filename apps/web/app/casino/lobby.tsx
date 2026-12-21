@@ -11,6 +11,7 @@ import { GAMES } from '@/lib/nav';
 
 const FILTERS = [
   { id: 'all', label: 'All games' },
+  { id: 'Slot', label: 'Slots' },
   { id: 'Original', label: 'Originals' },
   { id: 'Table', label: 'Table games' },
   { id: 'Live room', label: 'Live room' },

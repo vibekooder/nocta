@@ -6,6 +6,7 @@ import { ShieldCheck } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { parseAmount, useCatalogue, useWallet, verifyHref, walletChanged, type BetLimit, type HistoryRound } from '@/lib/games';
+import { GAMES } from '@/lib/nav';
 import { fmt, newIdempotencyKey } from '@/lib/wallet';
 import { Art, GAME_THEME, GameThumb, type ArtName } from '../game-art';
 import { useSession } from '../session-provider';
@@ -13,7 +14,7 @@ import { useSession } from '../session-provider';
 const CURRENCY_KEY = 'nocta:bet-currency';
 
 /** State shared by every game page: signed-in player, currency, stake, limits, balance and errors. */
-export function useBet(game: string) {
+export function useBet(game: string, { topMultiple }: { topMultiple?: number } = {}) {
   const { me, loading } = useSession();
   const cat = useCatalogue();
   const { wallet } = useWallet(!!me);
@@ -29,8 +30,15 @@ export function useBet(game: string) {
   }, []);
   const setCurrency = (c: string) => { setCurrencyState(c); localStorage.setItem(CURRENCY_KEY, c); setError(null); };
 
-  const limit: BetLimit | undefined = cat?.limits.find((l) => l.currency === currency);
   const info = cat?.games.find((g) => g.code === game);
+  const shared = cat?.limits.find((l) => l.currency === currency);
+  // Slots have their own ceiling per round, and only take bets whose top prize fits under it.
+  const limit: BetLimit | undefined = useMemo(() => {
+    if (!shared || !info) return shared;
+    const maxPayout = BigInt(shared.maxPayout) * BigInt(info.maxPayoutFactor);
+    const fits = topMultiple ? maxPayout / BigInt(topMultiple) : BigInt(shared.maxBet);
+    return { ...shared, maxPayout: maxPayout.toString(), maxBet: (fits < BigInt(shared.maxBet) ? fits : BigInt(shared.maxBet)).toString() };
+  }, [shared, info, topMultiple]);
   const cur = wallet?.currencies.find((c) => c.code === currency);
   const balance = cur ? BigInt(cur.available) : null;
   const stake = limit ? parseAmount(amount, limit.decimals) : null;
@@ -44,14 +52,18 @@ export function useBet(game: string) {
     return null;
   }, [limit, stake, balance]);
 
-  /** Runs a bet request with a fresh idempotency key, refreshing balances and history afterwards. */
-  const run = useCallback(async <T,>(fn: (key: string) => Promise<T>): Promise<T | null> => {
+  const release = useCallback(() => { walletChanged(); setHistoryKey((k) => k + 1); }, []);
+
+  /**
+   * Runs a bet request with a fresh idempotency key, refreshing balances and history afterwards.
+   * With `hold`, a successful bet leaves them alone until `release`, so a long animation is not spoiled.
+   */
+  const run = useCallback(async <T,>(fn: (key: string) => Promise<T>, { hold }: { hold?: boolean } = {}): Promise<T | null> => {
     setBusy(true);
     setError(null);
     try {
       const r = await fn(newIdempotencyKey());
-      walletChanged();
-      setHistoryKey((k) => k + 1);
+      if (!hold) release();
       return r;
     } catch (e) {
       setError(e instanceof ApiError ? e : new ApiError('Something went wrong. Try again.', 0));
@@ -60,7 +72,7 @@ export function useBet(game: string) {
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [release]);
 
   const adjust = (f: 'half' | 'double' | 'min' | 'max') => {
     if (!limit) return;
@@ -72,7 +84,7 @@ export function useBet(game: string) {
     setAmount(fmt(v, limit.decimals).replace(/,/g, ''));
   };
 
-  return { game, me, loading, cat, info, limit, wallet, currency, setCurrency, amount, setAmount, stake, stakeError, balance, error, setError, busy, run, adjust, historyKey, refreshHistory: () => setHistoryKey((k) => k + 1) };
+  return { game, me, loading, cat, info, limit, wallet, currency, setCurrency, amount, setAmount, stake, stakeError, balance, error, setError, busy, run, release, adjust, historyKey, refreshHistory: () => setHistoryKey((k) => k + 1) };
 }
 export type BetState = ReturnType<typeof useBet>;
 
@@ -252,7 +264,7 @@ export function RecentBets({ game, refreshKey }: { game?: string; refreshKey?: n
                 const href = verifyHref(r);
                 return (
                   <tr key={r.id} className="border-t border-subtle">
-                    <td className="py-2.5"><span className="flex items-center gap-2.5 font-semibold capitalize"><GameThumb slug={r.game} className="size-7" />{r.game}</span></td>
+                    <td className="py-2.5"><span className="flex items-center gap-2.5 font-semibold "><GameThumb slug={r.game} className="size-7" />{GAMES.find((g) => g.slug === r.game)?.name ?? r.game}</span></td>
                     <td className="font-mono tabular">{fmt(r.stake, r.decimals)} <span className="text-ink-3">{r.displayCode}</span></td>
                     <td className="font-mono tabular">{r.status === 'active' ? '–' : `${(r.multiplier ?? 0).toFixed(2)}×`}</td>
                     <td className={cn('font-mono tabular', r.status === 'active' ? 'text-ink-3' : net > 0n ? 'text-positive' : net < 0n ? 'text-negative' : 'text-ink-2')}>

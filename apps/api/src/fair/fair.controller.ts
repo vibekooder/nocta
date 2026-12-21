@@ -1,4 +1,4 @@
-import { baccarat, blackjack, coinflip, crashPoint, diceRoll, drawCards, hashServerSeed, limboResult, minesLayout, plinko, pocketColor, roulettePocket, verifyChainLink } from '@nocta/fair';
+import { catwalk, kenoDraw, ladder, LADDER_LEVELS, ladderReveal, market, wheel, WHEEL_SEGMENTS, yarn, baccarat, blackjack, coinflip, crashPoint, diceRoll, drawCards, hashServerSeed, limboResult, minesLayout, plinko, pocketColor, roulettePocket, verifyChainLink } from '@nocta/fair';
 import { BadRequestException, Body, Controller, HttpCode, Post } from '@nestjs/common';
 import { ApiBody, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
@@ -17,6 +17,12 @@ export const VerifySchema = z.discriminatedUnion('game', [
   z.object({ game: z.literal('roulette'), ...seed }),
   z.object({ game: z.literal('mines'), mines: z.number().int().min(1).max(24), ...seed }),
   z.object({ game: z.literal('plinko'), rows: z.number().int().min(8).max(16), risk: z.enum(['low', 'medium', 'high']), ...seed }),
+  z.object({ game: z.literal('keno'), ...seed }),
+  z.object({ game: z.literal('wheel'), segments: z.number().refine((n) => (WHEEL_SEGMENTS as readonly number[]).includes(n), '10, 20, 30 or 50'), risk: z.enum(['low', 'medium', 'high']), ...seed }),
+  z.object({ game: z.literal('market'), buy: z.boolean().default(false), ...seed }),
+  z.object({ game: z.literal('yarn'), buy: z.boolean().default(false), ...seed }),
+  z.object({ game: z.literal('catwalk'), ...seed }),
+  z.object({ game: z.enum(['hilo', 'towers', 'street']), level: z.enum(LADDER_LEVELS).default('medium'), actions: z.array(z.string().max(6)).max(60).default([]), ...seed }),
   z.object({ game: z.literal('cards'), count: z.number().int().min(1).max(52), ...seed }),
   z.object({ game: z.literal('baccarat'), ...seed }),
   z.object({ game: z.literal('blackjack'), actions: z.array(z.enum(['hit', 'stand', 'double'])).max(20).default([]), ...seed }),
@@ -51,6 +57,15 @@ export class FairController {
       case 'roulette': { const pocket = roulettePocket(input); return { game: body.game, serverSeedHash, pocket, color: pocketColor(pocket) }; }
       case 'mines': return { game: body.game, serverSeedHash, mines: minesLayout(input, body.mines) };
       case 'plinko': return { game: body.game, serverSeedHash, ...plinko(input, body.rows, body.risk, EDGE) };
+      case 'keno': return { game: body.game, serverSeedHash, drawn: kenoDraw(input) };
+      case 'wheel': return { game: body.game, serverSeedHash, ...wheel(input, body.segments, body.risk, EDGE) };
+      case 'market': return { game: body.game, serverSeedHash, ...market(input, body.buy) };
+      case 'yarn': return { game: body.game, serverSeedHash, ...yarn(input, body.buy) };
+      case 'catwalk': return { game: body.game, serverSeedHash, ...catwalk(input) };
+      case 'hilo': case 'towers': case 'street': {
+        try { return { game: body.game, serverSeedHash, ...ladder(input, body.game, body.level, body.actions, EDGE), ...ladderReveal(input, body.game, body.level) }; }
+        catch (e) { throw new BadRequestException((e as Error).message); }
+      }
       case 'cards': return { game: body.game, serverSeedHash, cards: drawCards(input, body.count) };
       case 'baccarat': { const r = baccarat(input, 'player'); return { game: body.game, serverSeedHash, player: r.player, banker: r.banker, playerTotal: r.playerTotal, bankerTotal: r.bankerTotal, winner: r.winner }; }
       case 'blackjack': {

@@ -1,16 +1,20 @@
 'use client';
 
 import {
+  catwalk, kenoDraw, ladder, LADDER_LEVELS, ladderReveal, market, wheel, WHEEL_SEGMENTS, yarn, type LadderLevel,
   baccarat, blackjack, coinflip, crashPoint, diceRoll, floats, hashServerSeed, limboResult, minesLayout, plinko, pocketColor, roulettePocket,
   verifyChainLink, type BlackjackAction, type PlinkoRisk, type SeedInput,
 } from '@nocta/fair';
 import { Badge, Button, Card, Input, cn } from '@nocta/ui';
+import { GAMES as NAMES } from '@/lib/nav';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
-const GAMES = ['dice', 'limbo', 'coinflip', 'roulette', 'mines', 'plinko', 'blackjack', 'baccarat', 'crash'] as const;
+const GAMES = ['dice', 'limbo', 'coinflip', 'roulette', 'mines', 'plinko', 'blackjack', 'baccarat', 'crash', 'market', 'yarn', 'catwalk', 'keno', 'wheel', 'hilo', 'towers', 'street'] as const;
 type Game = (typeof GAMES)[number];
+const LADDERS: readonly Game[] = ['hilo', 'towers', 'street'];
 const EDGE = 0.01;
+const SELECT = 'h-10 rounded-input border border-subtle bg-overlay px-3 text-sm capitalize text-ink';
 const SUIT_SYMBOL = { spades: '♠', hearts: '♥', diamonds: '♦', clubs: '♣' } as const;
 
 function randomHex(bytes: number) {
@@ -29,6 +33,9 @@ export function Verifier() {
   const [risk, setRisk] = useState<PlinkoRisk>('medium');
   const [expectedHash, setExpectedHash] = useState('');
   const [actions, setActions] = useState('');
+  const [level, setLevel] = useState<LadderLevel>('medium');
+  const [segments, setSegments] = useState('20');
+  const [buy, setBuy] = useState(false);
   const [salt, setSalt] = useState('');
   const [commitment, setCommitment] = useState('');
   const params = useSearchParams();
@@ -44,6 +51,9 @@ export function Verifier() {
     if (params.get('mines')) setMines(params.get('mines')!);
     if (params.get('rows')) setRows(params.get('rows')!);
     if (params.get('risk')) setRisk(params.get('risk') as PlinkoRisk);
+    if ((LADDER_LEVELS as readonly string[]).includes(params.get('level') ?? '')) setLevel(params.get('level') as LadderLevel);
+    if (params.get('segments')) setSegments(params.get('segments')!);
+    setBuy(params.get('buy') === '1');
     setActions(params.get('actions') ?? '');
     setSalt(params.get('salt') ?? '');
     setCommitment(params.get('commitment') ?? '');
@@ -84,6 +94,28 @@ export function Verifier() {
         const r = plinko(input, Number(rows), risk, EDGE);
         return { ...base, label: 'Bucket and payout', value: `Bucket ${r.bucket} · ${r.multiplier}×`, extra: r.path.join(' ') };
       }
+      case 'market': case 'yarn': case 'catwalk': {
+        const r = game === 'market' ? market(input, buy) : game === 'yarn' ? yarn(input, buy) : catwalk(input);
+        return { ...base, label: 'Win, as a multiple of the bet', value: `${(r.total / 100).toFixed(2)}×`, extra: `${r.spins.length} ${r.spins.length === 1 ? 'spin' : 'spins'}: ${r.spins.map((s) => `${s.total / 100}×`).join(' + ')}` };
+      }
+      case 'keno': return { ...base, label: 'Numbers drawn', value: kenoDraw(input).join(', ') };
+      case 'wheel': {
+        if (!(WHEEL_SEGMENTS as readonly number[]).includes(Number(segments))) return null;
+        const r = wheel(input, Number(segments), risk, EDGE);
+        return { ...base, label: 'Segment and payout', value: `Segment ${r.segment + 1} · ${r.multiplier}×` };
+      }
+      case 'hilo': case 'towers': case 'street': {
+        try {
+          const r = ladder(input, game, level, actions ? actions.split(',') : [], EDGE);
+          const hidden = ladderReveal(input, game, level);
+          const cards = r.view.cards as { rank: string; suit: keyof typeof SUIT_SYMBOL }[] | undefined;
+          return { ...base, label: r.status === 'lost' ? 'Lost after' : 'Correct steps', value: r.status === 'lost' ? `${r.steps} steps` : `${r.steps} · ${r.multiplier}×`,
+            extra: cards ? `Cards ${cards.map((c) => `${c.rank}${SUIT_SYMBOL[c.suit]}`).join(' ')}`
+              : game === 'towers' ? `Bomb tiles, bottom row first: ${(hidden.layout as number[][]).map((row) => row.map((t) => t + 1).join('+')).join(', ')}` : hidden.car ? `The car comes in lane ${hidden.car}` : 'Every lane is clear' };
+        } catch (err) {
+          return { ...base, label: 'Moves', value: 'invalid', extra: (err as Error).message };
+        }
+      }
       case 'baccarat': {
         const r = baccarat(input, 'player');
         const show = (cs: { rank: string; suit: keyof typeof SUIT_SYMBOL }[]) => cs.map((c) => `${c.rank}${SUIT_SYMBOL[c.suit]}`).join(' ');
@@ -99,7 +131,7 @@ export function Verifier() {
         }
       }
     }
-  }, [ready, serverSeed, clientSeed, nonce, game, mines, rows, risk, actions, salt, commitment]);
+  }, [ready, serverSeed, clientSeed, nonce, game, mines, rows, risk, actions, salt, commitment, level, segments, buy]);
 
   const hashMatches = result?.hash && expectedHash ? result.hash === expectedHash.toLowerCase() : null;
 
@@ -115,7 +147,7 @@ export function Verifier() {
               onClick={() => setGame(g)}
               className={cn('h-8 rounded-input px-3 text-[13px] capitalize transition-colors', game === g ? 'bg-accent text-accent-ink' : 'bg-overlay text-ink-2 hover:text-ink')}
             >
-              {g}
+              {NAMES.find((x) => x.slug === g)?.name ?? g}
             </button>
           ))}
         </div>
@@ -138,6 +170,23 @@ export function Verifier() {
             </>
           )}
           {game === 'blackjack' && <Input label="Your actions in order (e.g. hit,stand)" value={actions} onChange={(e) => setActions(e.target.value.replace(/\s/g, ''))} error={errors.actions} />}
+          {LADDERS.includes(game) && <Input label={game === 'hilo' ? 'Your moves in order (e.g. higher,skip,lower)' : game === 'towers' ? 'Your tiles from the bottom, counted from 0 (e.g. 0,2,1)' : 'Your moves (one go per lane, e.g. go,go,go)'} value={actions} onChange={(e) => setActions(e.target.value.replace(/\s/g, ''))} />}
+          {(game === 'towers' || game === 'street') && (
+            <label className="flex flex-col gap-1.5 text-xs font-medium text-ink-2">Difficulty
+              <select value={level} onChange={(e) => setLevel(e.target.value as LadderLevel)} className={SELECT}>{LADDER_LEVELS.map((l) => <option key={l}>{l}</option>)}</select>
+            </label>
+          )}
+          {(game === 'market' || game === 'yarn') && <label className="flex items-center gap-2 text-sm text-ink-2"><input type="checkbox" checked={buy} onChange={(e) => setBuy(e.target.checked)} className="size-5 accent-accent" />Free spins were bought</label>}
+          {game === 'wheel' && (
+            <div className="grid grid-cols-2 gap-3">
+              <label className="flex flex-col gap-1.5 text-xs font-medium text-ink-2">Segments
+                <select value={segments} onChange={(e) => setSegments(e.target.value)} className={SELECT}>{WHEEL_SEGMENTS.map((r) => <option key={r}>{r}</option>)}</select>
+              </label>
+              <label className="flex flex-col gap-1.5 text-xs font-medium text-ink-2">Risk
+                <select value={risk} onChange={(e) => setRisk(e.target.value as PlinkoRisk)} className={SELECT}>{['low', 'medium', 'high'].map((r) => <option key={r}>{r}</option>)}</select>
+              </label>
+            </div>
+          )}
           {game === 'mines' && <Input label="Mines on board" inputMode="numeric" value={mines} onChange={(e) => setMines(e.target.value.trim())} error={errors.mines} />}
           {game === 'plinko' && (
             <div className="grid grid-cols-2 gap-3">

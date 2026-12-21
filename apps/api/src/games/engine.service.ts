@@ -14,7 +14,7 @@ export interface StakeLimits { currency: string; decimals: number; display: stri
 export interface RoundRow {
   id: string; user_id: string; game_code: string; currency_code: string; seed_pair_id: string | null; nonce: number | null;
   stake: string; payout: string; multiplier: string | null; status: 'active' | 'settled'; params: Record<string, unknown>;
-  state: Record<string, unknown>; outcome: Record<string, unknown> | null; created_at: Date; settled_at: Date | null;
+  state: Record<string, unknown>; outcome: Record<string, unknown> | null; house_edge: string; created_at: Date; settled_at: Date | null;
 }
 
 const SCALE = 10_000n;
@@ -39,15 +39,15 @@ export class GameEngine {
   ) {}
 
   async catalogue() {
-    const games = await this.db.query<{ code: string; name: string; kind: string; house_edge: string; enabled: boolean }>(
-      'SELECT code, name, kind, house_edge::text, enabled FROM game ORDER BY sort_order',
+    const games = await this.db.query<{ code: string; name: string; kind: string; house_edge: string; enabled: boolean; max_payout_factor: number }>(
+      'SELECT code, name, kind, house_edge::text, enabled, max_payout_factor FROM game ORDER BY sort_order',
     );
     const limits = await this.db.query<{ currency: string; decimals: number; display: string; min_bet: string; max_bet: string; max_payout: string }>(
       `SELECT l.currency_code AS currency, c.decimals, c.display_code AS display, l.min_bet::text, l.max_bet::text, l.max_payout::text
          FROM bet_limit l JOIN currency c ON c.code = l.currency_code WHERE c.enabled ORDER BY c.code`,
     );
     return {
-      games: games.map((g) => ({ code: g.code, name: g.name, kind: g.kind, houseEdge: Number(g.house_edge), enabled: g.enabled })),
+      games: games.map((g) => ({ code: g.code, name: g.name, kind: g.kind, houseEdge: Number(g.house_edge), enabled: g.enabled, maxPayoutFactor: g.max_payout_factor })),
       limits: limits.map((l) => ({ currency: l.currency, decimals: l.decimals, displayCode: l.display, minBet: l.min_bet, maxBet: l.max_bet, maxPayout: l.max_payout })),
     };
   }
@@ -59,10 +59,12 @@ export class GameEngine {
     return { code: g.code, kind: g.kind, edge: Number(g.house_edge), enabled: g.enabled };
   }
 
-  async limits(currency: string): Promise<StakeLimits> {
+  /** Stake limits in a currency. Slots have a higher maximum win than other games (game.max_payout_factor). */
+  async limits(currency: string, game?: string): Promise<StakeLimits> {
     const l = await this.db.one<{ decimals: number; display_code: string; min_bet: string; max_bet: string; max_payout: string }>(
-      `SELECT c.decimals, c.display_code, l.min_bet::text, l.max_bet::text, l.max_payout::text
-         FROM bet_limit l JOIN currency c ON c.code = l.currency_code WHERE l.currency_code = $1 AND c.enabled`, [currency],
+      `SELECT c.decimals, c.display_code, l.min_bet::text, l.max_bet::text,
+              (l.max_payout * coalesce((SELECT max_payout_factor FROM game WHERE code = $2), 1))::text AS max_payout
+         FROM bet_limit l JOIN currency c ON c.code = l.currency_code WHERE l.currency_code = $1 AND c.enabled`, [currency, game ?? null],
     );
     if (!l) throw new BadRequestException({ message: 'Betting is not available in this currency', field: 'currency' });
     return { currency, decimals: l.decimals, display: l.display_code, minBet: BigInt(l.min_bet), maxBet: BigInt(l.max_bet), maxPayout: BigInt(l.max_payout) };
@@ -129,7 +131,7 @@ export class GameEngine {
   ) {
     await this.assertPlayer(player.id);
     const cfg = await this.config(game);
-    const lim = await this.limits(currency);
+    const lim = await this.limits(currency, game);
     return this.db.tx(async (c) => {
       const seed = await this.seeds.lockActive(c, player.id);
       await this.rg.assertCanPlay(c, player.id, player.sessionId, currency, stake);
@@ -234,7 +236,7 @@ export class GameEngine {
       ...this.view(r, r.server_seed_hash ?? undefined, r.client_seed ?? undefined),
       // Outcome details of open rounds stay hidden; settled rounds show them.
       outcome: r.status === 'settled' ? r.outcome : null,
-      actions: r.status === 'settled' && r.game_code === 'blackjack' ? (r.state.actions ?? []) : undefined,
+      actions: r.status === 'settled' && ['blackjack', 'hilo', 'towers', 'street'].includes(r.game_code) ? (r.state.actions ?? []) : undefined,
       displayCode: r.display_code, decimals: r.decimals,
       serverSeed: r.revealed_seed, // present once the player has rotated this pair
     }));
