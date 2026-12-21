@@ -56,3 +56,12 @@ API tests create and reset their own database, `nocta_api_test`, on the same ser
 ## Brand
 
 Raika's mark is the face of a white cat with ginger patches (`packages/ui/src/logo.tsx`, `apps/web/public/icon.svg`). The UI uses a deep navy canvas, ginger orange (`#FF8A1F`) as the action colour, Unbounded for display type and Inter for body text. Game tiles use original vector artwork (`apps/web/components/game-art.tsx`). Internal package names (`@nocta/*`), cookies, headers and database names keep the original `nocta` prefix so existing sessions and environments keep working.
+
+## Public sandbox at raika.talutech.ee
+
+Runs on the talutech VPS (nginx + Let's Encrypt in front, systemd services `raika-api` on 127.0.0.1:4000 and `raika-web` on 127.0.0.1:3200, Postgres and Redis from apt, code in `/opt/raika/app` owned by user `raika`). The public `.env` sets `SANDBOX_TOOLS=account` (each player sees only their own sandbox mailbox) and `COOKIE_SECURE=true`. The VPS cannot pull this private repo, so updates go from a checkout on a machine with SSH access:
+
+```bash
+rsync -a --delete --exclude node_modules --exclude .next --exclude dist --exclude .turbo --exclude .env --exclude .git ./ root@VPS:/opt/raika/app/
+ssh root@VPS "chown -R raika:raika /opt/raika/app && sudo -u raika -H bash -c 'cd /opt/raika/app && set -a && . ./.env && set +a && npx -y pnpm@10.28.0 install --frozen-lockfile && npx pnpm@10.28.0 build && npx pnpm@10.28.0 db:migrate' && systemctl restart raika-api raika-web"
+```

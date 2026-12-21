@@ -9,6 +9,8 @@ export const EnvSchema = z.object({
   PLATFORM_MODE: z.literal('sandbox', { error: 'PLATFORM_MODE must be "sandbox". Real-money mode does not exist in this build.' }),
   DATABASE_URL: z.url(),
   REDIS_URL: z.url(),
+  /** Interface the API binds to. Loopback by default: the web app proxies /api to it. */
+  API_HOST: z.string().default('127.0.0.1'),
   API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   WEB_ORIGIN: z.url().default('http://localhost:3000'),
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(120),
