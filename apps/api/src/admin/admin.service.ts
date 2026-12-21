@@ -1,5 +1,7 @@
 import { fromMinor, toMinor } from '@nocta/contracts';
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import type pg from 'pg';
+import { ENV, type Env } from '../config/env.js';
 import { DbService } from '../db/db.service.js';
 import { LedgerService } from '../ledger/ledger.service.js';
 import { WalletService } from '../wallet/wallet.service.js';
@@ -15,6 +17,7 @@ export class AdminService {
     private readonly ledger: LedgerService,
     private readonly wallet: WalletService,
     private readonly audit: AuditService,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   // ------------------------------------------------------------------ dashboard
@@ -27,7 +30,8 @@ export class AdminService {
               (SELECT count(*)::int FROM withdrawal_request WHERE status = 'review') AS "withdrawalsInReview",
               (SELECT count(*)::int FROM fraud_flag WHERE status = 'open') AS "openFlags",
               (SELECT count(*)::int FROM support_ticket WHERE status = 'open') AS "openTickets",
-              (SELECT count(*)::int FROM bonus_grant WHERE status = 'active') AS "activeBonuses"`,
+              (SELECT count(*)::int FROM bonus_grant WHERE status = 'active') AS "activeBonuses",
+              (SELECT count(*)::int FROM adjustment_request WHERE status = 'pending') AS "adjustmentsPending"`,
     );
     const money = await this.db.query<{ currency: string; display: string; decimals: number; window: string; deposits: string; withdrawals: string; staked: string; paid: string; bonus_cost: string }>(
       `WITH w(win, since) AS (VALUES ('24h', now() - interval '24 hours'), ('7d', now() - interval '7 days'))
@@ -39,8 +43,11 @@ export class AdminService {
               coalesce((SELECT sum(amount) FROM reward_claim rc WHERE rc.currency_code = c.code AND rc.created_at > w.since), 0)::text AS bonus_cost
          FROM currency c CROSS JOIN w WHERE c.enabled ORDER BY c.code, w.win`,
     );
+    const reconciliation = await this.db.one(
+      `SELECT id::int, ok, finished_at AS "finishedAt", jsonb_array_length(issues)::int AS issues FROM reconciliation_run ORDER BY id DESC LIMIT 1`);
     return {
       counts,
+      reconciliation: reconciliation ?? null,
       money: money.map((m) => ({
         currency: m.currency, displayCode: m.display, decimals: m.decimals, window: m.window,
         deposits: m.deposits, withdrawals: m.withdrawals, staked: m.staked, paid: m.paid,
@@ -73,7 +80,7 @@ export class AdminService {
          FROM app_user u WHERE u.id = $1`, [id],
     );
     if (!u) throw new NotFoundException('Player not found');
-    const [balances, transactions, rounds, withdrawals, deposits, kyc, limits, exclusions, devices, flags, notes, bonuses, tickets] = await Promise.all([
+    const [balances, transactions, rounds, withdrawals, deposits, kyc, limits, exclusions, devices, flags, notes, bonuses, tickets, adjustments] = await Promise.all([
       this.db.query(
         `SELECT c.code AS currency, c.display_code AS "displayCode", c.decimals,
                 coalesce(sum(b.balance) FILTER (WHERE a.kind = 'user_available'), 0)::text AS available,
@@ -101,8 +108,9 @@ export class AdminService {
       this.db.query(`SELECT n.id::int, n.body, n.created_at AS "createdAt", a.email AS author FROM user_note n JOIN app_user a ON a.id = n.author_id WHERE n.user_id = $1 ORDER BY n.id DESC`, [id]),
       this.db.query(`SELECT g.id, g.promotion_code AS code, g.amount::text, g.wagered::text, g.wagering_required::text AS "wageringRequired", g.status, c.decimals, c.display_code AS "displayCode", g.created_at AS "createdAt" FROM bonus_grant g JOIN currency c ON c.code = g.currency_code WHERE g.user_id = $1 ORDER BY g.created_at DESC`, [id]),
       this.db.query(`SELECT id, subject, status, updated_at AS "updatedAt" FROM support_ticket WHERE user_id = $1 ORDER BY updated_at DESC LIMIT 10`, [id]),
+      this.adjustmentRequests(undefined, id),
     ]);
-    return { ...u, balances, transactions, rounds, withdrawals, deposits, kyc, limits, exclusions, devices, flags, notes, bonuses, tickets };
+    return { ...u, balances, transactions, rounds, withdrawals, deposits, kyc, limits, exclusions, devices, flags, notes, bonuses, tickets, adjustments };
   }
 
   async setStatus(actor: Actor, id: string, status: 'active' | 'suspended', reason: string) {
@@ -157,29 +165,90 @@ export class AdminService {
    * as one balanced ledger transaction. A debit can never take the player below zero (the ledger
    * refuses negative player balances).
    */
+  /**
+   * Manual credit or debit against the house bankroll. Below ADJUSTMENT_REVIEW_USD it posts at once;
+   * at or above it, it becomes a pending request that a different staff member must approve.
+   */
   async adjust(actor: Actor, id: string, currency: string, direction: 'credit' | 'debit', amount: string, reason: string) {
     if (id === actor.id) throw new ForbiddenException('You cannot adjust your own balance');
     return this.db.tx(async (c) => {
       const { rows } = await c.query<{ status: string }>('SELECT status FROM app_user WHERE id = $1 FOR UPDATE', [id]);
       if (!rows[0]) throw new NotFoundException('Player not found');
-      const cur = (await c.query<{ decimals: number; display_code: string }>('SELECT decimals, display_code FROM currency WHERE code = $1 AND enabled', [currency])).rows[0];
+      const cur = (await c.query<{ decimals: number; display_code: string; usd_rate: string }>('SELECT decimals, display_code, usd_rate::text FROM currency WHERE code = $1 AND enabled', [currency])).rows[0];
       if (!cur) throw new BadRequestException({ message: 'Unknown currency', field: 'currency' });
       let minor: bigint;
       try { minor = toMinor(amount, cur.decimals); } catch { throw new BadRequestException({ message: `Use at most ${cur.decimals} decimals`, field: 'amount' }); }
       if (minor <= 0n) throw new BadRequestException({ message: 'Enter an amount above zero', field: 'amount' });
-      const available = await this.ledger.userAccount(c, id, 'user_available', currency);
-      if (direction === 'debit' && (await this.ledger.balance(c, available)) < minor) {
-        throw new BadRequestException({ message: 'The player does not have that much available', field: 'amount' });
+      if (direction === 'debit') await this.checkDebit(c, id, currency, minor);
+      const usd = Math.round(Number(fromMinor(minor, cur.decimals)) * Number(cur.usd_rate) * 100) / 100;
+      const display = `${fromMinor(minor, cur.decimals)} ${cur.display_code}`;
+
+      if (usd >= this.env.ADJUSTMENT_REVIEW_USD) {
+        const req = (await c.query<{ id: string }>(
+          `INSERT INTO adjustment_request (user_id, currency_code, direction, amount, usd_value, reason, requested_by)
+           VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`, [id, currency, direction, minor.toString(), usd, reason, actor.id])).rows[0]!;
+        await this.audit.log({ actorId: actor.id, action: 'ledger.adjust_requested', targetType: 'user', targetId: id, ip: actor.ip,
+          details: { requestId: req.id, currency, direction, amount: minor.toString(), display, usd, reason } }, c);
+        return { pending: true, requestId: req.id, usd, threshold: this.env.ADJUSTMENT_REVIEW_USD };
       }
-      const house = await this.ledger.houseAccount(c, 'house_bankroll', currency);
-      const signed = direction === 'credit' ? minor : -minor;
-      const tx = await this.ledger.post(c, {
-        kind: 'adjustment', legs: [{ accountId: available, amount: signed }, { accountId: house, amount: -signed }],
-        referenceType: 'admin_adjustment', referenceId: id, memo: `Manual adjustment: ${reason}`, createdBy: actor.id,
-      });
+      const tx = await this.postAdjustment(c, actor.id, id, currency, direction, minor, reason);
       await this.audit.log({ actorId: actor.id, action: 'ledger.adjust', targetType: 'user', targetId: id, ip: actor.ip,
-        details: { currency, direction, amount: minor.toString(), display: `${fromMinor(minor, cur.decimals)} ${cur.display_code}`, reason, transactionId: tx } }, c);
-      return { transactionId: tx, balance: (await this.ledger.balance(c, available)).toString() };
+        details: { currency, direction, amount: minor.toString(), display, usd, reason, transactionId: tx } }, c);
+      const available = await this.ledger.userAccount(c, id, 'user_available', currency);
+      return { pending: false, transactionId: tx, balance: (await this.ledger.balance(c, available)).toString() };
+    });
+  }
+
+  private async checkDebit(c: pg.PoolClient, userId: string, currency: string, minor: bigint) {
+    const available = await this.ledger.userAccount(c, userId, 'user_available', currency);
+    if ((await this.ledger.balance(c, available)) < minor) {
+      throw new BadRequestException({ message: 'The player does not have that much available', field: 'amount' });
+    }
+  }
+
+  private async postAdjustment(c: pg.PoolClient, createdBy: string, userId: string, currency: string, direction: 'credit' | 'debit', minor: bigint, reason: string) {
+    const available = await this.ledger.userAccount(c, userId, 'user_available', currency);
+    const house = await this.ledger.houseAccount(c, 'house_bankroll', currency);
+    const signed = direction === 'credit' ? minor : -minor;
+    return this.ledger.post(c, {
+      kind: 'adjustment', legs: [{ accountId: available, amount: signed }, { accountId: house, amount: -signed }],
+      referenceType: 'admin_adjustment', referenceId: userId, memo: `Manual adjustment: ${reason}`, createdBy,
+    });
+  }
+
+  async adjustmentRequests(status?: string, userId?: string) {
+    return this.db.query(
+      `SELECT r.id, r.user_id AS "userId", u.email, r.currency_code AS currency, c.display_code AS "displayCode", c.decimals, r.direction,
+              r.amount::text, r.usd_value::float AS usd, r.reason, r.status, q.email AS "requestedBy", r.requested_by AS "requestedById",
+              d.email AS "decidedBy", r.decided_at AS "decidedAt", r.decision_note AS "decisionNote", r.created_at AS "createdAt"
+         FROM adjustment_request r JOIN app_user u ON u.id = r.user_id JOIN currency c ON c.code = r.currency_code
+         JOIN app_user q ON q.id = r.requested_by LEFT JOIN app_user d ON d.id = r.decided_by
+        WHERE ($1::text IS NULL OR r.status = $1) AND ($2::uuid IS NULL OR r.user_id = $2)
+        ORDER BY r.created_at DESC LIMIT 100`, [status || null, userId ?? null]);
+  }
+
+  async decideAdjustment(actor: Actor, requestId: string, approve: boolean, note?: string) {
+    return this.db.tx(async (c) => {
+      const r = (await c.query<{ user_id: string; currency_code: string; direction: 'credit' | 'debit'; amount: string; reason: string; requested_by: string; status: string }>(
+        'SELECT user_id, currency_code, direction, amount::text, reason, requested_by, status FROM adjustment_request WHERE id = $1 FOR UPDATE', [requestId])).rows[0];
+      if (!r) throw new NotFoundException('Adjustment request not found');
+      if (r.status !== 'pending') throw new ConflictException(`This request is already ${r.status}`);
+      if (r.requested_by === actor.id) throw new ForbiddenException('A second staff member has to decide on your own request');
+      if (r.user_id === actor.id) throw new ForbiddenException('You cannot decide on an adjustment to your own balance');
+      if (!approve) {
+        await c.query("UPDATE adjustment_request SET status = 'rejected', decided_by = $2, decided_at = now(), decision_note = $3 WHERE id = $1", [requestId, actor.id, note ?? null]);
+        await this.audit.log({ actorId: actor.id, action: 'ledger.adjust_rejected', targetType: 'user', targetId: r.user_id, ip: actor.ip, details: { requestId, note } }, c);
+        return { id: requestId, status: 'rejected' };
+      }
+      await c.query('SELECT 1 FROM app_user WHERE id = $1 FOR UPDATE', [r.user_id]);
+      const minor = BigInt(r.amount);
+      if (r.direction === 'debit') await this.checkDebit(c, r.user_id, r.currency_code, minor);
+      const tx = await this.postAdjustment(c, actor.id, r.user_id, r.currency_code, r.direction, minor, r.reason);
+      await c.query("UPDATE adjustment_request SET status = 'approved', decided_by = $2, decided_at = now(), decision_note = $3, transaction_id = $4 WHERE id = $1",
+        [requestId, actor.id, note ?? null, tx]);
+      await this.audit.log({ actorId: actor.id, action: 'ledger.adjust', targetType: 'user', targetId: r.user_id, ip: actor.ip,
+        details: { requestId, requestedBy: r.requested_by, currency: r.currency_code, direction: r.direction, amount: r.amount, reason: r.reason, transactionId: tx } }, c);
+      return { id: requestId, status: 'approved', transactionId: tx };
     });
   }
 

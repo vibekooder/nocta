@@ -12,13 +12,15 @@ export function sha256(value: string): Buffer {
 /** AES-256-GCM; output = iv (12) | tag (16) | ciphertext. */
 export function encrypt(plaintext: string, keyHex: string): Buffer {
   const iv = randomBytes(12);
-  const cipher = createCipheriv('aes-256-gcm', Buffer.from(keyHex, 'hex'), iv);
+  const cipher = createCipheriv('aes-256-gcm', Buffer.from(keyHex, 'hex'), iv, { authTagLength: 16 });
   const ct = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
   return Buffer.concat([iv, cipher.getAuthTag(), ct]);
 }
 
 export function decrypt(blob: Buffer, keyHex: string): string {
-  const decipher = createDecipheriv('aes-256-gcm', Buffer.from(keyHex, 'hex'), blob.subarray(0, 12));
+  // A full 16-byte tag is required; a shorter one would make forgeries far easier.
+  if (blob.length < 28) throw new Error('Ciphertext is too short');
+  const decipher = createDecipheriv('aes-256-gcm', Buffer.from(keyHex, 'hex'), blob.subarray(0, 12), { authTagLength: 16 });
   decipher.setAuthTag(blob.subarray(12, 28));
   return Buffer.concat([decipher.update(blob.subarray(28)), decipher.final()]).toString('utf8');
 }

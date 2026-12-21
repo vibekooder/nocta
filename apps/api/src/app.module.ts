@@ -36,6 +36,7 @@ import { AdminAuthService } from './admin/admin-auth.service.js';
 import { AdminGuard } from './admin/admin.guard.js';
 import { AdminService } from './admin/admin.service.js';
 import { AuditService } from './admin/audit.service.js';
+import { ReconciliationService } from './ops/reconciliation.service.js';
 import { HelpController, SupportController } from './support/support.controller.js';
 import { SupportService } from './support/support.service.js';
 
@@ -66,6 +67,7 @@ export class AppModule {
         BonusService,
         AffiliateService,
         AuditService,
+        ReconciliationService,
         AdminAuthService,
         AdminService,
         AdminGuard,

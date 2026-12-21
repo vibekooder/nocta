@@ -2,7 +2,7 @@
 
 A premium, provably fair crypto casino platform, built **sandbox-only**. Demo funds, testnets and simulated chains; there is no real-money code path in this build.
 
-## What is here (Phases 1 to 6)
+## What is here (Phases 1 to 7)
 
 | Path | What it is |
 | --- | --- |
@@ -13,6 +13,7 @@ A premium, provably fair crypto casino platform, built **sandbox-only**. Demo fu
 | `packages/db` | PostgreSQL schema as plain SQL migrations, migration runner, ledger invariant tests |
 | `packages/ui` | Design tokens (Tailwind v4 theme) and React components |
 | `docs/threat-model.md` | Threat model and security testing plan |
+| `docs/security-report.md` | Phase 7 results: scans, load test, concurrency tests, reconciliation |
 
 ## Run it on localhost
 
@@ -66,6 +67,12 @@ node dist/cli/grant-role.js you@example.com super_admin
 ```
 
 After that, roles are managed on the Staff page. Every admin action is written to the hash-chained audit log inside the same transaction; the Audit page can recompute the chain. A staff member cannot approve their own withdrawal, adjust their own balance, change their own status or remove their own `super_admin`.
+
+## Hardening (Phase 7)
+
+- **Ledger reconciliation** recomputes every balance from the ledger and checks seven invariants once a day (`RECONCILE_EVERY_MS`), or on demand from the console's Reconciliation page.
+- **Four-eyes adjustments:** manual adjustments worth `ADJUSTMENT_REVIEW_USD` (default $250) or more wait under Adjustment approvals until a second staff member approves them.
+- **Security CI** (`.github/workflows/security.yml`): dependency audit, Semgrep and an OWASP ZAP baseline scan on every push and weekly.
 
 ## Brand
 

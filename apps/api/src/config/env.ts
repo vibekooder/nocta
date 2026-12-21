@@ -27,6 +27,10 @@ export const EnvSchema = z.object({
   CRASH_TICK_MS: z.coerce.number().int().min(0).default(200),
   /** How often expired bonuses are swept, in ms. 0 disables the timer (tests). */
   BONUS_SWEEP_MS: z.coerce.number().int().min(0).default(60000),
+  /** Run the ledger reconciliation when the last run is older than this, in ms. 0 disables the schedule. */
+  RECONCILE_EVERY_MS: z.coerce.number().int().min(0).default(86_400_000),
+  /** Manual adjustments worth at least this many US dollars need a second staff member's approval. */
+  ADJUSTMENT_REVIEW_USD: z.coerce.number().min(0).default(250),
   /**
    * Who may use the sandbox tools (mailbox, approve own withdrawal, mine a block).
    * "machine": only requests from this computer, for local development.

@@ -28,6 +28,7 @@ interface Player {
   notes: { id: number; body: string; createdAt: string; author: string }[];
   bonuses: (Amount & { id: string; code: string; amount: string; wagered: string; wageringRequired: string; status: string })[];
   tickets: { id: string; subject: string; status: string; updatedAt: string }[];
+  adjustments: (Amount & { id: string; direction: string; amount: string; usd: number; reason: string; status: string; requestedBy: string; decidedBy: string | null; createdAt: string })[];
 }
 
 function Section({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
@@ -106,9 +107,11 @@ function AdjustForm({ p, done }: { p: Player; done: (m: Msg) => void }) {
     if (r.errors) return setErrors(r.errors);
     setErrors({}); setBusy(true);
     try {
-      await api(`/v1/admin/players/${p.id}/adjust`, { body: r.data, idempotencyKey: crypto.randomUUID() });
+      const res = await api<{ pending: boolean; usd?: number; threshold?: number }>(`/v1/admin/players/${p.id}/adjust`, { body: r.data, idempotencyKey: crypto.randomUUID() });
       setForm({ ...form, amount: '', reason: '' });
-      done({ ok: true, text: `${form.direction === 'credit' ? 'Credited' : 'Debited'} ${form.amount} ${form.currency}.` });
+      done({ ok: true, text: res.pending
+        ? `Worth about $${res.usd}, which is over the $${res.threshold} limit, so it now waits for a second staff member under Adjustment approvals.`
+        : `${form.direction === 'credit' ? 'Credited' : 'Debited'} ${form.amount} ${form.currency}.` });
     } catch (e2) { done({ ok: false, text: errorText(e2) }); }
     finally { setBusy(false); }
   }
@@ -125,7 +128,7 @@ function AdjustForm({ p, done }: { p: Player; done: (m: Msg) => void }) {
       <Input label="Amount" inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} error={errors.amount} />
       <Input label="Reason" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} error={errors.reason} />
       <div><Button type="submit" variant="secondary" loading={busy}>Post adjustment</Button></div>
-      <p className="text-xs text-ink-3">Posts a balanced ledger entry against the house bankroll. Sandbox funds only.</p>
+      <p className="text-xs text-ink-3">Posts a balanced ledger entry against the house bankroll. Amounts worth $250 or more need a second staff member to approve. Sandbox funds only.</p>
     </form>
   );
 }
@@ -207,6 +210,14 @@ export default function PlayerPage() {
           </div>
         </Card>
       </Section>
+
+      {p.adjustments.length > 0 && (
+        <Section title="Large adjustments (four-eyes)">
+          <Table head={['Amount', 'Reason', 'Requested by', 'Decided by', 'Status']}>
+            {p.adjustments.map((a) => <tr key={a.id}><td className={`${td} font-mono`}>{a.direction === 'debit' ? '−' : '+'}{fmt(a.amount, a.decimals)} {a.displayCode}<div className="text-xs text-ink-3">≈ ${a.usd}</div></td><td className={`${td} text-ink-2`}>{a.reason}</td><td className={td}>{a.requestedBy}<div className="text-xs text-ink-3">{when(a.createdAt)}</div></td><td className={td}>{a.decidedBy ?? '—'}</td><td className={td}><Badge tone={a.status === 'approved' ? 'positive' : a.status === 'rejected' ? 'negative' : 'accent'}>{a.status}</Badge></td></tr>)}
+          </Table>
+        </Section>
+      )}
 
       <Section title="Risk flags">
         <Table head={['Kind', 'Detail', 'Status', 'Raised']} empty={p.flags.length === 0}>

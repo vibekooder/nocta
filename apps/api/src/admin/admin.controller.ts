@@ -13,6 +13,7 @@ import { ZodPipe } from '../common/zod.pipe.js';
 import { ENV, type Env } from '../config/env.js';
 import { SupportService } from '../support/support.service.js';
 import { AdminAuthService } from './admin-auth.service.js';
+import { ReconciliationService } from '../ops/reconciliation.service.js';
 import { ADMIN_COOKIE, AdminGuard, RequirePermission, type AdminRequest } from './admin.guard.js';
 import { AdminService } from './admin.service.js';
 import { AuditService } from './audit.service.js';
@@ -52,6 +53,7 @@ export class AdminController {
     private readonly support: SupportService,
     private readonly audit: AuditService,
     private readonly idem: IdempotencyService,
+    private readonly reconciliation: ReconciliationService,
   ) {}
 
   @Get('me')
@@ -90,6 +92,34 @@ export class AdminController {
   adjust(@Req() req: AdminRequest, @Headers('idempotency-key') key: string | undefined, @Param('id', new ParseUUIDPipe()) id: string,
     @Body(new ZodPipe(AdjustmentSchema)) b: In<typeof AdjustmentSchema>) {
     return this.idem.run(req.admin.id, key, { scope: 'admin-adjust', id, b }, () => this.admin.adjust(actor(req), id, b.currency, b.direction, b.amount, b.reason));
+  }
+
+  @Get('adjustments') @RequirePermission('ledger.adjust')
+  @ApiOperation({ summary: 'Manual adjustments that need (or had) a second approval.' })
+  adjustments(@Query('status') status?: string) { return this.admin.adjustmentRequests(status); }
+
+  @Post('adjustments/:id/approve') @HttpCode(200) @RequirePermission('ledger.adjust')
+  @ApiOperation({ summary: 'Approve and post a pending adjustment. The requester cannot approve it.' })
+  approveAdjustment(@Req() req: AdminRequest, @Param('id', new ParseUUIDPipe()) id: string, @Body(new ZodPipe(WithdrawalDecisionSchema)) b: In<typeof WithdrawalDecisionSchema>) {
+    return this.admin.decideAdjustment(actor(req), id, true, b.note);
+  }
+
+  @Post('adjustments/:id/reject') @HttpCode(200) @RequirePermission('ledger.adjust')
+  rejectAdjustment(@Req() req: AdminRequest, @Param('id', new ParseUUIDPipe()) id: string, @Body(new ZodPipe(WithdrawalRejectSchema)) b: In<typeof WithdrawalRejectSchema>) {
+    return this.admin.decideAdjustment(actor(req), id, false, b.note);
+  }
+
+  // reconciliation
+  @Get('reconciliation') @RequirePermission('finance.read')
+  @ApiOperation({ summary: 'Recent ledger reconciliation runs, newest first.' })
+  reconciliationRuns() { return this.reconciliation.list(); }
+
+  @Post('reconciliation/run') @HttpCode(200) @RequirePermission('finance.read')
+  @ApiOperation({ summary: 'Recompute every balance from the ledger now and check the invariants.' })
+  async runReconciliation(@Req() req: AdminRequest) {
+    const r = await this.reconciliation.run(req.admin.id);
+    await this.audit.log({ actorId: req.admin.id, action: 'reconciliation.run', targetType: 'reconciliation_run', targetId: String(r.id), ip: clientIp(req), details: { ok: r.ok, issues: r.issues.length } });
+    return r;
   }
 
   // withdrawals

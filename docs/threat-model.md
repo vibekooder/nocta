@@ -35,8 +35,8 @@ Status: draft, 2026-12-19. Scope: the sandbox build. Reviewed again at the end o
 | I1 | Disclosure | Seed or key leak via logs or API | Secrets never logged; keys held by KMS or custody provider, never in app env or frontend | Gitleaks in CI, code review |
 | I2 | Disclosure | KYC document exposure | Private bucket, short-lived signed URLs, column encryption for PII | Phase 2 tests |
 | D1 | Denial of service | Request floods | Edge WAF, Redis-backed rate limits, WebSocket quotas | API rate-limit test |
-| E1 | Elevation | Support agent performs finance actions | RBAC with least privilege; four-eyes approval for large adjustments and withdrawals | RBAC tests (Phase 6) |
-| F1 | Fraud | Double spend through parallel requests | Row locks, `CHECK (balance >= 0)`, idempotency keys | 50-way concurrency test |
+| E1 | Elevation | Support agent performs finance actions | RBAC with least privilege; four-eyes approval for large adjustments and withdrawals | RBAC tests (Phase 6), four-eyes tests (Phase 7) |
+| F1 | Fraud | Double spend through parallel requests | Row locks, `CHECK (balance >= 0)`, idempotency keys, daily ledger reconciliation | 100-way concurrency tests (`apps/api/test/hardening.test.ts`) |
 | F2 | Fraud | Bonus and affiliate abuse | Device and IP clustering, velocity rules, self-referral detection | Phase 5 tests |
 | F3 | Fraud | Withdrawal to attacker address after takeover | 2FA on withdrawal, 24 h cooldown on new addresses, risk scoring, manual review over threshold | Phase 3 tests |
 
@@ -44,5 +44,5 @@ Status: draft, 2026-12-19. Scope: the sandbox build. Reviewed again at the end o
 
 - Every pull request: typecheck, unit and integration tests, Gitleaks secret scan.
 - Phase 3 onward: property tests on ledger postings, concurrency tests on every money path.
-- Phase 7: Semgrep SAST, OWASP ZAP baseline against staging, load tests, dependency audit, external penetration test.
+- Phase 7 (done, see `docs/security-report.md`): Semgrep SAST, OWASP ZAP baseline, dependency audit in CI; load tests; 100-way concurrency tests; ledger reconciliation. External penetration test is still open.
 - Before any real-money step: custody and key-management review, licensing and legal sign-off.

@@ -4,10 +4,10 @@ import { Card, StatTile } from '@nocta/ui';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Filter, Loading, PageHeader, Table, can, td, useStaff } from '@/components/shell';
-import { fmt, useApi } from '@/lib/api';
+import { fmt, useApi, when } from '@/lib/api';
 
 interface Money { currency: string; displayCode: string; decimals: number; window: string; deposits: string; withdrawals: string; staked: string; paid: string; ggr: string; rewardsPaid: string }
-interface Dash { counts: Record<string, number>; money: Money[] }
+interface Dash { counts: Record<string, number>; money: Money[]; reconciliation: { id: number; ok: boolean; finishedAt: string; issues: number } | null }
 
 export default function Overview() {
   const staff = useStaff();
@@ -29,7 +29,9 @@ export default function Overview() {
     { label: 'Withdrawals in review', value: c.withdrawalsInReview, href: '/withdrawals' },
     { label: 'Open risk flags', value: c.openFlags, href: '/risk' },
     { label: 'Open support tickets', value: c.openTickets, href: '/support' },
+    { label: 'Adjustments to approve', value: c.adjustmentsPending, href: '/approvals' },
   ];
+  const rec = data.reconciliation;
   return (
     <>
       <PageHeader title="Overview" sub="Live numbers from the sandbox database. Demo funds only." />
@@ -37,9 +39,11 @@ export default function Overview() {
         <StatTile label="Players" value={c.players!.toLocaleString()} hint={`${c.newPlayers24h} new today, ${c.newPlayers7d} this week`} />
         <StatTile label="Active players (24h)" value={c.activePlayers24h!.toLocaleString()} />
         <StatTile label="Active bonuses" value={c.activeBonuses!.toLocaleString()} />
-        <StatTile label="Needs attention" value={(c.withdrawalsInReview! + c.openFlags! + c.openTickets!).toLocaleString()} />
+        <Link href="/reconciliation">
+          <StatTile label="Ledger reconciliation" value={rec ? (rec.ok ? 'Balanced' : `${rec.issues} issues`) : 'Not run yet'} hint={rec ? `Last run ${when(rec.finishedAt)}` : 'Runs daily'} className={rec && !rec.ok ? 'border-negative/60' : ''} />
+        </Link>
       </div>
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {queue.map((q) => (
           <Link key={q.href} href={q.href}>
             <Card className="flex items-center justify-between p-4 hover:border-accent/40">

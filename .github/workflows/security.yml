@@ -1,0 +1,75 @@
+name: Security
+on:
+  push: { branches: [main] }
+  pull_request:
+  schedule: [{ cron: '17 3 * * 1' }]   # weekly, Monday 03:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Dependency audit (fails on high or critical)
+        run: pnpm audit --audit-level high
+
+  sast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install semgrep
+      - name: Semgrep (fails on ERROR findings)
+        run: |
+          semgrep scan --metrics=off --config p/typescript --config p/nodejsscan --config p/secrets --config p/react \
+            --exclude node_modules --exclude .next --exclude dist --severity ERROR --error apps packages
+
+  dast:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: nocta, POSTGRES_PASSWORD: nocta, POSTGRES_DB: nocta }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U nocta" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+    env:
+      PLATFORM_MODE: sandbox
+      DATABASE_URL: postgres://nocta:nocta@localhost:5432/nocta
+      REDIS_URL: redis://localhost:6379
+      WEB_ORIGIN: http://localhost:3000
+      PUBLIC_WEB_URL: http://localhost:3000
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm db:migrate
+      - name: Start API and web
+        run: |
+          export APP_ENCRYPTION_KEY=$(openssl rand -hex 32)
+          (cd apps/api && nohup node dist/main.js > /tmp/api.log 2>&1 &)
+          (cd apps/web && nohup npx next start -p 3000 > /tmp/web.log 2>&1 &)
+          for i in $(seq 1 30); do curl -sf http://localhost:3000/api/health && curl -sf -o /dev/null http://localhost:3000/ && break; sleep 2; done
+      - name: OWASP ZAP baseline (passive scan of the player site)
+        uses: zaproxy/action-baseline@v0.14.0
+        with:
+          target: http://localhost:3000
+          rules_file_name: .zap/rules.tsv
+          cmd_options: -a -j
+          fail_action: true
+          allow_issue_writing: false
+      - name: Print ZAP report
+        if: always()
+        run: cat report_md.md || true
