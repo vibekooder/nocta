@@ -268,7 +268,8 @@ describe('responsible gambling', () => {
     await put(u.agent, '/v1/rg/limits', { kind: 'loss', period: 'day', currency: 'USDT', amount: '0.5' }).expect(200);
     const st2 = (await u.agent.get('/v1/rg').expect(200)).body;
     expect(st2.pending).toHaveLength(0);
-    expect((await post(u.agent, '/v1/games/coinflip/bet', { currency: 'USDT', amount: '1', side: 'heads' }).expect(403)).body.code).toBe('rg_limit');
+    // 10 is over the limit whatever the earlier flips paid (at best they netted +3.92).
+    expect((await post(u.agent, '/v1/games/coinflip/bet', { currency: 'USDT', amount: '10', side: 'heads' }).expect(403)).body.code).toBe('rg_limit');
   });
 
   it('a wager limit counts every stake and a deposit limit stops the faucet', async () => {
