@@ -23,6 +23,13 @@ export const EnvSchema = z.object({
   CRASH_TICK_MS: z.coerce.number().int().min(0).default(200),
   /** How often expired bonuses are swept, in ms. 0 disables the timer (tests). */
   BONUS_SWEEP_MS: z.coerce.number().int().min(0).default(60000),
+  /**
+   * Who may use the sandbox tools (mailbox, approve own withdrawal, mine a block).
+   * "machine": only requests from this computer, for local development.
+   * "account": any signed-in player, limited to their own emails and withdrawals. Use this for a
+   * public sandbox, where every request arrives through the local web proxy.
+   */
+  SANDBOX_TOOLS: z.enum(['machine', 'account']).default('machine'),
   COOKIE_SECURE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
 });
 export type Env = z.infer<typeof EnvSchema>;

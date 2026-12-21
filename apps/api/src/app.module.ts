@@ -9,7 +9,7 @@ import { RateLimitGuard } from './common/rate-limit.guard.js';
 import { ENV, type Env } from './config/env.js';
 import { CurrenciesController } from './currencies/currencies.controller.js';
 import { DbService } from './db/db.service.js';
-import { DevController } from './dev/dev.controller.js';
+import { DevAccountController, DevController } from './dev/dev.controller.js';
 import { FairController } from './fair/fair.controller.js';
 import { HealthController } from './health/health.controller.js';
 import { MeController } from './me/me.controller.js';
@@ -37,7 +37,7 @@ export class AppModule {
   static forRoot(env: Env): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, CurrenciesController, FairController, AuthController, MeController, WalletController, RgController, GamesPublicController, GamesController, RewardsPublicController, RewardsController, DevController],
+      controllers: [HealthController, CurrenciesController, FairController, AuthController, MeController, WalletController, RgController, GamesPublicController, GamesController, RewardsPublicController, RewardsController, env.SANDBOX_TOOLS === 'account' ? DevAccountController : DevController],
       providers: [
         { provide: ENV, useValue: env },
         DbService,

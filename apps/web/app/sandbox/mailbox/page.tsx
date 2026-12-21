@@ -19,7 +19,7 @@ export default function MailboxPage() {
 
   const load = useCallback(() => {
     api<Mail[]>('/v1/dev/mailbox').then((m) => { setMails(m); setError(null); })
-      .catch((e) => setError(e instanceof ApiError ? e.message : 'Could not load the mailbox'));
+      .catch((e) => setError(e instanceof ApiError && e.status === 401 ? 'Sign in to see the sandbox emails sent to you. On the public sandbox each player sees only their own mailbox.' : e instanceof ApiError ? e.message : 'Could not load the mailbox'));
   }, []);
   useEffect(load, [load]);
 
