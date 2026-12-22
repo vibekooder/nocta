@@ -9,6 +9,7 @@ import { walletChanged, type Round } from '@/lib/games';
 import { fmt } from '@/lib/wallet';
 import { Art } from '../game-art';
 import { BetError, GamePage, Outcome, StakeInputs, useBet } from './kit';
+import { celebrateWin } from '../win-burst';
 
 interface CrashState {
   serverTime: number;
@@ -77,6 +78,13 @@ export function CrashGame() {
   const live = r?.status === 'running' && r.startedAt ? crashMultiplierAt(now - Date.parse(r.startedAt)) : r?.status === 'crashed' ? r.crashPoint! : 1;
   const countdown = r?.status === 'betting' ? Math.max(0, (Date.parse(r.bettingEndsAt) - now) / 1000) : 0;
   const mine = st?.myBet;
+  // Covers a tap on Cash out and the automatic one; a round that was already settled on arrival stays quiet.
+  const riding = useRef<string | null>(null);
+  useEffect(() => {
+    if (!mine) return;
+    if (mine.status === 'active') riding.current = mine.id;
+    else if (riding.current === mine.id) { riding.current = null; if (BigInt(mine.payout) > BigInt(mine.stake)) celebrateWin(mine.id); }
+  }, [mine]);
   const autoNum = Number(auto);
   const autoValid = auto === '' || (/^\d+(\.\d{1,2})?$/.test(auto) && autoNum >= 1.01);
 

@@ -26,7 +26,7 @@ const page = await b.newPage(); page.on('pageerror', (e) => console.error(e.mess
 await page.goto(`http://localhost:${server.address().port}/`); await page.waitForFunction('window.art');
 const names = process.argv.slice(2).length ? process.argv.slice(2) : await page.evaluate('Object.keys(art.SCENES)');
 for (const n of names) {
-  const size = n.startsWith('cat') && n !== 'catwalk' ? 2000 : 1280;
+  const size = (n.startsWith('cat') && n !== 'catwalk') || n === 'boss' || n === 'hoard' ? 2000 : 1280;
   const url = await page.evaluate(([k, z]) => window.art.render(k, z), [n, size]);
   const buf = Buffer.from(url.split(',')[1], 'base64'); await writeFile(path.join(out, `${n}.webp`), buf); console.log(n, buf.length);
 }
