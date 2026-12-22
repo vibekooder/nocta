@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   description: 'Raika: a provably fair crypto casino. Sandbox build, demo funds only.',
   icons: { icon: '/icon.svg' },
 };
-export const viewport: Viewport = { themeColor: '#070817' };
+export const viewport: Viewport = { themeColor: '#070817', viewportFit: 'cover' };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Render per request so each page gets the CSP nonce from proxy.ts.

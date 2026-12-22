@@ -2,14 +2,21 @@
 
 import { Button, Card, cn, buttonClasses } from '@nocta/ui';
 import Link from 'next/link';
-import { ShieldCheck } from 'lucide-react';
+import { ChevronDown, Maximize2, Minimize2, ShieldCheck } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { parseAmount, useCatalogue, useWallet, verifyHref, walletChanged, type BetLimit, type HistoryRound } from '@/lib/games';
 import { GAMES } from '@/lib/nav';
 import { fmt, newIdempotencyKey } from '@/lib/wallet';
-import { Art, GameThumb, type ArtName } from '../game-art';
+import { markPlayed } from '@/lib/my-games';
+import { SHELVES } from '@/lib/shelves';
+import { FavButton } from '../fav-button';
+import { Art, GameThumb, themeBackground, type ArtName } from '../game-art';
+import { GameRail } from '../game-rail';
+import { LiveBets } from '../live-feed';
+import { sound } from '@/lib/sound';
 import { useSession } from '../session-provider';
+import { SoundToggle } from '../sound-toggle';
 import { StageScene } from '../stage-fx';
 import { BigWin, celebrateWin, WinBurst } from '../win-burst';
 
@@ -90,13 +97,43 @@ export function useBet(game: string, { topMultiple }: { topMultiple?: number } =
 }
 export type BetState = ReturnType<typeof useBet>;
 
-/** One frame for every game: controls docked to the stage, a fairness bar under both, then the details. */
-export function GamePage({ bet, title, blurb, controls, children, note }: { bet: BetState; title: string; blurb: string; controls: ReactNode; children: ReactNode; note?: ReactNode }) {
+/** Covers the stage while a game gets ready: its own artwork lands, a bar fills, then it opens. */
+function GameIntro({ game, title, ready }: { game: string; title: string; ready: boolean }) {
+  const [stage, setStage] = useState<'on' | 'leaving' | 'gone'>('on');
+  const born = useRef(0);
+  useEffect(() => { born.current = performance.now(); }, []);
+  useEffect(() => {
+    if (stage === 'gone') return;
+    const calm = reducedMotion();
+    // Opens by itself after a while, so a failed request can still show its message on the stage.
+    const wait = stage === 'leaving' ? (calm ? 0 : 430) : (ready ? (calm ? 0 : 750) : 5000) - (performance.now() - born.current);
+    const t = setTimeout(() => setStage(stage === 'on' ? 'leaving' : 'gone'), Math.max(0, wait));
+    return () => clearTimeout(t);
+  }, [stage, ready]);
+  if (stage === 'gone') return null;
   return (
-    <div className="mx-auto max-w-[1200px]">
+    <div className={cn('pointer-events-none absolute inset-0 z-30 grid place-items-center overflow-hidden', stage === 'leaving' && 'animate-intro-out')} style={{ background: themeBackground(game) }} aria-hidden>
+      <span className="absolute left-1/2 top-1/2 size-[1200px] -translate-x-1/2 -translate-y-1/2"><span className="sunburst block size-full animate-[spin_14s_linear_infinite] text-white/16" /></span>
+      <div className="relative flex flex-col items-center px-4 text-center text-white">
+        <Art name={game as ArtName} eager className="size-40 animate-slam drop-shadow-[0_24px_24px_rgb(0_0_0/0.4)] md:size-60" />
+        <span className="text-chunk mt-2 font-display text-3xl font-black uppercase leading-none tracking-[-0.05em] md:text-5xl">{title}</span>
+        <span className="mt-6 block h-2.5 w-44 overflow-hidden rounded-full bg-black/35 p-0.5"><span className="block h-full origin-left animate-load rounded-full bg-white" /></span>
+      </div>
+    </div>
+  );
+}
+
+/** One frame for every game: controls docked to the stage, a tool bar under both, then details and more games. */
+export function GamePage({ bet, title, blurb, controls, children, note }: { bet: BetState; title: string; blurb: string; controls: ReactNode; children: ReactNode; note?: ReactNode }) {
+  const [theatre, setTheatre] = useState(false);
+  const home = SHELVES.find((s) => s.games.some((g) => g.slug === bet.game));
+  useEffect(() => { markPlayed(bet.game); }, [bet.game]);
+  const tool = 'grid size-10 shrink-0 place-items-center rounded-input text-ink-2 hover:bg-overlay hover:text-ink';
+  return (
+    <div className={cn('mx-auto', theatre ? 'max-w-none' : 'max-w-[1240px]')}>
       <div className="overflow-hidden rounded-card bg-raised shadow-lift md:rounded-modal">
-        <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)]">
-          <div className="order-2 min-w-0 p-4 md:p-5 lg:order-1">
+        <div className="grid grid-cols-1 lg:grid-cols-[312px_minmax(0,1fr)]">
+          <div className="order-2 min-w-0 p-4 lg:order-1">
             {!bet.me && !bet.loading ? (
               <div className="flex h-full flex-col justify-center gap-3 text-center text-sm text-ink-2">
                 <Art name={bet.game as ArtName} className="mx-auto hidden size-40 lg:block" />
@@ -106,28 +143,44 @@ export function GamePage({ bet, title, blurb, controls, children, note }: { bet:
               </div>
             ) : controls}
           </div>
-          <div className="relative isolate order-1 flex min-w-0 min-h-[340px] flex-col justify-center overflow-hidden bg-canvas p-4 md:min-h-[540px] md:p-8 lg:order-2">
+          <div className={cn('relative isolate order-1 flex min-w-0 min-h-[340px] flex-col justify-center overflow-hidden bg-canvas p-4 md:p-8 lg:order-2', theatre ? 'md:min-h-[calc(100dvh-190px)]' : 'md:min-h-[560px]')}>
             <StageScene game={bet.game} />
             {children}
             <WinBurst />
+            <GameIntro game={bet.game} title={title} ready={!!bet.cat && !bet.loading} />
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 bg-canvas/40 px-4 py-3 text-xs text-ink-3 md:px-5">
-          {bet.info && <span>RTP <b className="font-semibold text-ink">{(100 - bet.info.houseEdge * 100).toFixed(2)}%</b></span>}
-          <span>Test funds only</span>
-          {bet.me ? <FairnessStrip refreshKey={bet.historyKey} /> : <Link href="/fairness" className="ml-auto flex items-center gap-1.5 font-semibold text-ink-2 hover:text-ink"><ShieldCheck size={15} className="text-positive" />Provably fair</Link>}
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 border-t border-white/5 bg-canvas/45 px-2 py-1.5 md:px-3">
+          <div className="flex items-center gap-0.5">
+            <FavButton slug={bet.game} name={title} className={tool} />
+            <SoundToggle className={tool} />
+            <button type="button" onClick={() => setTheatre(!theatre)} aria-pressed={theatre} aria-label="Theatre mode" title="Theatre mode" className={cn(tool, 'max-lg:hidden')}>{theatre ? <Minimize2 size={18} /> : <Maximize2 size={18} />}</button>
+          </div>
+          <Link href="/" aria-label="Raika home" className="font-display text-base font-black tracking-[-0.05em] text-ink-2 hover:text-ink">raika<span className="text-accent">.wtf</span></Link>
+          <Link href="/fairness#seeds" className="flex h-10 items-center justify-self-end gap-1.5 rounded-input px-2.5 text-[13px] font-semibold text-ink-2 hover:bg-overlay hover:text-ink"><ShieldCheck size={16} className="text-positive" />Fairness</Link>
         </div>
       </div>
-      <div className="mt-5 flex items-center gap-4">
-        <GameThumb slug={bet.game} className="size-16 rounded-input" />
-        <div>
-          <h1 className="font-display text-2xl font-black tracking-[-0.04em] md:text-3xl">{title}</h1>
-          <p className="mt-1 max-w-2xl text-sm text-ink-2">{blurb}</p>
+
+      <details open className="group/info mt-4 rounded-card bg-raised">
+        <summary className="flex cursor-pointer list-none items-center gap-3.5 p-4 [&::-webkit-details-marker]:hidden md:px-5">
+          <GameThumb slug={bet.game} className="size-13 rounded-input" />
+          <span className="min-w-0">
+            <h1 className="font-display text-xl leading-tight font-black tracking-[-0.04em] md:text-2xl">{title}</h1>
+            <span className="mt-0.5 block text-xs font-medium text-ink-3">Raika {home?.label.toLowerCase()}{bet.info && <span className="font-bold tabular text-positive sm:hidden"> · RTP {(100 - bet.info.houseEdge * 100).toFixed(2)}%</span>}</span>
+          </span>
+          {bet.info && <span className="ml-auto max-sm:hidden rounded-full bg-positive/12 px-3 py-1.5 text-xs font-bold tabular whitespace-nowrap text-positive">RTP {(100 - bet.info.houseEdge * 100).toFixed(2)}%</span>}
+          <ChevronDown size={18} className={cn('shrink-0 text-ink-3 transition-transform group-open/info:rotate-180 max-sm:ml-auto', !bet.info && 'ml-auto')} />
+        </summary>
+        <div className="px-4 pb-4 md:px-5 md:pb-5">
+          <p className="max-w-2xl text-sm leading-relaxed text-ink-2">{blurb}</p>
+          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-ink-3"><span>Test funds only</span>{bet.me && <FairnessStrip refreshKey={bet.historyKey} />}</div>
         </div>
-      </div>
+      </details>
       <BigWin game={bet.game} />
-      {note && <div className="mt-5">{note}</div>}
+      {note && <div className="mt-4">{note}</div>}
       {bet.me && bet.info && <RecentBets game={bet.info.code} refreshKey={bet.historyKey} />}
+      {home && <div className="mt-8"><GameRail art={home.art} title={`More ${home.label.toLowerCase()}`} href={`/casino?view=${home.id}`} games={home.games.filter((g) => g.slug !== bet.game)} /></div>}
+      <div className="mt-8"><LiveBets /></div>
     </div>
   );
 }
@@ -223,7 +276,7 @@ export function StakeInputs({ bet, disabled }: { bet: BetState; disabled?: boole
 
 export function PlaceButton({ bet, label = 'Place bet', disabled, onClick }: { bet: BetState; label?: string; disabled?: boolean; onClick: () => void }) {
   return (
-    <Button type="button" size="lg" loading={bet.busy} disabled={disabled || !!bet.stakeError || !bet.limit} onClick={onClick} className="h-14 w-full text-base">
+    <Button type="button" size="lg" loading={bet.busy} disabled={disabled || !!bet.stakeError || !bet.limit} onClick={() => { sound.tap(); onClick(); }} className="h-14 w-full text-base max-lg:order-first">
       {label}
     </Button>
   );
@@ -236,9 +289,8 @@ function FairnessStrip({ refreshKey }: { refreshKey: number }) {
   if (!seed) return null;
   return (
     <>
-      <span className="hidden md:inline">Seed hash <span className="font-mono text-ink-2">{seed.serverSeedHash.slice(0, 12)}…</span></span>
-      <span className="hidden md:inline">Next nonce <span className="font-mono text-ink-2">{seed.nonce}</span></span>
-      <Link href="/fairness#seeds" className="ml-auto flex items-center gap-1.5 font-semibold text-ink-2 hover:text-ink"><ShieldCheck size={15} className="text-positive" />Provably fair, change seeds</Link>
+      <span>Seed hash <span className="font-mono text-ink-2">{seed.serverSeedHash.slice(0, 12)}…</span></span>
+      <span>Next nonce <span className="font-mono text-ink-2">{seed.nonce}</span></span>
     </>
   );
 }

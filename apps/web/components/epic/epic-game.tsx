@@ -1,20 +1,17 @@
 'use client';
 
 import { cn } from '@nocta/ui';
-import { Volume2, VolumeX } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { holdBalance, walletChanged, type Round } from '@/lib/games';
 import { fmt } from '@/lib/wallet';
 import { Art, type ArtName } from '../game-art';
 import { GamePage, useBet, type BetState } from '../games/kit';
 import { SlotControls, SlotOutcome } from '../games/slot-kit';
-import { setSound, soundOn } from './audio';
 import type { EpicStage, Hud } from './stage';
 
 type Make = (canvas: HTMLCanvasElement, onHud: (h: Hud) => void) => EpicStage;
 const START: Hud = { won: 0, multiplier: 1, free: null };
-const onSound = (f: () => void) => { window.addEventListener('raika:sound-change', f); return () => window.removeEventListener('raika:sound-change', f); };
 
 /** Bet, animation and balance of one showpiece slot. The balance refreshes only when the animation has ended. */
 function useEpic(bet: BetState, make: Make) {
@@ -54,7 +51,6 @@ export function EpicGame({ code, title, blurb, make, topMultiple, price, bonus, 
 }) {
   const bet = useBet(code, { topMultiple });
   const { canvas, state, hud, slot, play } = useEpic(bet, make);
-  const loud = useSyncExternalStore(onSound, soundOn, () => true);
   const go = (buy: boolean) => void play((key) => api<Round>(`/v1/games/slot/${code}/bet`, { body: { currency: bet.currency, amount: bet.amount, buy }, idempotencyKey: key }), buy);
   const decimals = bet.limit?.decimals ?? 6;
   const won = slot.round ? (BigInt(slot.round.params.bet as string) * BigInt(hud.won)) / 100n : 0n;
@@ -65,7 +61,6 @@ export function EpicGame({ code, title, blurb, make, topMultiple, price, bonus, 
       <canvas ref={canvas} className={cn('absolute inset-0 size-full font-display transition-opacity duration-700', state === 'ready' ? 'opacity-100' : 'opacity-0')} role="img" aria-label={`${title} board`} />
       {state !== 'ready' && <div className="absolute inset-0 grid place-items-center"><Art name={code as ArtName} eager className={cn('size-[62%] max-w-[420px]', state === 'loading' && 'animate-pulse')} />{state === 'plain' && <p className="absolute inset-x-6 bottom-28 text-center text-sm text-ink-2">Your browser can’t show the full graphics, so results appear without animation.</p>}</div>}
       <div className="relative flex min-h-[var(--tall)] flex-col justify-end md:min-h-[600px]" style={{ ['--tall' as string]: `calc((min(100vw, 640px) - 76px) * ${ratio} + ${extra}px)` }}>
-        <button type="button" onClick={() => setSound(!loud)} aria-label={loud ? 'Mute sounds' : 'Turn sounds on'} aria-pressed={!loud} className="absolute -left-1 -top-1 grid size-10 place-items-center rounded-full bg-black/45 text-white/85 backdrop-blur-sm hover:text-white">{loud ? <Volume2 size={18} /> : <VolumeX size={18} />}</button>
         <div className="-mb-1 flex items-center justify-between gap-2 rounded-full bg-black/55 px-2 py-1.5 text-xs font-semibold shadow-[inset_0_0_0_1px_rgb(255_255_255/0.14)] backdrop-blur-sm md:mx-auto md:w-full md:max-w-[620px] md:text-sm">
           <span className="min-w-22 rounded-full bg-white/10 px-3 py-1.5 text-center text-white/85">{hud.free ? <>Spin <b className="tabular text-white">{hud.free.played}/{hud.free.total}</b></> : 'Base game'}</span>
           <span className="truncate font-display text-xl font-black tracking-[-0.04em] tabular text-white md:text-2xl">{slot.round ? (won > 0n ? fmt(won, decimals) : '0') : <span className="font-sans text-sm font-semibold tracking-normal text-white/80">Ready to spin</span>}</span>

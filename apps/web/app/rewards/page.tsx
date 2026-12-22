@@ -3,6 +3,8 @@
 import { Badge, Button, Card, StatTile } from '@nocta/ui';
 import { Art, type ArtName } from '@/components/game-art';
 import { useCallback, useEffect, useState } from 'react';
+import { useSession } from '@/components/session-provider';
+import { VipCard } from '@/components/vip-card';
 import { RequireAuth } from '@/components/require-auth';
 import { api, ApiError } from '@/lib/api';
 import { formatDate } from '@/lib/form';
@@ -23,6 +25,7 @@ const badge = (level: number) => `vip${level + 1}` as ArtName;
 const usd = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
 
 function RewardsView() {
+  const { me } = useSession();
   const [data, setData] = useState<Rewards | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -50,17 +53,13 @@ function RewardsView() {
   return (
     <>
       <Card className="mt-6 overflow-hidden p-6">
-        <div className="-m-6 mb-0 flex flex-wrap items-center justify-between gap-4 bg-gradient-to-br from-[#8b5cff] to-[#4317b8] px-6 py-4 text-white">
-          <div className="flex items-center gap-3">
-            <Art name={badge(vip.tier.level)} eager className="-my-1 -ml-1 size-24" />
-            <div>
-              <div className="text-xs text-white/80">Your VIP tier</div>
-              <div className="font-display text-2xl font-black tracking-[-0.04em]" data-testid="vip-tier">{vip.tier.name}</div>
-            </div>
-          </div>
-          <div className="text-right text-sm">
-            <div className="text-white/80">Wagered (USD equivalent)</div>
-            <div className="text-lg font-bold tabular">{usd(vip.wageredUsd)}</div>
+        <div className="-m-6 mb-0 grid items-center gap-6 bg-[radial-gradient(120%_140%_at_25%_20%,#5a2fd0,#150c40_70%)] p-6 text-white md:grid-cols-[minmax(0,400px)_1fr] md:gap-10 md:p-9">
+          <VipCard level={vip.tier.level} name={me ? me.username ?? me.email.split('@')[0]! : ''} />
+          <div>
+            <div className="text-sm text-white/80">Your VIP tier</div>
+            <div className="text-gold w-fit font-display text-[clamp(34px,5vw,60px)] font-black leading-none tracking-[-0.055em]" data-testid="vip-tier">{vip.tier.name}</div>
+            <div className="mt-5 text-sm text-white/80">Wagered (USD equivalent)</div>
+            <div className="font-display text-2xl font-black tracking-[-0.04em] tabular">{usd(vip.wageredUsd)}</div>
           </div>
         </div>
         <div className="mt-5">

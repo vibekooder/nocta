@@ -1,8 +1,6 @@
-/** Slot sounds made in the browser. They stay silent until the player has tapped, and the choice to mute is remembered. */
-const KEY = 'raika:sound';
-export const soundOn = () => { try { return localStorage.getItem(KEY) !== 'off'; } catch { return true; } };
-export const setSound = (on: boolean) => { try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* private mode */ } window.dispatchEvent(new Event(`${KEY}-change`)); };
+import { soundOn } from '@/lib/sound';
 
+/** Slot sounds made in the browser. They stay silent until the player has tapped, and follow the site's mute button. */
 let ctx: AudioContext | null = null;
 let out: GainNode | null = null;
 let hiss: AudioBuffer | null = null;
