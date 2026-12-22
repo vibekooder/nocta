@@ -52,7 +52,7 @@ export function BlackjackGame() {
           <StakeInputs bet={bet} disabled={bet.busy || active} />
           <BetError error={bet.error} />
           {active ? (
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-2 max-lg:order-first">
               <Button variant="secondary" size="lg" className="px-2" loading={acting} disabled={!round!.allowed.includes('hit')} onClick={() => act('hit')}>Hit</Button>
               <Button variant="secondary" size="lg" className="px-2" loading={acting} disabled={!round!.allowed.includes('stand')} onClick={() => act('stand')}>Stand</Button>
               <Button variant="secondary" size="lg" className="px-2" loading={acting} disabled={!round!.allowed.includes('double')} onClick={() => act('double')}>Double</Button>

@@ -33,25 +33,28 @@ function ago(iso: string, now: number) {
   return s < 86_400 ? `${Math.floor(s / 3600)}h` : `${Math.floor(s / 86_400)}d`;
 }
 
-/** Horizontal ticker of recent wins at the top of the home page. */
+/** Moving strip of recent wins by players: the game's poster with the player and the profit under it. */
 export function WinsTicker() {
   const wins = useBigWins() ?? [];
   if (wins.length === 0) return null;
-  const loop = [...wins, ...wins];
+  // Enough copies to fill a wide screen, twice, so the loop has no gap.
+  const half = Array.from({ length: Math.ceil(16 / wins.length) }, () => wins).flat();
   return (
-    <section className="relative -my-2 overflow-hidden" aria-label="Recent wins">
-      <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-canvas to-transparent" />
-      <div className="flex w-max animate-marquee gap-2.5 hover:[animation-play-state:paused]">
-        {loop.map((r, i) => (
-          <Link key={`${r.id}-${i}`} href={`/casino/${r.game}`} aria-hidden={i >= wins.length || undefined} tabIndex={i >= wins.length ? -1 : undefined}
-            className="flex items-center gap-3 rounded-input bg-raised py-2 pl-2 pr-4 hover:bg-overlay">
-            <GameThumb slug={r.game} className="size-11" />
-            <span className="leading-tight">
-              <span className="block text-xs text-ink-3">{r.player} · {r.multiplier.toFixed(2)}×</span>
-              <span className="mt-0.5 block text-sm font-bold text-positive tabular">+{fmt(BigInt(r.payout) - BigInt(r.stake), r.decimals)} <span className="font-medium text-ink-3">{r.currency}</span></span>
-            </span>
-          </Link>
-        ))}
+    <section aria-label="Live wins">
+      <h2 className="mb-3 flex items-center gap-2.5 font-display text-lg font-extrabold tracking-[-0.03em] md:text-xl">
+        <span className="relative flex size-2.5"><span className="absolute inline-flex size-full animate-ping rounded-full bg-positive opacity-60" /><span className="relative inline-flex size-2.5 rounded-full bg-positive" /></span>
+        Live wins
+      </h2>
+      <div className="-mx-4 overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_28px,#000_calc(100%-28px),transparent)] md:mx-0">
+        <div className="flex w-max animate-marquee hover:[animation-play-state:paused]">
+          {[...half, ...half].map((r, i) => (
+            <Link key={`${r.id}-${i}`} href={`/casino/${r.game}`} aria-hidden={i >= wins.length || undefined} tabIndex={i >= wins.length ? -1 : undefined} className="group mr-2.5 w-[84px] shrink-0 text-center md:mr-3 md:w-24">
+              <GameThumb slug={r.game} className="aspect-[4/5] w-full rounded-input! transition-transform duration-200 group-hover:-translate-y-1" />
+              <span className="mt-2 block truncate text-[11px] font-medium text-ink-3">{r.player} · {r.multiplier.toFixed(2)}×</span>
+              <span className="block truncate text-[13px] font-bold text-positive tabular">+{fmt(BigInt(r.payout) - BigInt(r.stake), r.decimals)} <span className="text-[10px] font-medium text-ink-3">{r.currency}</span></span>
+            </Link>
+          ))}
+        </div>
       </div>
     </section>
   );

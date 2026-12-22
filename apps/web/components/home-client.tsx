@@ -1,11 +1,15 @@
 'use client';
 
 import { buttonClasses } from '@nocta/ui';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { Art, type ArtName } from './game-art';
+import { useRecent } from '@/lib/my-games';
+import { shelfHref } from '@/lib/shelves';
+import { GameRail } from './game-rail';
+import { openSearch } from './game-search';
 import { useSession } from './session-provider';
 
 interface Vip { tier: { level: number; name: string; rakebackPct: number }; next: { name: string; minWagerUsd: number } | null; wageredUsd: number; progress: number }
@@ -21,20 +25,20 @@ export function HeroCopy({ children }: { children: ReactNode }) {
     return (
       <>
         {children}
-        <div className="mt-7 flex flex-wrap gap-3">
-          <Link href="/register" className={buttonClasses({ size: 'lg' })}>Join Raika <ArrowRight size={18} /></Link>
-          <Link href="/casino" className={buttonClasses({ variant: 'secondary', size: 'lg' })}>See the games</Link>
+        <div className="mt-5 flex gap-2.5 md:mt-7 md:gap-3">
+          <Link href="/register" className={buttonClasses({ size: 'lg', className: 'max-sm:flex-1 max-sm:px-3' })}>Join Raika <ArrowRight size={18} /></Link>
+          <Link href="/casino" className={buttonClasses({ variant: 'secondary', size: 'lg', className: 'max-sm:flex-1 max-sm:px-3' })}>See the games</Link>
         </div>
       </>
     );
   }
   return (
     <>
-      <h1 className="text-chunk font-display text-[30px] [--chunk:#170a52] font-black leading-[1.02] tracking-[-0.045em] sm:text-[40px] lg:text-[36px] @min-[1080px]:text-[52px]">
-        Welcome back,<br /><span className="break-words text-accent">{me.username ?? me.email.split('@')[0]}</span>
+      <h1 className="text-chunk font-display text-[30px] [--chunk:#170a52] font-black leading-[1.02] tracking-[-0.045em] sm:text-[40px] lg:text-[32px] @min-[760px]:text-[40px]">
+        Welcome back,<br /><span className="break-words text-gold">{me.username ?? me.email.split('@')[0]}</span>
       </h1>
       {vip && (
-        <Link href="/rewards" className="mt-6 block max-w-sm rounded-card bg-black/30 p-4 transition-colors hover:bg-black/40">
+        <Link href="/rewards" className="mt-4 block max-w-sm rounded-card bg-black/45 p-3 backdrop-blur-sm md:mt-6 md:p-4 transition-colors hover:bg-black/40">
           <span className="flex items-center gap-3">
             <Art name={`vip${vip.tier.level + 1}` as ArtName} className="-my-2 size-14" eager />
             <span className="flex-1"><span className="block font-display text-base font-extrabold tracking-tight">{vip.tier.name}</span><span className="block text-xs text-white/75">{vip.tier.rakebackPct}% rakeback on every bet</span></span>
@@ -44,12 +48,27 @@ export function HeroCopy({ children }: { children: ReactNode }) {
           <span className="mt-2 block text-xs text-white/75">{vip.next ? `${usd(Math.max(0, vip.next.minWagerUsd - vip.wageredUsd))} more wagered to ${vip.next.name}` : 'You are at the top tier.'}</span>
         </Link>
       )}
-      <div className="mt-6 flex flex-wrap gap-3">
-        <Link href="/casino" className={buttonClasses({ size: 'lg' })}>Play now <ArrowRight size={18} /></Link>
-        <Link href="/wallet?tab=deposit" className={buttonClasses({ variant: 'secondary', size: 'lg' })}>Get test funds</Link>
+      <div className="mt-5 flex gap-2.5 md:mt-6 md:gap-3">
+        <Link href="/casino" className={buttonClasses({ size: 'lg', className: 'max-sm:flex-1 max-sm:px-3' })}>Play now <ArrowRight size={18} /></Link>
+        <Link href="/wallet?tab=deposit" className={buttonClasses({ variant: 'secondary', size: 'lg', className: 'max-sm:flex-1 max-sm:px-3' })}>Get test funds</Link>
       </div>
     </>
   );
+}
+
+/** Wide search field under the hero. It opens the same search as the top bar. */
+export function SearchBar() {
+  return (
+    <button type="button" onClick={openSearch} className="flex h-13 w-full items-center gap-3 rounded-input bg-raised px-4 text-left text-[15px] text-ink-3 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.06)] transition-colors hover:bg-overlay hover:text-ink-2">
+      <Search size={19} />Search your game
+    </button>
+  );
+}
+
+/** Games opened in this browser, latest first. */
+export function PlayedRail() {
+  const games = useRecent();
+  return games.length > 0 && <GameRail art="heads" title="Continue playing" href={shelfHref('recent')} games={games} />;
 }
 
 interface Promotion { code: string; name: string; kind: 'no_deposit' | 'deposit_match'; matchPct: number | null; amountUsd: number; wageringMultiple: number }

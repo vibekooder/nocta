@@ -3,6 +3,7 @@
 import { cn } from '@nocta/ui';
 import { useEffect, useRef, useState } from 'react';
 import { CoinFx, reducedMotion } from './coin-fx';
+import { sound } from '@/lib/sound';
 import { Art } from './game-art';
 
 /** Pupil centres in percent of the square render, printed by tools/art/render.mjs. */
@@ -64,7 +65,7 @@ export function CatHero({ className, children }: { className?: string; children?
   useEffect(() => {
     if (!lasers) return;
     const hero = root.current!.closest('section')!; const f = fx.current!; const c = canvas.current!;
-    hero.dataset.lasers = 'on';
+    hero.dataset.lasers = 'on'; sound.laser();
     const t0 = performance.now();
     if (!reducedMotion()) {
       f.fountain(56);
@@ -94,6 +95,7 @@ export function CatHero({ className, children }: { className?: string; children?
   const poke = () => {
     if (lasers) return;
     setPokes((n) => n + 1);
+    if (pokes < POKES - 1) sound.coin(pokes);
     if (reducedMotion()) return;
     setBlink(true); setTimeout(() => setBlink(false), 220);
     const b = root.current!.getBoundingClientRect(), c = canvas.current!.getBoundingClientRect();
@@ -127,7 +129,7 @@ export function CatHero({ className, children }: { className?: string; children?
           </span>
           <Art name="cat-paws" eager className="absolute inset-0 size-full" />
         </button>
-        <span key={`say${pokes}`} aria-hidden className="absolute -left-[14%] top-[9%] animate-win whitespace-nowrap rounded-full rounded-br-[4px] bg-white px-3.5 py-1.5 font-display text-xs font-extrabold tracking-[-0.02em] text-[#2a1684] shadow-lg lg:text-sm">{SAYS[Math.min(pokes, POKES)]}</span>
+        <span key={`say${pokes}`} aria-hidden className="absolute -left-[4%] top-[5%] animate-win whitespace-nowrap rounded-full rounded-br-[4px] bg-white px-3.5 py-1.5 font-display text-xs font-extrabold tracking-[-0.02em] text-[#2a1684] shadow-lg lg:text-sm">{SAYS[Math.min(pokes, POKES)]}</span>
       </div>
       <canvas ref={canvas} className="pointer-events-none absolute inset-0 z-10 size-full" aria-hidden />
     </>

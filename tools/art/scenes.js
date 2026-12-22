@@ -672,3 +672,5 @@ export async function render(name, size) {
   const o = document.createElement('canvas'); o.width = o.height = size / 2; const x = o.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(r.domElement, 0, 0, size / 2, size / 2);
   const url = o.toDataURL('image/webp', 0.88); r.dispose(); r.forceContextLoss(); return url;
 }
+
+export { THREE, coin, gem, plainCoin, metal, mat, glow, mesh, at, rot, group };
