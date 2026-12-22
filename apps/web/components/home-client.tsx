@@ -8,7 +8,7 @@ import { api } from '@/lib/api';
 import { Art, type ArtName } from './game-art';
 import { useSession } from './session-provider';
 
-interface Vip { tier: { name: string; rakebackPct: number }; next: { name: string; minWagerUsd: number } | null; wageredUsd: number; progress: number }
+interface Vip { tier: { level: number; name: string; rakebackPct: number }; next: { name: string; minWagerUsd: number } | null; wageredUsd: number; progress: number }
 const usd = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
 
 /** Hero copy: a pitch for visitors, VIP progress for signed-in players. */
@@ -36,7 +36,7 @@ export function HeroCopy({ children }: { children: ReactNode }) {
       {vip && (
         <Link href="/rewards" className="mt-6 block max-w-sm rounded-card bg-black/30 p-4 transition-colors hover:bg-black/40">
           <span className="flex items-center gap-3">
-            <Art name="crown" className="-my-3 -ml-2 size-14 scale-125" eager />
+            <Art name={`vip${vip.tier.level + 1}` as ArtName} className="-my-2 size-14" eager />
             <span className="flex-1"><span className="block font-display text-base font-extrabold tracking-tight">{vip.tier.name}</span><span className="block text-xs text-white/75">{vip.tier.rakebackPct}% rakeback on every bet</span></span>
             <span className="text-sm font-semibold tabular">{Math.floor(vip.progress * 100)}%</span>
           </span>
@@ -70,7 +70,7 @@ export function PromoStrip() {
   const [promos, setPromos] = useState<Promotion[]>([]);
   useEffect(() => { api<Promotion[]>('/v1/promotions').then(setPromos).catch(() => undefined); }, []);
   return (
-    <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-label="Promotions">
+    <section className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3 lg:max-xl:[&>*:last-child]:col-span-2" aria-label="Promotions">
       {promos.slice(0, 2).map((p, i) => (
         <Banner key={p.code} href="/promotions" art={i === 0 ? 'gift' : 'coinflip'} tint={i === 0 ? 'from-[#2f7bff] to-[#1a2fc0]' : 'from-[#ff9a2e] to-[#e8410f]'}
           title={p.kind === 'deposit_match' ? `${p.matchPct}% match up to $${p.amountUsd}` : `$${p.amountUsd} to start with`}>

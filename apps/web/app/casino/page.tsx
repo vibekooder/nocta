@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Art } from '@/components/game-art';
+import { GAMES } from '@/lib/nav';
 import { Lobby } from './lobby';
 
 export const metadata: Metadata = { title: 'Casino' };
@@ -12,7 +13,7 @@ export default function CasinoPage() {
         <Art name="market" eager className="absolute -right-6 top-1/2 -z-10 size-52 max-w-none -translate-y-1/2 md:right-52 md:size-64" />
         <Art name="roulette" eager className="absolute right-0 top-1/2 -z-10 hidden size-72 max-w-none -translate-y-1/2 md:block" />
         <h1 className="font-display text-3xl font-black tracking-[-0.04em] md:text-5xl">Casino</h1>
-        <p className="mt-3 max-w-md text-sm leading-relaxed text-white/85">Seventeen Raika originals, three of them slots, played with sandbox test funds. Every outcome can be checked on the Provably fair page.</p>
+        <p className="mt-3 max-w-md text-sm leading-relaxed text-white/85">{GAMES.length} Raika games, all made in house and played with sandbox test funds. Every outcome can be checked on the Provably fair page.</p>
       </div>
       <Lobby />
     </div>

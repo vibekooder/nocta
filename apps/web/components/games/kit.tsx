@@ -10,6 +10,7 @@ import { GAMES } from '@/lib/nav';
 import { fmt, newIdempotencyKey } from '@/lib/wallet';
 import { Art, GAME_THEME, GameThumb, type ArtName } from '../game-art';
 import { useSession } from '../session-provider';
+import { celebrateWin, WinBurst } from '../win-burst';
 
 const CURRENCY_KEY = 'nocta:bet-currency';
 
@@ -108,6 +109,7 @@ export function GamePage({ bet, title, blurb, controls, children, note }: { bet:
           <div className="relative isolate order-1 flex min-w-0 min-h-[340px] flex-col justify-center overflow-hidden bg-canvas p-4 md:min-h-[540px] md:p-8 lg:order-2"
             style={{ backgroundImage: `radial-gradient(90% 80% at 50% 0%, color-mix(in oklab, ${theme.to} 55%, transparent), transparent 75%)` }}>
             {children}
+            <WinBurst />
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 bg-canvas/40 px-4 py-3 text-xs text-ink-3 md:px-5">
@@ -165,6 +167,7 @@ export function useSettled(runKey: string | undefined, ms: number) {
 
 /** Result line under a stage. Only a net profit gets the win treatment. */
 export function Outcome({ tone, children, runKey }: { tone: 'idle' | 'win' | 'lose' | 'push'; children: ReactNode; runKey?: string }) {
+  useEffect(() => { if (tone === 'win' && runKey) celebrateWin(); }, [tone, runKey]);
   return (
     <div key={runKey} className={cn('mx-auto w-fit rounded-full px-4 py-2 text-center text-sm font-semibold',
       tone === 'win' ? 'animate-win bg-positive text-[#00281a] shadow-[0_0_44px_-6px_var(--color-positive)]' : tone === 'lose' ? 'bg-black/35 text-ink-2' : 'bg-black/35 text-ink')}>

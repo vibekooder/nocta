@@ -1,7 +1,7 @@
 'use client';
 
 import { Badge, Button, Card, StatTile } from '@nocta/ui';
-import { Art } from '@/components/game-art';
+import { Art, type ArtName } from '@/components/game-art';
 import { useCallback, useEffect, useState } from 'react';
 import { RequireAuth } from '@/components/require-auth';
 import { api, ApiError } from '@/lib/api';
@@ -19,6 +19,7 @@ interface Rewards {
 }
 
 const KIND_LABEL: Record<string, string> = { rakeback: 'Rakeback', cashback: 'Cashback', level_up: 'Level-up reward' };
+const badge = (level: number) => `vip${level + 1}` as ArtName;
 const usd = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
 
 function RewardsView() {
@@ -51,7 +52,7 @@ function RewardsView() {
       <Card className="mt-6 overflow-hidden p-6">
         <div className="-m-6 mb-0 flex flex-wrap items-center justify-between gap-4 bg-gradient-to-br from-[#8b5cff] to-[#4317b8] px-6 py-4 text-white">
           <div className="flex items-center gap-3">
-            <Art name="crown" eager className="-my-4 -ml-4 size-28" />
+            <Art name={badge(vip.tier.level)} eager className="-my-1 -ml-1 size-24" />
             <div>
               <div className="text-xs text-white/80">Your VIP tier</div>
               <div className="font-display text-2xl font-black tracking-[-0.04em]" data-testid="vip-tier">{vip.tier.name}</div>
@@ -77,9 +78,33 @@ function RewardsView() {
         </div>
       </Card>
 
+      <section className="mt-8">
+        <h2 className="font-display text-xl font-extrabold tracking-[-0.03em]">Five tiers</h2>
+        <ol className="-mx-4 mt-4 grid snap-x scroll-pl-4 auto-cols-[62%] grid-flow-col gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:auto-cols-[34%] md:mx-0 md:auto-cols-auto md:grid-flow-row md:grid-cols-5 md:px-0">
+          {vip.tiers.map((t) => {
+            const mine = t.level === vip.tier.level;
+            return (
+              <li key={t.level} aria-current={mine ? 'step' : undefined}
+                className={`relative snap-start rounded-card p-4 text-center ${mine ? 'bg-gradient-to-b from-[#5a35d8] to-[#2a1684] shadow-[inset_0_0_0_2px_var(--color-accent)]' : 'bg-raised'}`}>
+                {mine && <Badge tone="accent" className="absolute right-3 top-3 bg-canvas/70">You</Badge>}
+                <Art name={badge(t.level)} eager className={`mx-auto size-28 ${t.level > vip.tier.level ? 'opacity-80' : ''}`} />
+                <h3 className="mt-2 font-display text-base font-extrabold tracking-[-0.02em]">{t.name}</h3>
+                <p className="text-xs text-ink-2 tabular">{t.minWagerUsd ? `from ${usd(t.minWagerUsd)} wagered` : 'from your first bet'}</p>
+                <dl className="mt-3 flex flex-col gap-1.5 text-left text-[13px]">
+                  {[['Rakeback', `${t.rakebackPct}%`], ['Cashback', t.cashbackPct ? `${t.cashbackPct}%` : 'None'], ['Level-up', t.levelUpUsd ? usd(t.levelUpUsd) : 'None']].map(([k, v]) => (
+                    <div key={k} className="flex justify-between gap-2"><dt className={mine ? 'text-white/80' : 'text-ink-3'}>{k}</dt><dd className="font-semibold tabular">{v}</dd></div>
+                  ))}
+                </dl>
+              </li>
+            );
+          })}
+        </ol>
+        <p className="mt-3 text-xs text-ink-3">Wagers in other currencies count at fixed sandbox reference rates. Rewards are recomputed on the server from your bets at the moment you claim.</p>
+      </section>
+
       {msg && <p className={`mt-4 text-sm ${msg.ok ? 'text-positive' : 'text-negative'}`} role="status">{msg.text}</p>}
 
-      <section className="mt-4 grid gap-4 lg:grid-cols-2">
+      <section className="mt-4">
         <Card className="p-5">
           <h2 className="text-sm font-medium">Ready to claim</h2>
           {rows.length === 0 && claimable.levelUps.length === 0 ? (
@@ -104,22 +129,6 @@ function RewardsView() {
           )}
         </Card>
 
-        <Card className="p-5">
-          <h2 className="text-sm font-medium">Tiers</h2>
-          <table className="mt-3 w-full text-sm">
-            <thead className="text-left text-xs text-ink-3"><tr><th className="py-1.5 font-medium">Tier</th><th className="font-medium">Wagered</th><th className="font-medium">Rakeback</th><th className="font-medium">Cashback</th><th className="font-medium">Level-up</th></tr></thead>
-            <tbody>
-              {vip.tiers.map((t) => (
-                <tr key={t.level} className="border-t border-subtle">
-                  <td className="py-2">{t.name} {t.level === vip.tier.level && <Badge tone="accent" className="ml-1">You</Badge>}</td>
-                  <td className="font-mono tabular">{usd(t.minWagerUsd)}</td><td>{t.rakebackPct}%</td><td>{t.cashbackPct}%</td>
-                  <td>{t.levelUpUsd ? usd(t.levelUpUsd) : '–'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="mt-3 text-xs text-ink-3">Wagers in other currencies count at fixed sandbox reference rates. Rewards are recomputed on the server from your bets at the moment you claim.</p>
-        </Card>
       </section>
 
       <Card className="mt-4 p-5">

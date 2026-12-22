@@ -35,7 +35,7 @@ export function CrashLive({ className }: { className?: string }) {
     <Link href="/casino/crash" style={{ background: themeBackground('crash') }}
       className={cn('group relative isolate block overflow-hidden rounded-card shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_14px_30px_-18px_rgb(0_0_0/0.9)]', className)}>
       <span className="sunburst absolute left-[62%] top-[42%] -z-10 size-[170%] -translate-x-1/2 -translate-y-1/2 text-white/10" aria-hidden />
-      <span className="absolute -top-[6%] right-0 aspect-square h-[96%] md:-right-[8%] md:-top-[4%] md:h-auto md:w-[92%]" aria-hidden>
+      <span className="absolute -top-[6%] right-0 aspect-square h-[96%] lg:-right-[8%] lg:-top-[4%] lg:h-auto lg:w-[92%]" aria-hidden>
         <svg viewBox="0 0 100 100" className="absolute inset-0 size-full overflow-visible">
           <path d="M-70 122 C-20 121 8 106 24 76" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" opacity="0.9" />
         </svg>
