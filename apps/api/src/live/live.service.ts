@@ -1,4 +1,4 @@
-import { fromMinor, type ChatMessage, type FeedRow, type LiveSnapshot } from '@nocta/contracts';
+import { fromMinor, HOUSE_CATS, type ChatMessage, type FeedRow, type LiveSnapshot } from '@nocta/contracts';
 import { HttpException, HttpStatus, Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import type { Response } from 'express';
 import type { Redis } from 'ioredis';
@@ -8,6 +8,7 @@ import { ENV, type Env } from '../config/env.js';
 import { DbService } from '../db/db.service.js';
 import { RedisService } from '../redis/redis.service.js';
 import { botRound } from './bots.js';
+import { conversation, replyTo } from './cats.js';
 import { ChatService } from './chat.service.js';
 import { FeedService } from './feed.service.js';
 
@@ -21,6 +22,9 @@ const WINDOW_SECONDS = 30;
 const BUSY = 15;
 const BIG_MULTIPLIER = 20;
 const BIG_CRASH = 25;
+/** Pause between house cat conversations, longer while people are talking. */
+const CATS_EVERY_S = [35, 80] as const;
+const CATS_POLITE_S = [120, 240] as const;
 const PUZZLE_EVERY_S = 8 * 60;
 const PUZZLE_OPEN_S = 3 * 60;
 const PUZZLE_WORDS = ['plinko', 'roulette', 'blackjack', 'baccarat', 'coinflip', 'towers', 'lantern', 'whiskers', 'multiplier', 'jackpot', 'tabby', 'diamond'];
@@ -41,6 +45,7 @@ export class LiveService implements OnModuleInit, OnModuleDestroy {
   private readonly seen = new Map<string, number>();
   private sub?: Redis;
   private timer?: NodeJS.Timeout;
+  private readonly pending = new Set<NodeJS.Timeout>();
   private busy = false;
   private lastBeat = 0;
   private lastPrune = 0;
@@ -75,6 +80,7 @@ export class LiveService implements OnModuleInit, OnModuleDestroy {
 
   onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
+    for (const t of this.pending) clearTimeout(t);
     this.sub?.disconnect();
     for (const c of this.clients) c.res.end(); // open streams would keep the server from closing
     this.clients.clear();
@@ -136,6 +142,8 @@ export class LiveService implements OnModuleInit, OnModuleDestroy {
     const message = await this.chat.send(user, body);
     await this.publish({ type: 'chat', data: message });
     await this.checkPuzzle(message);
+    await this.redis.client.set(`${this.prefix}people-talking`, '1', 'EX', 180);
+    if (this.env.LIVE_BOTS) await this.answer(user.id, message);
     return message;
   }
 
@@ -145,7 +153,27 @@ export class LiveService implements OnModuleInit, OnModuleDestroy {
     return { ok: true };
   }
 
-  private async say(body: string) { await this.publish({ type: 'chat', data: await this.chat.say(body) }); }
+  private async say(body: string, cat?: string) { await this.publish({ type: 'chat', data: await this.chat.say(body, cat) }); }
+
+  /** Runs something a little later, unless the server stops first. */
+  private later(ms: number, fn: () => Promise<unknown>) {
+    const t = setTimeout(() => { this.pending.delete(t); fn().catch((e) => this.log.error(e)); }, ms);
+    this.pending.add(t);
+  }
+
+  /** A greeting gets one welcome an hour; asking whether the cats are bots always gets the truth. */
+  private async answer(userId: string, m: ChatMessage) {
+    const reply = replyTo(m.name, m.body);
+    if (!reply || (reply.kind === 'greeting' && !(await this.once(`hello:${userId}`, 3600)))) return;
+    this.later(this.env.LIVE_TICK_MS > 0 ? 1500 + randomInt(2000) : 0, () => this.say(reply.body, HOUSE_CATS[randomInt(HOUSE_CATS.length)]));
+  }
+
+  private async catsTalk() {
+    const last = await this.db.one<{ crash_point: string }>("SELECT crash_point::text FROM crash_round WHERE status = 'crashed' ORDER BY crashed_at DESC LIMIT 1");
+    const t = await this.feed.totals();
+    conversation({ crash: last ? Number(last.crash_point) : null, rounds: t.rounds, crashRounds: t.crashRounds, top: t.topMultiplier })
+      .forEach((line, i) => this.later(i * (3000 + randomInt(3000)), () => this.say(line.body, line.name)));
+  }
 
   /** True for the first caller across all instances. */
   private async once(name: string, seconds: number) {
@@ -175,7 +203,13 @@ export class LiveService implements OnModuleInit, OnModuleDestroy {
 
     await this.announceCrash();
     if (await this.once('puzzle', PUZZLE_EVERY_S)) await this.openPuzzle();
-    if (this.env.LIVE_BOTS && recent.length < BUSY && randomInt(100) < 55 && await this.once(`bot:${Math.floor(now / 1000)}`, 5)) await this.playBot();
+    if (!this.env.LIVE_BOTS) return;
+    if (recent.length < BUSY && await this.once(`bot:${Math.floor(now / 1000)}`, 5)) {
+      // None to three rounds a second at uneven moments, so rows do not arrive like a metronome.
+      for (let n = [0, 1, 1, 1, 2, 2, 3][randomInt(7)]!; n > 0; n--) this.later(randomInt(950), () => this.playBot());
+    }
+    const [min, max] = (await this.redis.client.exists(`${this.prefix}people-talking`)) ? CATS_POLITE_S : CATS_EVERY_S;
+    if (await this.once('cats', randomInt(min, max))) await this.catsTalk();
   }
 
   private async announceCrash() {
@@ -205,12 +239,12 @@ export class LiveService implements OnModuleInit, OnModuleDestroy {
   private async playBot() {
     const row = botRound();
     const key = `${this.prefix}bots`;
-    await this.redis.client.multi().lpush(key, JSON.stringify(row)).ltrim(key, 0, 14).expire(key, 600).exec();
+    await this.redis.client.multi().lpush(key, JSON.stringify(row)).ltrim(key, 0, 19).expire(key, 600).exec();
     await this.publish({ type: 'bet', data: row });
   }
 
   private async recentBots(): Promise<FeedRow[]> {
     if (!this.env.LIVE_BOTS) return [];
-    return (await this.redis.client.lrange(`${this.prefix}bots`, 0, 14)).map((x) => JSON.parse(x) as FeedRow);
+    return (await this.redis.client.lrange(`${this.prefix}bots`, 0, 19)).map((x) => JSON.parse(x) as FeedRow);
   }
 }

@@ -60,7 +60,7 @@ export default function Chat() {
           {data.map((m) => (
             <tr key={m.id}>
               <td className={td}>
-                <span className="font-medium">{m.kind === 'bot' ? 'Raika Bot' : m.username ?? 'Hidden'}</span>
+                <span className="font-medium">{m.username ?? (m.kind === 'bot' ? 'Raika' : 'Hidden')}{m.kind === 'bot' && ' (automated)'}</span>
                 {m.mutedUntil && <div className="mt-1"><Badge tone="negative">Muted until {when(m.mutedUntil)}</Badge></div>}
               </td>
               <td className={cn(td, 'max-w-xl [overflow-wrap:anywhere]', m.deletedAt && 'text-ink-3 line-through')}>{m.body}</td>

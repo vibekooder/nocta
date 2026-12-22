@@ -6,18 +6,20 @@ import { DbService } from '../db/db.service.js';
 import { RedisService } from '../redis/redis.service.js';
 import { RgService } from '../rg/rg.service.js';
 
-export const BOT_NAME = 'Raika Bot';
-const HISTORY = 50;
+/** The announcer: real big wins, Crash highlights and word puzzles. */
+export const ANNOUNCER = 'Raika';
+/** Kept apart, so chatty house cats never push people's messages out of the history. */
+const HISTORY = { player: 40, bot: 25 };
 const PER_MINUTE = 12;
 const GAP_MS = 1500;
 const KEEP_DAYS = 30;
 
-interface Row { id: string; kind: 'player' | 'bot'; username: string | null; staff: boolean; body: string; created_at: Date }
-const SELECT = `SELECT m.id::text, m.kind, u.username, m.body, m.created_at,
+interface Row { id: string; kind: 'player' | 'bot'; username: string | null; bot_name: string | null; staff: boolean; body: string; created_at: Date }
+const SELECT = `SELECT m.id::text, m.kind, u.username, m.bot_name, m.body, m.created_at,
                        EXISTS (SELECT 1 FROM user_role r WHERE r.user_id = m.user_id) AS staff
                   FROM chat_message m LEFT JOIN app_user u ON u.id = m.user_id`;
 const view = (r: Row): ChatMessage => ({
-  id: Number(r.id), kind: r.kind, name: r.kind === 'bot' ? BOT_NAME : r.username ?? 'Hidden', staff: r.staff, body: r.body, at: r.created_at.toISOString(),
+  id: Number(r.id), kind: r.kind, name: r.kind === 'bot' ? r.bot_name ?? ANNOUNCER : r.username ?? 'Hidden', staff: r.staff, body: r.body, at: r.created_at.toISOString(),
 });
 
 /** Storage and rules for the public chat. LiveService delivers what this returns. */
@@ -26,8 +28,9 @@ export class ChatService {
   constructor(private readonly db: DbService, private readonly redis: RedisService, private readonly rg: RgService, private readonly audit: AuditService) {}
 
   async history(): Promise<ChatMessage[]> {
-    const rows = await this.db.query<Row>(`${SELECT} WHERE m.deleted_at IS NULL ORDER BY m.id DESC LIMIT ${HISTORY}`);
-    return rows.reverse().map(view);
+    const latest = (kind: 'player' | 'bot') => this.db.query<Row>(`${SELECT} WHERE m.kind = $1 AND m.deleted_at IS NULL ORDER BY m.id DESC LIMIT $2`, [kind, HISTORY[kind]]);
+    const rows = await Promise.all([latest('player'), latest('bot')]);
+    return rows.flat().map(view).sort((a, b) => a.id - b.id);
   }
 
   async send(user: AuthUser, body: string): Promise<ChatMessage> {
@@ -41,10 +44,10 @@ export class ChatService {
     return this.insert(user.id, 'player', body);
   }
 
-  say(body: string) { return this.insert(null, 'bot', body); }
+  say(body: string, cat?: string) { return this.insert(null, 'bot', body, cat); }
 
-  private async insert(userId: string | null, kind: 'player' | 'bot', body: string) {
-    const { id } = (await this.db.one<{ id: string }>('INSERT INTO chat_message (user_id, kind, body) VALUES ($1, $2, $3) RETURNING id::text', [userId, kind, body]))!;
+  private async insert(userId: string | null, kind: 'player' | 'bot', body: string, botName?: string) {
+    const { id } = (await this.db.one<{ id: string }>('INSERT INTO chat_message (user_id, kind, body, bot_name) VALUES ($1, $2, $3, $4) RETURNING id::text', [userId, kind, body, botName ?? null]))!;
     return view((await this.db.one<Row>(`${SELECT} WHERE m.id = $1`, [id]))!);
   }
 
@@ -64,7 +67,7 @@ export class ChatService {
   // ------------------------------------------------------------------ staff side
   async moderationList() {
     return this.db.query(
-      `SELECT m.id::int, m.kind, m.user_id AS "userId", u.username, m.body, m.created_at AS "createdAt", m.deleted_at AS "deletedAt",
+      `SELECT m.id::int, m.kind, m.user_id AS "userId", coalesce(u.username, m.bot_name) AS username, m.body, m.created_at AS "createdAt", m.deleted_at AS "deletedAt",
               (SELECT until FROM chat_mute x WHERE x.user_id = m.user_id AND x.until > now()) AS "mutedUntil"
          FROM chat_message m LEFT JOIN app_user u ON u.id = m.user_id ORDER BY m.id DESC LIMIT 200`);
   }

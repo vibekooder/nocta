@@ -2,6 +2,9 @@ import { z } from 'zod';
 
 export const CHAT_MAX_LENGTH = 200;
 
+/** Raika's automated house cats. Players cannot take these names. */
+export const HOUSE_CATS = ['Whiskers', 'Biscuit', 'Mittens', 'Pixel', 'Tofu', 'Noodle', 'Pepper', 'Ziggy', 'Miso', 'Pickle', 'Waffle', 'Socks'] as const;
+
 /** Control, zero-width and text-direction characters, which can hide or reorder what a message says. */
 const INVISIBLE = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g;
 const LINK = /https?:|www\.|\bt\.me\b|\b[a-z0-9-]+\.(com|net|org|io|gg|me|ee|wtf|vip|xyz|app|bet|casino|link|site|online|ru|cc|co)\b/i;
@@ -19,7 +22,7 @@ export const ChatMuteSchema = z.object({
   reason: z.string().trim().min(5, 'Give a reason of at least 5 characters').max(500),
 });
 
-/** One row of the live bets feed. `bot` rows are demo rounds with no player, balance or ledger behind them. */
+/** One row of the live bets feed. `bot` rows are automated demo rounds with no player, balance or ledger behind them; the UI must mark each one. */
 export interface FeedRow {
   id: string; bot: boolean; game: string; gameName: string; player: string; currency: string; decimals: number;
   stake: string; payout: string; multiplier: number; settledAt: string;

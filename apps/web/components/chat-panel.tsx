@@ -1,12 +1,12 @@
 'use client';
 
 import { CHAT_MAX_LENGTH, ChatSendSchema, ProfileSchema, type ChatMessage } from '@nocta/contracts';
-import { Button, RaikaMark, buttonClasses, cn } from '@nocta/ui';
+import { Button, buttonClasses, cn } from '@nocta/ui';
 import { ArrowDown, SendHorizontal, X } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
-import { BotTag, SHOW_ONLINE_FROM, useLive } from './live-provider';
+import { CatIcon, CatNotice, SHOW_ONLINE_FROM, useLive } from './live-provider';
 import { useSession } from './session-provider';
 
 const NAME_COLOURS = ['text-[#ffb066]', 'text-[#7fd4ff]', 'text-[#c3a6ff]', 'text-[#7ff0c4]', 'text-[#ff9db0]', 'text-[#ffe07a]'];
@@ -19,9 +19,8 @@ function Message({ m, mine }: { m: ChatMessage; mine: boolean }) {
   return (
     <li className={cn('animate-pop rounded-input px-3 py-2', bot ? 'bg-info/8' : mine ? 'bg-accent/12' : 'bg-overlay/60')}>
       <div className="flex items-center gap-1.5 text-xs">
-        {bot && <RaikaMark size={16} />}
+        {bot && <CatIcon />}
         <span className={cn('truncate font-bold', bot ? 'text-ink' : colourOf(m.name))}>{m.name}</span>
-        {bot && <BotTag />}
         {m.staff && <span className="rounded-[5px] bg-accent px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none tracking-wide text-accent-ink">Staff</span>}
         <time dateTime={m.at} className="ml-auto shrink-0 text-ink-3 tabular">{clock(m.at)}</time>
       </div>
@@ -123,6 +122,7 @@ export function ChatPanel({ onClose, className }: { onClose: () => void; classNa
         {online >= SHOW_ONLINE_FROM && <span className="flex items-center gap-1.5 text-xs font-semibold text-ink-2"><span className="size-2 rounded-full bg-positive" aria-hidden />{online} online</span>}
         <button onClick={onClose} className="ml-auto grid size-10 place-items-center rounded-input text-ink-3 hover:bg-overlay hover:text-ink" aria-label="Close chat"><X size={18} /></button>
       </header>
+      <CatNotice className="shrink-0 px-4 pb-3">Raika&rsquo;s house cats are automated. Everyone without this icon is a person.</CatNotice>
       <div className="relative min-h-0 flex-1">
         <ul ref={list} role="log" aria-label="Messages"
           onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; if (stick.current) setBehind(false); }}

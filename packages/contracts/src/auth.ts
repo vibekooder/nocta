@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { HOUSE_CATS } from './chat.js';
 
 const COMMON = new Set(['password', 'password1', '123456789', '1234567890', 'qwertyuiop', 'iloveyou12', 'passw0rd123', 'letmein123', 'football12', 'nocta12345']);
 
@@ -36,7 +37,7 @@ export const CodeSchema = z.object({ code: z.string().trim().regex(/^\d{6}$/, 'E
 export const DisableTotpSchema = z.object({ code: z.string().trim().min(6).max(32), password: z.string().min(1).max(128) });
 export const ProfileSchema = z.object({
   username: z.string().trim().regex(/^[A-Za-z0-9_]{3,20}$/, '3 to 20 letters, digits or underscores')
-    .refine((u) => !/raika|admin|moderator|support|staff/i.test(u), 'This name is reserved for the Raika team'),
+    .refine((u) => !/raika|admin|moderator|support|staff/i.test(u) && !HOUSE_CATS.some((c) => c.toLowerCase() === u.toLowerCase()), 'This name is reserved for the Raika team'),
 });
 export const KycSchema = z.object({
   legalName: z.string().trim().min(3, 'Enter your full legal name').max(120),
