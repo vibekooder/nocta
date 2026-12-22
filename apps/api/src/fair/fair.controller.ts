@@ -1,4 +1,4 @@
-import { catwalk, kenoDraw, ladder, LADDER_GAMES, LADDER_LEVELS, ladderReveal, haul, poker, quick, QUICK_GAMES, temple, triple, ways, market, wheel, WHEEL_SEGMENTS, yarn, baccarat, blackjack, coinflip, crashPoint, diceRoll, drawCards, hashServerSeed, limboResult, minesLayout, plinko, pocketColor, roulettePocket, verifyChainLink } from '@nocta/fair';
+import { abyss, ember, storm, catwalk, kenoDraw, ladder, LADDER_GAMES, LADDER_LEVELS, ladderReveal, haul, poker, quick, QUICK_GAMES, temple, triple, ways, market, wheel, WHEEL_SEGMENTS, yarn, baccarat, blackjack, coinflip, crashPoint, diceRoll, drawCards, hashServerSeed, limboResult, minesLayout, plinko, pocketColor, roulettePocket, verifyChainLink } from '@nocta/fair';
 import { BadRequestException, Body, Controller, HttpCode, Post } from '@nestjs/common';
 import { ApiBody, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
@@ -23,7 +23,7 @@ export const VerifySchema = z.discriminatedUnion('game', [
   z.object({ game: z.literal('yarn'), buy: z.boolean().default(false), ...seed }),
   z.object({ game: z.literal('catwalk'), ...seed }),
   z.object({ game: z.literal('triple'), ...seed }),
-  z.object({ game: z.enum(['haul', 'ways', 'temple']), buy: z.boolean().default(false), ...seed }),
+  z.object({ game: z.enum(['haul', 'ways', 'temple', 'storm', 'ember', 'abyss']), buy: z.boolean().default(false), ...seed }),
   z.object({ game: z.enum(QUICK_GAMES), pick: z.string().max(10).default(''), ...seed }),
   z.object({ game: z.literal('poker'), hold: z.array(z.number().int().min(0).max(4)).max(5).optional(), ...seed }),
   z.object({ game: z.enum(LADDER_GAMES), level: z.enum(LADDER_LEVELS).default('medium'), actions: z.array(z.string().max(8)).max(60).default([]), ...seed }),
@@ -67,7 +67,7 @@ export class FairController {
       case 'yarn': return { game: body.game, serverSeedHash, ...yarn(input, body.buy) };
       case 'catwalk': return { game: body.game, serverSeedHash, ...catwalk(input) };
       case 'triple': return { game: body.game, serverSeedHash, ...triple(input) };
-      case 'haul': case 'ways': case 'temple': return { game: body.game, serverSeedHash, ...{ haul, ways, temple }[body.game](input, body.buy) };
+      case 'haul': case 'ways': case 'temple': case 'storm': case 'ember': case 'abyss': return { game: body.game, serverSeedHash, ...{ haul, ways, temple, storm, ember, abyss }[body.game](input, body.buy) };
       case 'poker': return { game: body.game, serverSeedHash, ...poker(input, body.hold) };
       case 'race': case 'crates': case 'gems': case 'scratch': case 'versus': case 'sicbo': case 'bigsix': {
         try { return { game: body.game, serverSeedHash, ...quick(input, body.game, body.pick, EDGE) }; }

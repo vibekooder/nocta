@@ -24,9 +24,12 @@ export const SANDBOX_NAV = [
   { href: '/design', label: 'Design system', icon: Palette },
 ] as const;
 
-export const SLOTS = ['market', 'yarn', 'catwalk', 'temple', 'haul', 'ways', 'triple'] as const;
+export const SLOTS = ['storm', 'ember', 'abyss', 'market', 'yarn', 'catwalk', 'temple', 'haul', 'ways', 'triple'] as const;
 
 export const GAMES = [
+  { slug: 'storm', name: 'Stormclaw', blurb: 'A storm cat throws lightning that turns symbols into multiplier orbs.' },
+  { slug: 'ember', name: 'Ember Wyrm', blurb: 'A dragon sets whole reels on fire across 4,096 ways.' },
+  { slug: 'abyss', name: 'Abyss Eight', blurb: 'A kraken sweeps the board while glowing cells double up.' },
   { slug: 'market', name: 'Midnight Market', blurb: 'Tumbling slot with lanterns that multiply and nine free spins.' },
   { slug: 'yarn', name: 'Yarn Burst', blurb: 'Cluster slot where every burst raises the multiplier.' },
   { slug: 'catwalk', name: 'Cat Walk', blurb: 'Ten-line slot with a wild cat that walks across the reels.' },

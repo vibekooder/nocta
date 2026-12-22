@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  catwalk, kenoDraw, ladder, LADDER_LEVELS, LADDER_GAMES, ladderReveal, haul, poker, POKER_HANDS, quick, QUICK_GAMES, quickOptions, temple, triple, ways, type QuickGame, market, wheel, WHEEL_SEGMENTS, yarn, type LadderLevel,
+  abyss, ember, storm, catwalk, kenoDraw, ladder, LADDER_LEVELS, LADDER_GAMES, ladderReveal, haul, poker, POKER_HANDS, quick, QUICK_GAMES, quickOptions, temple, triple, ways, type QuickGame, market, wheel, WHEEL_SEGMENTS, yarn, type LadderLevel,
   baccarat, blackjack, coinflip, crashPoint, diceRoll, floats, hashServerSeed, limboResult, minesLayout, plinko, pocketColor, roulettePocket,
   verifyChainLink, type BlackjackAction, type PlinkoRisk, type SeedInput,
 } from '@nocta/fair';
@@ -10,11 +10,11 @@ import { GAMES as NAMES } from '@/lib/nav';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
-const GAMES = ['dice', 'limbo', 'coinflip', 'roulette', 'mines', 'plinko', 'blackjack', 'baccarat', 'crash', 'market', 'yarn', 'catwalk', 'keno', 'wheel', ...LADDER_GAMES, 'temple', 'haul', 'ways', 'triple', 'poker', ...QUICK_GAMES] as const;
+const GAMES = ['dice', 'limbo', 'coinflip', 'roulette', 'mines', 'plinko', 'blackjack', 'baccarat', 'crash', 'market', 'yarn', 'catwalk', 'keno', 'wheel', ...LADDER_GAMES, 'temple', 'haul', 'ways', 'triple', 'storm', 'ember', 'abyss', 'poker', ...QUICK_GAMES] as const;
 type Game = (typeof GAMES)[number];
 const LADDERS: readonly Game[] = LADDER_GAMES;
 const isQuick = (g: Game): g is QuickGame => (QUICK_GAMES as readonly string[]).includes(g);
-const BUYABLE: readonly Game[] = ['market', 'yarn', 'haul', 'ways', 'temple'];
+const BUYABLE: readonly Game[] = ['market', 'yarn', 'haul', 'ways', 'temple', 'storm', 'ember', 'abyss'];
 const MOVES: Partial<Record<Game, string>> = {
   hilo: 'Your moves in order (e.g. higher,skip,lower)', towers: 'Your tiles from the bottom, counted from 0 (e.g. 0,2,1)', cups: 'Your cups in order, counted from 0 (e.g. 0,2,1)',
   rps: 'Your throws in order (e.g. rock,paper)', street: 'Your moves (one go per lane, e.g. go,go,go)', balloon: 'Your pumps (e.g. go,go,go)', alley: 'Your rolls (e.g. go,go,go)',
@@ -103,8 +103,8 @@ export function Verifier() {
         const r = plinko(input, Number(rows), risk, EDGE);
         return { ...base, label: 'Bucket and payout', value: `Bucket ${r.bucket} · ${r.multiplier}×`, extra: r.path.join(' ') };
       }
-      case 'market': case 'yarn': case 'catwalk': case 'haul': case 'ways': case 'temple': case 'triple': {
-        const r: { total: number; spins: { total: number }[] } = { market, yarn, catwalk, haul, ways, temple, triple }[game](input, buy);
+      case 'market': case 'yarn': case 'catwalk': case 'haul': case 'ways': case 'temple': case 'triple': case 'storm': case 'ember': case 'abyss': {
+        const r: { total: number; spins: { total: number }[] } = { market, yarn, catwalk, haul, ways, temple, triple, storm, ember, abyss }[game](input, buy);
         return { ...base, label: 'Win, as a multiple of the bet', value: `${(r.total / 100).toFixed(2)}×`, extra: `${r.spins.length} ${r.spins.length === 1 ? 'spin' : 'spins'}: ${r.spins.map((s) => `${s.total / 100}×`).join(' + ')}` };
       }
       case 'keno': return { ...base, label: 'Numbers drawn', value: kenoDraw(input).join(', ') };

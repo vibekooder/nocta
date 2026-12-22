@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  abyss, abyssPlay, abyssWins, ABYSS_BUY_PRICE, ABYSS_MAX_WIN, ABYSS_SIZE, ABYSS_TOP_SPOT, ember, emberPlay, emberWins, EMBER_BUY_PRICE, EMBER_MAX_WIN, EMBER_ROWS, storm, stormPlay, STORM_BUY_PRICE, STORM_MAX_WIN, STORM_ORB,
+} from '../src/index.js';
+import {
   catwalk, CATWALK_WILD, catwalkWins, floats, floatStream, hiloChances, hiloRank, keno, kenoChance, kenoDraw, kenoTable, ladder, LADDER_LEVELS, ladderReveal, market,
   MARKET_BUY_PRICE, MARKET_LANTERN, MARKET_MAX_WIN, marketPlay, marketSymbolPay, STREET_LEVELS, streetCar, streetMultiplier, TOWERS_LEVELS, TOWERS_ROWS, towersLayout, wheelTable,
   WHEEL_SEGMENTS, yarn, YARN_BUY_PRICE, YARN_WILD, yarnClusters, yarnPlay, catwalkPlay, type SeedInput,
@@ -123,8 +126,11 @@ describe('slot returns', () => {
     expect(mean(() => triplePlay(next).total, 300_000)).toBeCloseTo(0.96, 1);
     expect(mean(() => haulPlay(next, true).total, 40_000) / HAUL_BUY_PRICE).toBeCloseTo(0.96, 1);
     expect(mean(() => waysPlay(next, true).total, 25_000) / WAYS_BUY_PRICE).toBeCloseTo(0.96, 1);
+    expect(mean(() => stormPlay(next, true).total, 25_000) / STORM_BUY_PRICE).toBeCloseTo(0.96, 1);
+    expect(mean(() => emberPlay(next, true).total, 40_000) / EMBER_BUY_PRICE).toBeCloseTo(0.96, 1);
+    expect(mean(() => abyssPlay(next, true).total, 15_000) / ABYSS_BUY_PRICE).toBeCloseTo(0.96, 1);
     expect(mean(() => templePlay(next, true).total, 40_000) / TEMPLE_BUY_PRICE).toBeCloseTo(0.96, 1);
-  }, 60_000);
+  }, 90_000);
 });
 
 describe('Keno and Wheel', () => {
@@ -386,5 +392,52 @@ describe('Balloon, Fish Cups, Paw Paper Scissors and Snake Alley', () => {
         if (s.status === 'active') expect(s.multiplier).toBeLessThanOrEqual(0.99 * tiles[a + b]!);
       }
     }
+  });
+});
+
+describe('Stormclaw, Ember Wyrm and Abyss Eight', () => {
+  it('are repeatable, add up and stay under the ceiling', () => {
+    for (const [play, max] of [[storm, STORM_MAX_WIN], [ember, EMBER_MAX_WIN], [abyss, ABYSS_MAX_WIN]] as const) for (let n = 0; n < 200; n++) {
+      const buy = n % 3 === 0;
+      const r = play(seed(n), buy);
+      expect(play(seed(n), buy)).toEqual(r);
+      expect(r.total).toBeLessThanOrEqual(max * 100);
+      if (!r.maxed) expect(r.total).toBe((r.spins as { total: number }[]).reduce((a, s) => a + s.total, 0));
+    }
+  });
+
+  it('strikes symbols into orbs, and the orbs left on the board are the ones added up', () => {
+    let struck = 0;
+    for (let n = 0; n < 400; n++) for (const s of storm(seed(n), n % 4 === 0).spins) {
+      s.steps.forEach((step, i) => {
+        for (const { cell, was } of step.struck) { struck++; expect(i).toBeGreaterThan(0); expect(was).toBeLessThan(STORM_ORB); expect(step.grid[cell]).toBeGreaterThan(STORM_ORB); }
+      });
+      const left = s.steps.at(-1)!.grid.reduce((a, v) => a + (v > STORM_ORB ? v - STORM_ORB : 0), 0);
+      expect(s.orbs).toBe(left);
+    }
+    expect(struck).toBeGreaterThan(20);
+  });
+
+  it('counts ways through burning reels with their multiplier', () => {
+    const quiet = new Array<number>(6 * EMBER_ROWS).fill(7).map((_, i) => [0, 1, 2, 3][i % 4]! + (Math.floor(i / 4) % 2) * 4);
+    expect(emberWins(quiet, [0, 0, 0, 0, 0, 0])).toEqual([]);
+    const lit = emberWins(quiet, [0, 3, 0, 0, 0, 0]);
+    // Reels 1 and 3 share symbols 0 to 3, and the burning reel 2 is wild on four rows at 3x.
+    expect(lit.map((w) => [w.symbol, w.reels, w.ways])).toEqual([[0, 3, 12], [1, 3, 12], [2, 3, 12], [3, 3, 12]]);
+  });
+
+  it('keeps burning reels and glowing cells through the free spins', () => {
+    for (let n = 0; n < 60; n++) {
+      const fire = ember(seed(n), true).spins;
+      fire.forEach((s, i) => { if (i) s.burning.forEach((m, reel) => expect(m).toBeGreaterThanOrEqual(fire[i - 1]!.burning[reel]!)); });
+      const all = abyss(seed(n), true).spins.flatMap((s) => s.steps);
+      all.forEach((step, i) => { if (i) step.spots.forEach((v, c) => { expect(v).toBeGreaterThanOrEqual(all[i - 1]!.spots[c]!); expect(v).toBeLessThanOrEqual(ABYSS_TOP_SPOT); }); });
+    }
+  });
+
+  it('multiplies a group by the sum of the glowing cells under it', () => {
+    const grid = Array.from({ length: ABYSS_SIZE ** 2 }, (_, i) => 1 + ((i + Math.floor(i / ABYSS_SIZE)) % 2)); for (let i = 0; i < 5; i++) grid[i] = 0;
+    const spots = new Array<number>(ABYSS_SIZE ** 2).fill(0); const [plain] = abyssWins(grid, spots); spots[0] = 4; spots[1] = 2; const [glowing] = abyssWins(grid, spots);
+    expect(plain!.multiplier).toBe(1); expect(glowing!.multiplier).toBe(6); expect(glowing!.pay).toBe(plain!.pay * 6);
   });
 });

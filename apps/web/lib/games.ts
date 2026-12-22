@@ -22,6 +22,14 @@ export function walletChanged() {
   window.dispatchEvent(new Event('nocta:wallet'));
 }
 
+let holds = 0;
+/** While a round animates, the top-bar balance skips its regular refresh so it does not give the result away. Returns the release. */
+export function holdBalance(): () => void {
+  let on = true; holds++;
+  return () => { if (on) { on = false; holds--; } };
+}
+export const balanceHeld = () => holds > 0;
+
 export function useCatalogue() {
   const [cat, setCat] = useState<Catalogue | null>(null);
   useEffect(() => { api<Catalogue>('/v1/games').then(setCat).catch(() => undefined); }, []);

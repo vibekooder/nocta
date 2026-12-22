@@ -14,3 +14,6 @@ export * from './triple.js';
 export * from './haul.js';
 export * from './ways.js';
 export * from './temple.js';
+export * from './storm.js';
+export * from './ember.js';
+export * from './abyss.js';

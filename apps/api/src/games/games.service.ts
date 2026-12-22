@@ -1,6 +1,7 @@
 import { fromMinor, toMinor } from '@nocta/contracts';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import {
+  abyss, ABYSS_BUY_PRICE, ABYSS_MAX_WIN, ember, EMBER_BUY_PRICE, EMBER_MAX_WIN, storm, STORM_BUY_PRICE, STORM_MAX_WIN,
   catwalk, CATWALK_MAX_WIN, keno, kenoTable, ladder, ladderReveal, market, MARKET_BUY_PRICE, MARKET_MAX_WIN, wheel, wheelTable, yarn, YARN_BUY_PRICE, YARN_MAX_WIN,
   haul, HAUL_BUY_PRICE, HAUL_MAX_WIN, poker, POKER_HANDS, POKER_MAX_WIN, quick, quickOptions, quickTop, temple, TEMPLE_BUY_PRICE, TEMPLE_MAX_WIN, triple, TRIPLE_MAX_WIN, ways, WAYS_BUY_PRICE, WAYS_MAX_WIN, type QuickGame,
   type KenoRisk, type LadderGame, type LadderLevel, type LadderState, type SeedInput, type WheelRisk,
@@ -23,6 +24,9 @@ const SLOTS = {
   haul: { play: haul, price: HAUL_BUY_PRICE, maxWin: HAUL_MAX_WIN },
   ways: { play: ways, price: WAYS_BUY_PRICE, maxWin: WAYS_MAX_WIN },
   temple: { play: temple, price: TEMPLE_BUY_PRICE, maxWin: TEMPLE_MAX_WIN },
+  storm: { play: storm, price: STORM_BUY_PRICE, maxWin: STORM_MAX_WIN },
+  ember: { play: ember, price: EMBER_BUY_PRICE, maxWin: EMBER_MAX_WIN },
+  abyss: { play: abyss, price: ABYSS_BUY_PRICE, maxWin: ABYSS_MAX_WIN },
 };
 
 @Injectable()
