@@ -30,7 +30,7 @@ export function HeroCopy({ children }: { children: ReactNode }) {
   }
   return (
     <>
-      <h1 className="font-display text-[30px] font-black leading-[1.02] tracking-[-0.045em] sm:text-[40px] xl:text-[52px]">
+      <h1 className="font-display text-[30px] font-black leading-[1.02] tracking-[-0.045em] sm:text-[40px] lg:text-[36px] @min-[1080px]:text-[52px]">
         Welcome back,<br /><span className="break-words text-accent">{me.username ?? me.email.split('@')[0]}</span>
       </h1>
       {vip && (

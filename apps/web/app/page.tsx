@@ -36,7 +36,7 @@ export default function HomePage() {
         <div className="absolute right-[-10%] top-1/3 -z-10 size-[300px] rounded-full bg-accent/60 blur-[90px] lg:right-[12%] lg:size-[420px]" aria-hidden />
         <div className="px-5 pb-68 pt-8 sm:px-8 lg:flex lg:min-h-[440px] lg:max-w-[58%] lg:flex-col lg:justify-center lg:py-12 lg:pl-10 lg:pr-0 xl:pl-12">
           <HeroCopy>
-            <h1 className="font-display text-[34px] font-black leading-[0.98] tracking-[-0.05em] sm:text-[46px] lg:text-[42px] xl:text-[58px] 2xl:text-[68px]">
+            <h1 className="font-display text-[34px] font-black leading-[0.98] tracking-[-0.05em] sm:text-[46px] lg:text-[42px] @min-[1080px]:text-[58px] @min-[1240px]:text-[66px]">
               Nine lives.<br /><span className="text-accent">{GAMES.length} games.</span><br />Zero guesswork.
             </h1>
             <p className="mt-5 max-w-md text-[15px] leading-relaxed text-white/85 md:text-base">
@@ -44,9 +44,9 @@ export default function HomePage() {
             </p>
           </HeroCopy>
         </div>
-        <div className="pointer-events-none absolute bottom-0 right-1/2 size-[260px] translate-x-1/2 lg:right-[6%] lg:size-[310px] lg:translate-x-0 xl:right-[5%] xl:size-[430px]" aria-hidden>
+        <div className="pointer-events-none absolute bottom-0 right-1/2 size-[260px] translate-x-1/2 lg:right-[6%] lg:size-[310px] lg:translate-x-0 lg:@min-[1080px]:right-[5%] lg:@min-[1080px]:size-[430px]" aria-hidden>
           <CatHero className="absolute inset-x-0 -bottom-[6%] aspect-square w-full drop-shadow-[0_24px_40px_rgb(0_0_0/0.4)]" />
-          <Art name="dice" eager className="absolute -left-[24%] bottom-[2%] w-[38%] animate-float lg:max-xl:hidden drop-shadow-[0_14px_16px_rgb(0_0_0/0.35)]" />
+          <Art name="dice" eager className="absolute -left-[24%] bottom-[2%] w-[38%] animate-float lg:@max-[1080px]:hidden drop-shadow-[0_14px_16px_rgb(0_0_0/0.35)]" />
           <Art name="heads" eager className="absolute -left-[12%] top-[8%] w-[24%] animate-float @min-[700px]:@max-[1080px]:hidden [animation-delay:-3s] drop-shadow-[0_14px_16px_rgb(0_0_0/0.35)]" />
           <Art name="gem" eager className="absolute -right-[8%] top-0 w-[28%] animate-float [animation-delay:-5s] drop-shadow-[0_14px_16px_rgb(0_0_0/0.35)]" />
           <Art name="chip" eager className="absolute -right-[10%] bottom-[8%] w-[30%] animate-float [animation-delay:-1.5s] drop-shadow-[0_14px_16px_rgb(0_0_0/0.35)]" />
