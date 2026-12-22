@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import type { ChatMessage, FeedRow, LiveSnapshot } from '@nocta/contracts';
+import { HOUSE_CATS, type ChatMessage, type FeedRow, type LiveSnapshot } from '@nocta/contracts';
 import { Secret, TOTP } from 'otpauth';
 import type { AddressInfo } from 'node:net';
 import pg from 'pg';
@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/bootstrap.js';
 import { loadEnv } from '../src/config/env.js';
 import { botRound } from '../src/live/bots.js';
+import { conversation, replyTo } from '../src/live/cats.js';
 import { FeedService } from '../src/live/feed.service.js';
 import { LiveService } from '../src/live/live.service.js';
 import { RedisService } from '../src/redis/redis.service.js';
@@ -134,7 +135,7 @@ describe('live bets', () => {
     const svc = bots.get(LiveService) as unknown as { playBot(): Promise<void>; snapshot(): Promise<LiveSnapshot> };
     for (let i = 0; i < 5; i++) await svc.playBot();
     const row = await s.waitFor<FeedRow>('bet', (r) => r.bot);
-    expect(row.player).toMatch(/ Bot$/);
+    expect(HOUSE_CATS).toContain(row.player);
     expect((await svc.snapshot()).bets.filter((b) => b.bot)).toHaveLength(5);
     expect((await db.query('SELECT count(*)::int AS n FROM game_round')).rows[0].n).toBe(before.rows[0].n);
     const big = (await request(app.getHttpServer()).get('/v1/games/feed?kind=big').expect(200)).body as FeedRow[];
@@ -180,7 +181,38 @@ describe('live chat', () => {
 
   it('reserves team names', async () => {
     const u = await user('imp');
-    for (const username of ['RaikaTeam', 'the_admin', 'Support1']) await u.agent.patch('/v1/me').set('x-nocta-csrf', '1').send({ username }).expect(400);
+    for (const username of ['RaikaTeam', 'the_admin', 'Support1', 'whiskers']) await u.agent.patch('/v1/me').set('x-nocta-csrf', '1').send({ username }).expect(400);
+  });
+
+  it('answers greetings and tells the truth about being automated', async () => {
+    expect(replyTo('mari', 'tere kõik')?.body).toContain('Tere, mari');
+    expect(replyTo('mari', 'hey all')?.kind).toBe('greeting');
+    expect(replyTo('mari', 'heist movie')).toBeNull();
+    for (const q of ['are you a bot?', 'is anyone here a real person', 'kas te olete botid']) expect(replyTo('mari', q)?.body).toMatch(/automated/);
+    const cats = await createApp(loadEnv({ ...base, LIVE_BOTS: 'true' }));
+    cats.useLogger(false);
+    await cats.init();
+    const u = await user('greeter');
+    const s = await listen();
+    await s.waitFor('hello');
+    const row = (await db.query('SELECT id, email, username, status FROM app_user WHERE id = $1', [u.id])).rows[0];
+    await cats.get(LiveService).send({ ...row, kycTier: 0, emailVerified: true, sessionId: '' }, 'hello');
+    const reply = await s.waitFor<ChatMessage>('chat', (m) => m.kind === 'bot' && m.body.includes(u.username!));
+    expect(HOUSE_CATS).toContain(reply.name);
+    s.close();
+    await cats.close();
+  });
+
+  it('never lets a house cat claim a bet of its own', () => {
+    for (let i = 0; i < 400; i++) {
+      const lines = conversation({ crash: 3.4, rounds: 1234, crashRounds: 999, top: 250 });
+      expect(lines.length).toBeGreaterThan(0);
+      for (const l of lines) {
+        expect(HOUSE_CATS).toContain(l.name);
+        expect(l.body).not.toMatch(/\bI (just )?(won|win|lost|bet|cashed|hit)\b|\bmy (win|bet|balance)\b/i);
+        expect(l.body.length).toBeLessThanOrEqual(300);
+      }
+    }
   });
 
   it('is paused during a responsible-gambling break', async () => {
@@ -198,7 +230,7 @@ describe('live chat', () => {
     const wins = chat.filter((m) => m.kind === 'bot' && m.body.includes('got it first'));
     expect(wins).toHaveLength(1);
     expect(wins[0]!.body).toContain(a.username);
-    expect(wins[0]!.name).toBe('Raika Bot');
+    expect(wins[0]!.name).toBe('Raika');
   });
 
   it('lets support staff remove messages and mute players, with an audit trail', async () => {

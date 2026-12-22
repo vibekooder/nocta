@@ -2,7 +2,7 @@ import type { FeedRow, LiveTotals } from '@nocta/contracts';
 import { Injectable } from '@nestjs/common';
 import { DbService } from '../db/db.service.js';
 
-/** Slot rounds reach the feed late, so a spin that is still animating is not spoiled by its own row. */
+/** Slots (the games with a raised win ceiling) animate for a while. Their rounds reach the feed late, so a spin that is still animating is not spoiled by its own row. */
 const SLOT_DELAY_SECONDS = 6;
 /** The totals read the whole game_round table, so they are shared for this long. */
 const TOTALS_TTL_MS = 15_000;
@@ -22,7 +22,7 @@ export class FeedService {
          FROM game_round r JOIN game g ON g.code = r.game_code JOIN currency c ON c.code = r.currency_code JOIN app_user u ON u.id = r.user_id
         WHERE r.status = 'settled' AND ($1::boolean IS FALSE OR (r.payout > 0 AND r.payout >= r.stake * 2))
           AND ($2::int IS NULL OR r.settled_at > now() - make_interval(secs => $2))
-          AND (r.game_code NOT IN ('market', 'yarn', 'catwalk') OR r.settled_at < now() - make_interval(secs => $3))
+          AND (g.max_payout_factor = 1 OR r.settled_at < now() - make_interval(secs => $3))
         ORDER BY r.settled_at DESC LIMIT $4`, [big, sinceSeconds ?? null, SLOT_DELAY_SECONDS, limit],
     );
     return rows.map((r) => ({
