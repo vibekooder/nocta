@@ -50,6 +50,32 @@ export function floats(input: SeedInput, count: number): number[] {
   return out;
 }
 
+/** The same stream as `floats`, read one number at a time for games that do not know how many they need. */
+export function floatStream(input: SeedInput): () => number {
+  assertSeedInput(input);
+  let round = 0;
+  let offset = BLOCK_BYTES;
+  let bytes = new Uint8Array(0);
+  return () => {
+    if (offset >= BLOCK_BYTES) { bytes = new Uint8Array(block(input, round++)); offset = 0; }
+    const f = bytesToFloat(bytes, offset);
+    offset += BYTES_PER_FLOAT;
+    return f;
+  };
+}
+
+/** Index chosen by a number in [0, 1), in proportion to the weights. */
+export function pickWeighted(f: number, weights: readonly number[]): number {
+  let total = 0;
+  for (const w of weights) total += w;
+  let x = f * total;
+  for (let i = 0; i < weights.length - 1; i++) {
+    x -= weights[i]!;
+    if (x < 0) return i;
+  }
+  return weights.length - 1;
+}
+
 export function float(input: SeedInput): number {
   return floats(input, 1)[0]!;
 }

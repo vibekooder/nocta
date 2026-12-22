@@ -9,11 +9,18 @@ import { LimboGame } from '@/components/games/limbo';
 import { MinesGame } from '@/components/games/mines';
 import { PlinkoGame } from '@/components/games/plinko';
 import { RouletteGame } from '@/components/games/roulette';
+import { CatwalkGame } from '@/components/games/catwalk';
+import { HiloGame, StreetGame, TowersGame } from '@/components/games/ladder';
+import { KenoGame } from '@/components/games/keno';
+import { MarketGame } from '@/components/games/market';
+import { WheelGame } from '@/components/games/wheel';
+import { YarnGame } from '@/components/games/yarn';
 import { GAMES } from '@/lib/nav';
 
 const SCREENS = {
   dice: DiceGame, crash: CrashGame, mines: MinesGame, plinko: PlinkoGame, limbo: LimboGame,
   blackjack: BlackjackGame, roulette: RouletteGame, coinflip: CoinflipGame, baccarat: BaccaratGame,
+  market: MarketGame, yarn: YarnGame, catwalk: CatwalkGame, keno: KenoGame, wheel: WheelGame, hilo: HiloGame, towers: TowersGame, street: StreetGame,
 } as const;
 
 export function generateStaticParams() {

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from './api';
 import type { WalletOverview } from './wallet';
 
-export interface GameInfo { code: string; name: string; kind: string; houseEdge: number; enabled: boolean }
+export interface GameInfo { code: string; name: string; kind: string; houseEdge: number; enabled: boolean; maxPayoutFactor: number }
 export interface BetLimit { currency: string; decimals: number; displayCode: string; minBet: string; maxBet: string; maxPayout: string }
 export interface Catalogue { games: GameInfo[]; limits: BetLimit[] }
 
@@ -54,6 +54,9 @@ export function verifyHref(r: { game: string; serverSeed: string | null; clientS
   const q = new URLSearchParams({ game: r.game, serverSeed: r.serverSeed, clientSeed: r.clientSeed ?? '', nonce: String(r.nonce) });
   if (r.game === 'mines') q.set('mines', String(r.params.mines));
   if (r.game === 'blackjack') q.set('actions', (r.actions ?? []).join(','));
+  if (['hilo', 'towers', 'street'].includes(r.game)) { q.set('actions', (r.actions ?? []).join(',')); q.set('level', String(r.params.level)); }
+  if (r.game === 'wheel') { q.set('segments', String(r.params.segments)); q.set('risk', String(r.params.risk)); }
+  if (r.params.buy) q.set('buy', '1');
   if (r.game === 'plinko') { q.set('rows', String(r.params.rows)); q.set('risk', String(r.params.risk)); }
   return `/fairness?${q.toString()}#verify`;
 }

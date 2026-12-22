@@ -3,3 +3,8 @@ export * from './edge.js';
 export * from './games.js';
 export * from './crash.js';
 export * from './table.js';
+export * from './market.js';
+export * from './yarn.js';
+export * from './catwalk.js';
+export * from './keno.js';
+export * from './ladder.js';

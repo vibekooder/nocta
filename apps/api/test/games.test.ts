@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import {
-  baccarat, blackjack, crashPoint, dice, minesLayout, minesMultiplier, roulette, verifyChainLink, type BlackjackAction,
+  baccarat, blackjack, catwalk, crashPoint, keno, ladder, market, towersLayout, wheel, yarn, dice, minesLayout, minesMultiplier, roulette, verifyChainLink, type BlackjackAction,
 } from '@nocta/fair';
 import pg from 'pg';
 import request from 'supertest';
@@ -71,7 +71,7 @@ afterAll(async () => { await app.close(); await db.end(); });
 describe('games', () => {
   it('lists games and per-currency limits', async () => {
     const r = await request(app.getHttpServer()).get('/v1/games').expect(200);
-    expect(r.body.games.map((g: { code: string }) => g.code)).toEqual(['dice', 'crash', 'mines', 'plinko', 'limbo', 'blackjack', 'roulette', 'coinflip', 'baccarat']);
+    expect(r.body.games.map((g: { code: string }) => g.code)).toEqual(['market', 'yarn', 'catwalk', 'dice', 'crash', 'mines', 'plinko', 'limbo', 'blackjack', 'roulette', 'coinflip', 'baccarat', 'keno', 'wheel', 'hilo', 'towers', 'street']);
     expect(r.body.limits.find((l: { currency: string }) => l.currency === 'USDT')).toMatchObject({ minBet: '100000', maxBet: '1000000000' });
   });
 
@@ -391,5 +391,92 @@ describe('ledger integrity after all games', () => {
       `SELECT r.id FROM game_round r WHERE r.status = 'settled' AND r.payout > 0 AND NOT EXISTS (
          SELECT 1 FROM ledger_transaction t WHERE t.reference_id = r.id AND t.kind = 'payout')`);
     expect(rounds.rowCount).toBe(0);
+  });
+});
+
+describe('slots, keno, wheel and the climbing games', () => {
+  it('settles slots on the server, charges the bonus price as the stake, and verifies after the reveal', async () => {
+    const u = await user('slots', '1000');
+    const before = await usdt(u.agent);
+    const bets: { game: 'market' | 'yarn' | 'catwalk'; buy: boolean; r: { stake: string; payout: string; nonce: number; outcome: { total: number } } }[] = [];
+    for (const [game, buy] of [['market', false], ['yarn', false], ['catwalk', false], ['market', true], ['yarn', true]] as const) {
+      const body = game === 'catwalk' ? { currency: 'USDT', amount: '0.5' } : { currency: 'USDT', amount: '0.5', buy };
+      bets.push({ game, buy, r: (await post(u.agent, `/v1/games/${game}/bet`, body).expect(201)).body });
+    }
+    expect(bets.map((b) => b.r.stake)).toEqual(['0.5', '0.5', '0.5', '50', '35'].map((x) => USDT(x).toString()));
+    expect(await usdt(u.agent)).toBe(before + bets.reduce((s, b) => s + BigInt(b.r.payout) - BigInt(b.r.stake), 0n));
+    const rot = (await post(u.agent, '/v1/games/seeds/rotate', { clientSeed: 'slots-next' }, null).expect(200)).body.revealed;
+    const play = { market, yarn, catwalk };
+    for (const b of bets) {
+      const again = play[b.game]({ serverSeed: rot.serverSeed, clientSeed: rot.clientSeed, nonce: b.r.nonce }, b.buy);
+      expect(b.r.outcome).toMatchObject(JSON.parse(JSON.stringify(again)));
+      expect(BigInt(b.r.payout)).toBe((USDT('0.5') * BigInt(again.total)) / 100n);
+      const v = (await request(app.getHttpServer()).post('/v1/fair/verify').set('x-nocta-csrf', '1').send({ game: b.game, buy: b.buy, serverSeed: rot.serverSeed, clientSeed: rot.clientSeed, nonce: b.r.nonce }).expect(200)).body;
+      expect(v.total).toBe(again.total);
+    }
+  });
+
+  it('refuses slot stakes whose top prize or price is above the limits', async () => {
+    const u = await user('slotlimits', '100');
+    // 5,000x of 21 USDT is above the slot ceiling of 100,000 USDT.
+    expect((await post(u.agent, '/v1/games/market/bet', { currency: 'USDT', amount: '21' }).expect(400)).body.message).toContain('100000');
+    expect((await post(u.agent, '/v1/games/market/bet', { currency: 'USDT', amount: '11', buy: true }).expect(400)).body.message).toContain('cost');
+    await post(u.agent, '/v1/games/yarn/bet', { currency: 'USDT', amount: '2', buy: true }).expect(400); // 140 USDT, more than the balance
+    expect(await usdt(u.agent)).toBe(USDT('100'));
+  });
+
+  it('settles keno and wheel, and rejects bad picks', async () => {
+    const u = await user('keno');
+    const k = (await post(u.agent, '/v1/games/keno/bet', { currency: 'USDT', amount: '1', picks: [1, 2, 3, 4, 5], risk: 'medium' }).expect(201)).body;
+    const w = (await post(u.agent, '/v1/games/wheel/bet', { currency: 'USDT', amount: '1', segments: 20, risk: 'low' }).expect(201)).body;
+    const s = await serverSeed(u.id);
+    const kr = keno({ ...s, nonce: k.nonce }, [1, 2, 3, 4, 5], 'medium', 0.01);
+    expect(k.outcome).toMatchObject({ drawn: kr.drawn, hits: kr.hits });
+    expect(k.multiplier).toBeCloseTo(kr.multiplier, 6);
+    const wr = wheel({ ...s, nonce: w.nonce }, 20, 'low', 0.01);
+    expect(w).toMatchObject({ multiplier: wr.multiplier, outcome: { segment: wr.segment } });
+    await post(u.agent, '/v1/games/keno/bet', { currency: 'USDT', amount: '1', picks: [1, 1], risk: 'low' }).expect(400);
+    await post(u.agent, '/v1/games/keno/bet', { currency: 'USDT', amount: '1', picks: [41], risk: 'low' }).expect(400);
+    await post(u.agent, '/v1/games/wheel/bet', { currency: 'USDT', amount: '1', segments: 11, risk: 'low' }).expect(400);
+  });
+
+  it('climbs towers, hides rows ahead, refuses a repeated move, and pays on cash out', async () => {
+    const u = await user('towers');
+    const start = (await post(u.agent, '/v1/games/ladder/towers/start', { currency: 'USDT', amount: '1', level: 'easy' }).expect(201)).body;
+    const layout = towersLayout({ ...(await serverSeed(u.id)), nonce: start.nonce }, 'easy');
+    const safe = (row: number) => String([0, 1, 2, 3].find((t) => !layout[row]!.includes(t)));
+    const url = `/v1/games/ladder/towers/${start.id}`;
+    await post(u.agent, `${url}/cashout`, {}, null).expect(400);
+    await post(u.agent, '/v1/games/seeds/rotate', { clientSeed: 'peek' }, null).expect(409);
+    const one = (await post(u.agent, `${url}/step`, { action: safe(0), step: 0 }, null).expect(200)).body;
+    expect(one).toMatchObject({ status: 'active', steps: 1, multiplier: 1.32, view: { traps: [layout[0]] } });
+    expect(one.view.layout).toBeUndefined();
+    await post(u.agent, `${url}/step`, { action: safe(1), step: 0 }, null).expect(409);
+    await post(u.agent, `${url}/step`, { action: 'go', step: 1 }, null).expect(400);
+    expect((await u.agent.get('/v1/games/ladder/towers/active').expect(200)).body.round).toMatchObject({ id: start.id, steps: 1 });
+    const before = await usdt(u.agent);
+    const out = (await post(u.agent, `${url}/cashout`, {}, null).expect(200)).body;
+    expect(out).toMatchObject({ status: 'settled', multiplier: 1.32, payout: USDT('1.32').toString(), view: { layout } });
+    expect(await usdt(u.agent)).toBe(before + USDT('1.32'));
+    await post(u.agent, `${url}/step`, { action: safe(1), step: 1 }, null).expect(409);
+  });
+
+  it('plays hilo and street cat to a loss, and the history can be replayed', async () => {
+    const u = await user('climb');
+    for (const game of ['hilo', 'street'] as const) {
+      let r = (await post(u.agent, `/v1/games/ladder/${game}/start`, { currency: 'USDT', amount: '1', level: 'expert' }).expect(201)).body;
+      for (let i = 0; r.status === 'active' && i < 51; i++) {
+        const action = game === 'street' ? 'go' : Object.keys(r.next).sort((a, b) => r.next[b] - r.next[a])[0]!; // the longest shot
+        const res = await post(u.agent, `/v1/games/ladder/${game}/${r.id}/step`, { action, step: r.actions.length }, null);
+        if (res.status === 400) { r = (await post(u.agent, `/v1/games/ladder/${game}/${r.id}/cashout`, {}, null).expect(200)).body; break; }
+        r = res.body;
+      }
+      expect(r.status).toBe('settled');
+      const row = (await u.agent.get(`/v1/games/history?game=${game}`).expect(200)).body[0];
+      expect(row.actions).toEqual(r.actions);
+      const again = ladder({ ...(await serverSeed(u.id)), nonce: row.nonce }, game, 'expert', row.actions, 0.01);
+      expect(BigInt(row.payout)).toBe((USDT('1') * BigInt(Math.round(again.multiplier * 100))) / 100n);
+    }
+    await post(u.agent, '/v1/games/ladder/mines/start', { currency: 'USDT', amount: '1' }).expect(400);
   });
 });

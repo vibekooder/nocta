@@ -30,6 +30,23 @@ export const BlackjackStartSchema = z.object(stake);
 export const BlackjackActionSchema = z.object({ action: z.enum(['hit', 'stand', 'double']) });
 export const CrashBetSchema = z.object({ ...stake, autoCashout: z.number().min(1.01).max(1_000_000).optional() });
 
+const buyable = z.object({ ...stake, buy: z.boolean().default(false) });
+export const MarketBetSchema = buyable;
+export const YarnBetSchema = buyable;
+export const CatwalkBetSchema = z.object(stake);
+export const KenoBetSchema = z.object({
+  ...stake,
+  picks: z.array(z.number().int().min(1).max(40)).min(1, 'Pick at least one number').max(10, 'Pick at most 10 numbers')
+    .refine((p) => new Set(p).size === p.length, 'Pick different numbers'),
+  risk: z.enum(['low', 'medium', 'high']),
+});
+export const WheelBetSchema = z.object({ ...stake, segments: z.union([z.literal(10), z.literal(20), z.literal(30), z.literal(50)]), risk: z.enum(['low', 'medium', 'high']) });
+
+// Climb-and-cash-out games. `step` is the number of actions already taken, so a double click cannot act twice.
+export const LadderGameSchema = z.enum(['hilo', 'towers', 'street']);
+export const LadderStartSchema = z.object({ ...stake, level: z.enum(['easy', 'medium', 'hard', 'expert']).default('medium') });
+export const LadderStepSchema = z.object({ action: z.string().regex(/^(higher|lower|same|skip|go|[0-3])$/, 'Unknown move'), step: z.number().int().min(0).max(60) });
+
 export const ClientSeedSchema = z.object({
   clientSeed: z.string().trim().min(1, 'Enter a client seed').max(64, 'At most 64 characters').regex(/^[\x20-\x7e]+$/, 'Use plain letters, digits and symbols'),
 });

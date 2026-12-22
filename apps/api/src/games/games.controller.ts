@@ -1,9 +1,10 @@
 import {
-  BaccaratBetSchema, BlackjackActionSchema, BlackjackStartSchema, ClientSeedSchema, CoinflipBetSchema, CrashBetSchema, DiceBetSchema,
+  BaccaratBetSchema, CatwalkBetSchema, KenoBetSchema, LadderGameSchema, LadderStartSchema, LadderStepSchema, MarketBetSchema, WheelBetSchema, YarnBetSchema, BlackjackActionSchema, BlackjackStartSchema, ClientSeedSchema, CoinflipBetSchema, CrashBetSchema, DiceBetSchema,
   LimboBetSchema, MinesRevealSchema, MinesStartSchema, PlinkoBetSchema, RouletteBetSchema,
 } from '@nocta/contracts';
 import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { LadderGame } from '@nocta/fair';
 import type { Request } from 'express';
 import type { z } from 'zod';
 import type { AuthedRequest } from '../auth/request-context.js';
@@ -103,6 +104,54 @@ export class GamesController {
   @Post('roulette/bet') @HttpCode(201) @ApiHeader({ name: 'Idempotency-Key', required: true })
   roulette(@Req() req: AuthedRequest, @Headers('idempotency-key') k: string | undefined, @Body(new ZodPipe(RouletteBetSchema)) b: In<typeof RouletteBetSchema>) {
     return this.once(req, k, 'roulette', b, () => this.games.roulette(player(req), b));
+  }
+
+  @Post('keno/bet') @HttpCode(201) @ApiHeader({ name: 'Idempotency-Key', required: true })
+  keno(@Req() req: AuthedRequest, @Headers('idempotency-key') k: string | undefined, @Body(new ZodPipe(KenoBetSchema)) b: In<typeof KenoBetSchema>) {
+    return this.once(req, k, 'keno', b, () => this.games.keno(player(req), b));
+  }
+
+  @Post('wheel/bet') @HttpCode(201) @ApiHeader({ name: 'Idempotency-Key', required: true })
+  wheel(@Req() req: AuthedRequest, @Headers('idempotency-key') k: string | undefined, @Body(new ZodPipe(WheelBetSchema)) b: In<typeof WheelBetSchema>) {
+    return this.once(req, k, 'wheel', b, () => this.games.wheel(player(req), b));
+  }
+
+  // ---------------- slots
+  @Post('market/bet') @HttpCode(201) @ApiHeader({ name: 'Idempotency-Key', required: true })
+  market(@Req() req: AuthedRequest, @Headers('idempotency-key') k: string | undefined, @Body(new ZodPipe(MarketBetSchema)) b: In<typeof MarketBetSchema>) {
+    return this.once(req, k, 'market', b, () => this.games.slot(player(req), 'market', b));
+  }
+
+  @Post('yarn/bet') @HttpCode(201) @ApiHeader({ name: 'Idempotency-Key', required: true })
+  yarn(@Req() req: AuthedRequest, @Headers('idempotency-key') k: string | undefined, @Body(new ZodPipe(YarnBetSchema)) b: In<typeof YarnBetSchema>) {
+    return this.once(req, k, 'yarn', b, () => this.games.slot(player(req), 'yarn', b));
+  }
+
+  @Post('catwalk/bet') @HttpCode(201) @ApiHeader({ name: 'Idempotency-Key', required: true })
+  catwalk(@Req() req: AuthedRequest, @Headers('idempotency-key') k: string | undefined, @Body(new ZodPipe(CatwalkBetSchema)) b: In<typeof CatwalkBetSchema>) {
+    return this.once(req, k, 'catwalk', b, () => this.games.slot(player(req), 'catwalk', b));
+  }
+
+  // ---------------- hilo, towers, street cat
+  @Post('ladder/:game/start') @HttpCode(201) @ApiHeader({ name: 'Idempotency-Key', required: true })
+  ladderStart(@Req() req: AuthedRequest, @Headers('idempotency-key') k: string | undefined, @Param('game', new ZodPipe(LadderGameSchema)) game: LadderGame, @Body(new ZodPipe(LadderStartSchema)) b: In<typeof LadderStartSchema>) {
+    return this.once(req, k, game, b, () => this.games.ladderStart(player(req), game, b));
+  }
+
+  @Get('ladder/:game/active')
+  ladderActive(@Req() req: AuthedRequest, @Param('game', new ZodPipe(LadderGameSchema)) game: LadderGame) {
+    return this.games.ladderActive(req.user.id, game).then((r) => ({ round: r }));
+  }
+
+  @Post('ladder/:game/:id/step') @HttpCode(200)
+  @ApiOperation({ summary: 'One move: higher, lower, same or skip (hilo), a tile number (towers), go (street). `step` is how many moves you have made so far.' })
+  ladderStep(@Req() req: AuthedRequest, @Param('game', new ZodPipe(LadderGameSchema)) game: LadderGame, @Param('id', new ParseUUIDPipe()) id: string, @Body(new ZodPipe(LadderStepSchema)) b: In<typeof LadderStepSchema>) {
+    return this.games.ladderStep(req.user.id, game, id, b.action, b.step);
+  }
+
+  @Post('ladder/:game/:id/cashout') @HttpCode(200)
+  ladderCashout(@Req() req: AuthedRequest, @Param('game', new ZodPipe(LadderGameSchema)) game: LadderGame, @Param('id', new ParseUUIDPipe()) id: string) {
+    return this.games.ladderCashout(req.user.id, game, id);
   }
 
   // ---------------- mines

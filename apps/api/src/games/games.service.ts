@@ -1,6 +1,8 @@
 import { fromMinor, toMinor } from '@nocta/contracts';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import {
+  catwalk, CATWALK_MAX_WIN, keno, kenoTable, ladder, ladderReveal, market, MARKET_BUY_PRICE, MARKET_MAX_WIN, wheel, wheelTable, yarn, YARN_BUY_PRICE, YARN_MAX_WIN,
+  type KenoRisk, type LadderGame, type LadderLevel, type LadderState, type SeedInput, type WheelRisk,
   baccarat, BACCARAT_PAYOUT, blackjack, coinflip, dice, diceMultiplier, limbo, minesLayout, minesMultiplier, MINES_TILES,
   plinko, plinkoTable, roulette, roulettePayout, type BaccaratSide, type BlackjackAction, type BlackjackState, type CoinSide, type PlinkoRisk,
   type RouletteBet,
@@ -10,6 +12,13 @@ import { RgService } from '../rg/rg.service.js';
 import { applyMultiplier, GameEngine, type Player, type RoundRow } from './engine.service.js';
 
 interface Stake { currency: string; amount: string }
+
+/** Slot rules live in @nocta/fair. `price` is the cost of buying the free spins in bets, 0 when not offered. */
+const SLOTS = {
+  market: { play: market, price: MARKET_BUY_PRICE, maxWin: MARKET_MAX_WIN },
+  yarn: { play: yarn, price: YARN_BUY_PRICE, maxWin: YARN_MAX_WIN },
+  catwalk: { play: (input: SeedInput) => catwalk(input), price: 0, maxWin: CATWALK_MAX_WIN },
+};
 
 @Injectable()
 export class GamesService {
@@ -91,6 +100,108 @@ export class GamesService {
       const payout = chips.reduce((s, x, i) => s + x.amount * BigInt(r.payouts[i]!), 0n);
       return { payout, outcome: { pocket: r.pocket, color: r.color, payouts: r.payouts } };
     });
+  }
+
+  async keno(p: Player, b: Stake & { picks: number[]; risk: KenoRisk }) {
+    const { lim, stake } = await this.stake(b);
+    const cfg = await this.engine.config('keno');
+    this.engine.assertPotential(stake, Math.max(...kenoTable(b.picks.length, b.risk, cfg.edge)), lim);
+    return this.engine.playInstant(p, 'keno', b.currency, stake, { picks: b.picks, risk: b.risk }, (input, edge) => {
+      const r = keno(input, b.picks, b.risk, edge);
+      return { multiplier: r.multiplier, outcome: { drawn: r.drawn, hits: r.hits } };
+    });
+  }
+
+  async wheel(p: Player, b: Stake & { segments: number; risk: WheelRisk }) {
+    const { lim, stake } = await this.stake(b);
+    const cfg = await this.engine.config('wheel');
+    this.engine.assertPotential(stake, Math.max(...wheelTable(b.segments, b.risk, cfg.edge)), lim);
+    return this.engine.playInstant(p, 'wheel', b.currency, stake, { segments: b.segments, risk: b.risk }, (input, edge) => {
+      const r = wheel(input, b.segments, b.risk, edge);
+      return { multiplier: r.multiplier, outcome: { segment: r.segment } };
+    });
+  }
+
+  // ------------------------------------------------------------ slots
+  /**
+   * `amount` is the bet per spin. Buying the free spins charges `price` bets as one stake, so balance,
+   * responsible-gambling limits and rakeback all see what the player really paid.
+   */
+  async slot(p: Player, code: 'market' | 'yarn' | 'catwalk', b: Stake & { buy?: boolean }) {
+    const game = SLOTS[code];
+    const lim = await this.engine.limits(b.currency, code);
+    const bet = this.engine.parseStake(b.amount, lim);
+    const buy = Boolean(b.buy && game.price);
+    const stake = buy ? bet * BigInt(game.price) : bet;
+    if (stake > lim.maxBet) throw new BadRequestException({ message: `Free spins cost ${game.price} bets, and one round can cost at most ${fromMinor(lim.maxBet, lim.decimals)} ${lim.display}. Lower your bet.`, field: 'amount' });
+    this.engine.assertPotential(bet, game.maxWin, lim);
+    return this.engine.playInstant(p, code, b.currency, stake, { bet: bet.toString(), buy }, (input) => {
+      const r = game.play(input, buy);
+      return { payout: (bet * BigInt(r.total)) / 100n, outcome: { spins: r.spins, total: r.total, maxed: r.maxed } };
+    });
+  }
+
+  // ------------------------------------------------------------ hilo, towers, street cat
+  private ladderView(round: RoundRow, input: SeedInput, edge: number) {
+    const game = round.game_code as LadderGame;
+    const level = round.params.level as LadderLevel;
+    const actions = (round.state.actions as string[] | undefined) ?? [];
+    const s = ladder(input, game, level, actions, edge);
+    const settled = round.status === 'settled';
+    return {
+      id: round.id, game, currency: round.currency_code, stake: round.stake, payout: round.payout, status: round.status, level, actions,
+      steps: s.steps, multiplier: settled ? Number(round.multiplier) : s.multiplier, next: settled ? {} : s.next, lost: s.status === 'lost',
+      view: settled ? { ...s.view, ...ladderReveal(input, game, level) } : s.view, nonce: round.nonce,
+    };
+  }
+
+  async ladderStart(p: Player, game: LadderGame, b: Stake & { level: LadderLevel }) {
+    const { stake } = await this.stake(b);
+    const r = await this.engine.startRound(p, game, b.currency, stake, { level: b.level });
+    return { ...this.ladderView(r.round, await this.engine.inputFor(r.round), Number(r.round.house_edge)), balance: r.balance };
+  }
+
+  async ladderStep(userId: string, game: LadderGame, roundId: string, action: string, step: number) {
+    return this.engine.withRound(userId, roundId, game, async (c, round, input) => {
+      const edge = Number(round.house_edge);
+      const level = round.params.level as LadderLevel;
+      const before = (round.state.actions as string[] | undefined) ?? [];
+      if (step !== before.length) throw new ConflictException('That move was already made');
+      const lim = await this.engine.limits(round.currency_code);
+      const stake = BigInt(round.stake);
+      const next = ladder(input, game, level, before, edge).next[action];
+      if (next === undefined && action !== 'skip') throw new BadRequestException({ message: 'That move is not available now', field: 'action' });
+      if (next !== undefined && applyMultiplier(stake, next) > lim.maxPayout) {
+        throw new BadRequestException({ message: `The next step would pass the maximum win of ${fromMinor(lim.maxPayout, lim.decimals)} ${lim.display}. Cash out to collect.`, field: 'action' });
+      }
+      const actions = [...before, action];
+      let s: LadderState;
+      try { s = ladder(input, game, level, actions, edge); } catch (e) { throw new BadRequestException({ message: (e as Error).message, field: 'action' }); }
+      await c.query('INSERT INTO round_action (round_id, action, payload) VALUES ($1, $2, $3)', [round.id, 'step', { action }]);
+      // Reaching the top pays out by itself; a round that only skipped cards gets its stake back.
+      const updated = s.status === 'active'
+        ? (await c.query<RoundRow>('UPDATE game_round SET state = $2 WHERE id = $1 RETURNING *', [round.id, { actions }])).rows[0]!
+        : await this.engine.settle(c, round, applyMultiplier(stake, s.multiplier), { ...s.view, ...ladderReveal(input, game, level), steps: s.steps, lost: s.status === 'lost' }, { actions });
+      return { ...this.ladderView(updated, input, edge), balance: await this.engine.availableBalance(c, userId, round.currency_code) };
+    });
+  }
+
+  async ladderCashout(userId: string, game: LadderGame, roundId: string) {
+    return this.engine.withRound(userId, roundId, game, async (c, round, input) => {
+      const edge = Number(round.house_edge);
+      const level = round.params.level as LadderLevel;
+      const actions = (round.state.actions as string[] | undefined) ?? [];
+      const s = ladder(input, game, level, actions, edge);
+      if (s.steps === 0) throw new BadRequestException('Take at least one step first');
+      await c.query('INSERT INTO round_action (round_id, action) VALUES ($1, $2)', [round.id, 'cashout']);
+      const settled = await this.engine.settle(c, round, applyMultiplier(BigInt(round.stake), s.multiplier), { ...s.view, ...ladderReveal(input, game, level), steps: s.steps, cashedOut: true }, { actions });
+      return { ...this.ladderView(settled, input, edge), balance: await this.engine.availableBalance(c, userId, round.currency_code) };
+    });
+  }
+
+  async ladderActive(userId: string, game: LadderGame) {
+    const round = await this.engine.active(userId, game);
+    return round ? this.ladderView(round, await this.engine.inputFor(round), Number(round.house_edge)) : null;
   }
 
   // ------------------------------------------------------------ mines
