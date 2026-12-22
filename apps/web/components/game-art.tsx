@@ -44,7 +44,7 @@ export type ArtName = 'dice' | 'crash' | 'mines' | 'plinko' | 'limbo' | 'blackja
   | 'seven' | 'anchor' | 'chest' | 'coin' | 'key' | 'star' | 'mouse' | 'moon' | 'urn' | 'ankh' | 'scarab' | 'pyramid' | 'idol' | 'dog' | 'snake' | 'cup' | 'rock' | 'paper' | 'scissors' | 'crate' | 'balloonred'
   | `racer${number}` | `gem${number}`
   | 'yarn0' | 'yarn1' | 'yarn2' | 'yarn3' | 'yarn4' | 'yarn5'
-  | 'cat' | 'cat-head' | 'cat-blink' | 'cat-paws' | 'vip1' | 'vip2' | 'vip3' | 'vip4' | 'vip5' | 'crown' | 'gift' | 'chip' | 'gem' | 'bomb' | 'rocket' | 'heads' | 'tails';
+  | 'cat' | 'cat-head' | 'cat-blink' | 'cat-paws' | 'cat-shades' | 'boss' | 'hoard' | 'vip1' | 'vip2' | 'vip3' | 'vip4' | 'vip5' | 'crown' | 'gift' | 'chip' | 'gem' | 'bomb' | 'rocket' | 'heads' | 'tails';
 
 /** A decorative render from public/art. Size it with a class; the source is a transparent square. */
 export function Art({ name, className, eager }: { name: ArtName; className?: string; eager?: boolean }) {

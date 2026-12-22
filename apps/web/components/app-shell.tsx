@@ -40,6 +40,18 @@ const GAME_GROUPS = ([
   { label: 'Table games', art: 'blackjack', tags: ['Table'] },
 ] as { label: string; art: ArtName; tags: string[] }[]).map((g) => ({ ...g, games: GAMES.filter((x) => g.tags.includes(GAME_THEME[x.slug]?.tag ?? '')) }));
 
+/** Two slow lights behind the page. On a game page they take that game's colours. */
+function Ambient({ pathname }: { pathname: string }) {
+  const t = GAME_THEME[pathname.split('/')[2] ?? ''] ?? { from: '#d01f8f', to: '#5a22e8' };
+  return (
+    <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden>
+      {[['-right-[15%] -top-[25%]', t.to, '0s'], ['bottom-[-35%] left-[5%]', `color-mix(in oklab, ${t.from} 45%, #4a1fc4)`, '-9s']].map(([pos, color, delay]) => (
+        <span key={pos} className={cn('absolute aspect-square w-[75vmax] animate-drift opacity-35', pos)} style={{ background: `radial-gradient(circle, ${color}, transparent 62%)`, animationDelay: delay }} />
+      ))}
+    </div>
+  );
+}
+
 const CHAT_KEY = 'raika:chat';
 
 /**
@@ -153,6 +165,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
       </aside>
 
+      <Ambient pathname={pathname} />
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top bar */}
         <header className="sticky top-0 z-20 flex h-16 items-center gap-2 bg-canvas/85 px-3 shadow-[0_1px_0_rgb(255_255_255/0.05)] backdrop-blur-xl sm:gap-3 md:px-6">

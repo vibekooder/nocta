@@ -31,6 +31,8 @@ export function GameCard({ slug, name, blurb, rtp, wide, className }: { slug: st
           <Art name={slug as ArtName} className="size-full drop-shadow-[0_18px_18px_rgb(0_0_0/0.35)]" />
         </span>
         <span className={cn('absolute inset-0', wide ? 'bg-[linear-gradient(to_top,rgb(0_0_0/0.55),transparent_45%)]' : 'top-auto h-2/5 bg-gradient-to-t from-black/55 to-transparent')} aria-hidden />
+        {/* Foil that shifts with the mouse, like a trading card. */}
+        <span className="absolute inset-0 opacity-0 mix-blend-color-dodge transition-opacity duration-300 group-hover/card:opacity-60 [background:repeating-linear-gradient(calc(115deg+var(--px,0)*25deg),#ff2f6e_0%,#ffd23f_7%,#2fe3a2_14%,#3d8bff_21%,#b04dff_28%,#ff2f6e_35%)] [background-position:calc(var(--px,0)*60px)_calc(var(--py,0)*60px)] [background-size:220%_220%] [mask-image:radial-gradient(circle_at_calc(50%+var(--px,0)*50%)_calc(50%+var(--py,0)*50%),#000,transparent_65%)]" aria-hidden />
         {/* Light that slides across the tile once on hover. */}
         <span className="absolute inset-y-0 -left-1/2 w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-white/35 to-transparent opacity-0 motion-safe:group-hover/card:animate-sheen" aria-hidden />
         <span className={cn('absolute text-white', wide ? 'bottom-4 left-4 right-4 md:bottom-5 md:left-5' : 'inset-x-0 bottom-0 px-2 pb-3 text-center sm:pb-4')}>

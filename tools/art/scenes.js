@@ -537,7 +537,40 @@ function badge(metalColor, face, pawColor, o = {}) {
 
 const catLayer = (eyes) => () => at(rot(catHead({ eyes }), 0.06, -0.2, 0.03), 0, 0.42, 0, 0.165);
 
+/** Glossy sunglasses in catHead units, sitting over the eyes. */
+function shades() {
+  const g = new THREE.Group(); const frame = mat('#14082e', { roughness: 0.12, clearcoat: 1 });
+  const pane = (w, h, r) => { const p = [[-w / 2, h / 2], [w / 2, h / 2 - 0.3], [w / 2 - 0.9, -h / 2 + 0.2], [-w / 2 + 1.5, -h / 2]]; const q = new THREE.Shape(); const n = p.length; const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; const len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    p.forEach((c, i) => { const a = p[(i + n - 1) % n], b = p[(i + 1) % n]; const s0 = lerp(c, a, r / len(c, a)), e = lerp(c, b, r / len(c, b)); i ? q.lineTo(...s0) : q.moveTo(...s0); q.quadraticCurveTo(...c, ...e); }); q.closePath(); return q; };
+  const lensMap = tex(512, 512, (t) => { const k = t.createLinearGradient(0, 0, 0, 512); k.addColorStop(0, '#2a0b7a'); k.addColorStop(0.45, '#c2188f'); k.addColorStop(1, '#ff9a1f'); t.fillStyle = k; t.fillRect(0, 0, 512, 512); t.fillStyle = 'rgba(255,255,255,.75)'; t.beginPath(); t.moveTo(120, 0); t.lineTo(200, 0); t.lineTo(60, 512); t.lineTo(-20, 512); t.fill(); t.fillStyle = 'rgba(255,255,255,.4)'; t.beginPath(); t.moveTo(235, 0); t.lineTo(262, 0); t.lineTo(122, 512); t.lineTo(95, 512); t.fill(); });
+  for (const s of [-1, 1]) {
+    const e = new THREE.Group(); e.scale.x = s; e.position.set(s * 5.15, -2.0, 9.1); e.rotation.y = s * 0.24;
+    e.add(mesh(new THREE.ExtrudeGeometry(pane(9.4, 7.4, 1.5), { depth: 0.7, bevelEnabled: true, bevelSize: 0.35, bevelThickness: 0.35, bevelSegments: 8, curveSegments: 24 }), Object.assign(frame.clone(), { side: THREE.DoubleSide })));
+    const geo = new THREE.ExtrudeGeometry(pane(7.9, 5.9, 1.2), { depth: 0.12, bevelEnabled: true, bevelSize: 0.12, bevelThickness: 0.12, bevelSegments: 5, curveSegments: 24 }); const u = geo.attributes.uv, v = geo.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, (v.getX(i) * s + 4.1) / 8.2, (v.getY(i) + 3.1) / 6.2);
+    e.add(mesh(geo, mat('#ffffff', { map: lensMap, emissive: '#ffffff', emissiveMap: lensMap, emissiveIntensity: 0.35, roughness: 0.05, clearcoat: 1, side: THREE.DoubleSide }), 0, 0, 1.0));
+    const arm = mesh(new THREE.BoxGeometry(0.8, 1.3, 11), frame, 4.5, 2.2, -5); arm.rotation.y = 0.1; e.add(arm); g.add(e);
+  }
+  g.add(mesh(new THREE.CapsuleGeometry(0.55, 1.8, 8, 20).rotateZ(Math.PI / 2), frame, 0, -0.7, 9.8)); return g;
+}
+/** The shades alone, aligned to catLayer: the head only hides what sits behind it. */
+const shadesLayer = () => { const h = catHead(); h.traverse((o) => { if (o.material) { o.material = o.material.clone(); o.material.colorWrite = false; } }); h.renderOrder = -1; return at(rot(group(h, shades()), 0.06, -0.2, 0.03), 0, 0.42, 0, 0.165); };
+function boss() {
+  const h = group(catHead({ eyes: 'closed' }), shades()); const c = at(rot(crown(), 0.22, 0.2, 0.03), 0.0, 10.0, 0.5, 3.6);
+  const chain = new THREE.Group(); const gold = goldMat(); for (let i = 0; i <= 16; i++) { const a = Math.PI * (1.12 + 0.76 * i / 16); const l = mesh(new THREE.TorusGeometry(0.2, 0.075, 12, 28), gold, Math.cos(a) * 1.75, Math.sin(a) * 1.35 - 0.35, 0.75); l.rotation.set(i % 2 ? 1.1 : 0, i % 2 ? 0.6 : 0, a + Math.PI / 2); chain.add(l); }
+  return group(at(rot(group(h, c), 0.02, -0.16, 0.04), 0, 0.1, 0, 0.135), chain, at(rot(coin(true), 0, -0.1, 0), 0, -1.95, 1.0, 0.5), at(rot(paw3(), 0.1, 0.3, 0.55), -2.05, -1.25, 1.1, 0.17), at(rot(paw3(), 0.1, -0.3, -0.55), 2.05, -1.2, 1.1, 0.17));
+}
+/** A wide heap of coins and gems, flat along the foot so it can sit on an edge. */
+function hoard() {
+  let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }; const g = new THREE.Group(); const base = plainCoin(); base.children[0].material = base.children[1].material = metal('#ffb01f', { metalness: 0.6, roughness: 0.22, emissive: '#a34a00', emissiveIntensity: 0.45 }); base.children[2].material = mat('#ffc21c', { roughness: 0.4, emissive: '#7a3c00', emissiveIntensity: 0.25 });
+  for (let i = 0; i < 620; i++) { const z = rnd() * 2 - 1, x = (rnd() * 2 - 1) * 2.75; const top = 1.5 * Math.exp(-((x / 1.55) ** 2)) + 0.18; const y = -2.75 + top * (1 - Math.max(0, z) * 0.75) * (0.55 + rnd() * 0.45); const c = base.clone(); g.add(at(rot(c, -1.1 + rnd() * 0.9, rnd() * 1.4 - 0.7, rnd() * 6), x, y, z * 1.1, 0.165)); }
+  [['#19f0a0', '#00915e', -1.25, -1.75, 0.34], ['#ff5fa8', '#b0104f', 1.2, -1.95, 0.3], ['#6fa8ff', '#1437d8', 0.35, -2.2, 0.26]].forEach(([a, b, x, y, k]) => g.add(at(rot(gem(a, b), 0.35, 0.3, x * 0.2), x, y, 1.5, k)));
+  return g;
+}
+
 export const SCENES = {
+  'cat-shades': shadesLayer,
+  boss,
+  hoard,
   seven: () => at(rot(seven(), 0.05, -0.3, 0.06), 0, 0, 0, 1.15),
   anchor: () => at(rot(anchor(), 0.05, -0.3, 0.14), 0, -0.05, 0, 1.12),
   chest: () => at(rot(chest(), 0.4, -0.5, 0.02), 0, 0.2, 0, 1.05),

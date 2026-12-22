@@ -34,7 +34,7 @@ export function Lobby() {
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4 xl:grid-cols-6">
       {games.map((g) => {
         const e = edge(g.slug);
-        return <GameCard key={g.slug} slug={g.slug} name={g.name} blurb={g.blurb} rtp={e === undefined ? undefined : (1 - e) * 100} />;
+        return <GameCard key={g.slug} className="reveal" slug={g.slug} name={g.name} blurb={g.blurb} rtp={e === undefined ? undefined : (1 - e) * 100} />;
       })}
     </div>
   );

@@ -8,9 +8,10 @@ import { api, ApiError } from '@/lib/api';
 import { parseAmount, useCatalogue, useWallet, verifyHref, walletChanged, type BetLimit, type HistoryRound } from '@/lib/games';
 import { GAMES } from '@/lib/nav';
 import { fmt, newIdempotencyKey } from '@/lib/wallet';
-import { Art, GAME_THEME, GameThumb, type ArtName } from '../game-art';
+import { Art, GameThumb, type ArtName } from '../game-art';
 import { useSession } from '../session-provider';
-import { celebrateWin, WinBurst } from '../win-burst';
+import { StageScene } from '../stage-fx';
+import { BigWin, celebrateWin, WinBurst } from '../win-burst';
 
 const CURRENCY_KEY = 'nocta:bet-currency';
 
@@ -91,7 +92,6 @@ export type BetState = ReturnType<typeof useBet>;
 
 /** One frame for every game: controls docked to the stage, a fairness bar under both, then the details. */
 export function GamePage({ bet, title, blurb, controls, children, note }: { bet: BetState; title: string; blurb: string; controls: ReactNode; children: ReactNode; note?: ReactNode }) {
-  const theme = GAME_THEME[bet.game]!;
   return (
     <div className="mx-auto max-w-[1200px]">
       <div className="overflow-hidden rounded-card bg-raised shadow-lift md:rounded-modal">
@@ -106,8 +106,8 @@ export function GamePage({ bet, title, blurb, controls, children, note }: { bet:
               </div>
             ) : controls}
           </div>
-          <div className="relative isolate order-1 flex min-w-0 min-h-[340px] flex-col justify-center overflow-hidden bg-canvas p-4 md:min-h-[540px] md:p-8 lg:order-2"
-            style={{ backgroundImage: `radial-gradient(90% 80% at 50% 0%, color-mix(in oklab, ${theme.to} 55%, transparent), transparent 75%)` }}>
+          <div className="relative isolate order-1 flex min-w-0 min-h-[340px] flex-col justify-center overflow-hidden bg-canvas p-4 md:min-h-[540px] md:p-8 lg:order-2">
+            <StageScene game={bet.game} />
             {children}
             <WinBurst />
           </div>
@@ -125,6 +125,7 @@ export function GamePage({ bet, title, blurb, controls, children, note }: { bet:
           <p className="mt-1 max-w-2xl text-sm text-ink-2">{blurb}</p>
         </div>
       </div>
+      <BigWin game={bet.game} />
       {note && <div className="mt-5">{note}</div>}
       {bet.me && bet.info && <RecentBets game={bet.info.code} refreshKey={bet.historyKey} />}
     </div>
@@ -167,7 +168,7 @@ export function useSettled(runKey: string | undefined, ms: number) {
 
 /** Result line under a stage. Only a net profit gets the win treatment. */
 export function Outcome({ tone, children, runKey }: { tone: 'idle' | 'win' | 'lose' | 'push'; children: ReactNode; runKey?: string }) {
-  useEffect(() => { if (tone === 'win' && runKey) celebrateWin(); }, [tone, runKey]);
+  useEffect(() => { if (tone === 'win' && runKey) celebrateWin(runKey); }, [tone, runKey]);
   return (
     <div key={runKey} className={cn('mx-auto w-fit rounded-full px-4 py-2 text-center text-sm font-semibold',
       tone === 'win' ? 'animate-win bg-positive text-[#00281a] shadow-[0_0_44px_-6px_var(--color-positive)]' : tone === 'lose' ? 'bg-black/35 text-ink-2' : 'bg-black/35 text-ink')}>
