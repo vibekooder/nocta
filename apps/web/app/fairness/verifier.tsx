@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  catwalk, kenoDraw, ladder, LADDER_LEVELS, ladderReveal, market, wheel, WHEEL_SEGMENTS, yarn, type LadderLevel,
+  catwalk, kenoDraw, ladder, LADDER_LEVELS, LADDER_GAMES, ladderReveal, haul, poker, POKER_HANDS, quick, QUICK_GAMES, quickOptions, temple, triple, ways, type QuickGame, market, wheel, WHEEL_SEGMENTS, yarn, type LadderLevel,
   baccarat, blackjack, coinflip, crashPoint, diceRoll, floats, hashServerSeed, limboResult, minesLayout, plinko, pocketColor, roulettePocket,
   verifyChainLink, type BlackjackAction, type PlinkoRisk, type SeedInput,
 } from '@nocta/fair';
@@ -10,9 +10,16 @@ import { GAMES as NAMES } from '@/lib/nav';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
-const GAMES = ['dice', 'limbo', 'coinflip', 'roulette', 'mines', 'plinko', 'blackjack', 'baccarat', 'crash', 'market', 'yarn', 'catwalk', 'keno', 'wheel', 'hilo', 'towers', 'street'] as const;
+const GAMES = ['dice', 'limbo', 'coinflip', 'roulette', 'mines', 'plinko', 'blackjack', 'baccarat', 'crash', 'market', 'yarn', 'catwalk', 'keno', 'wheel', ...LADDER_GAMES, 'temple', 'haul', 'ways', 'triple', 'poker', ...QUICK_GAMES] as const;
 type Game = (typeof GAMES)[number];
-const LADDERS: readonly Game[] = ['hilo', 'towers', 'street'];
+const LADDERS: readonly Game[] = LADDER_GAMES;
+const isQuick = (g: Game): g is QuickGame => (QUICK_GAMES as readonly string[]).includes(g);
+const BUYABLE: readonly Game[] = ['market', 'yarn', 'haul', 'ways', 'temple'];
+const MOVES: Partial<Record<Game, string>> = {
+  hilo: 'Your moves in order (e.g. higher,skip,lower)', towers: 'Your tiles from the bottom, counted from 0 (e.g. 0,2,1)', cups: 'Your cups in order, counted from 0 (e.g. 0,2,1)',
+  rps: 'Your throws in order (e.g. rock,paper)', street: 'Your moves (one go per lane, e.g. go,go,go)', balloon: 'Your pumps (e.g. go,go,go)', alley: 'Your rolls (e.g. go,go,go)',
+  poker: 'Cards you held, counted from 0 (e.g. 0,3)',
+};
 const EDGE = 0.01;
 const SELECT = 'h-10 rounded-input border border-subtle bg-overlay px-3 text-sm capitalize text-ink';
 const SUIT_SYMBOL = { spades: '♠', hearts: '♥', diamonds: '♦', clubs: '♣' } as const;
@@ -36,6 +43,7 @@ export function Verifier() {
   const [level, setLevel] = useState<LadderLevel>('medium');
   const [segments, setSegments] = useState('20');
   const [buy, setBuy] = useState(false);
+  const [pick, setPick] = useState('');
   const [salt, setSalt] = useState('');
   const [commitment, setCommitment] = useState('');
   const params = useSearchParams();
@@ -55,6 +63,7 @@ export function Verifier() {
     if (params.get('segments')) setSegments(params.get('segments')!);
     setBuy(params.get('buy') === '1');
     setActions(params.get('actions') ?? '');
+    setPick(params.get('pick') ?? '');
     setSalt(params.get('salt') ?? '');
     setCommitment(params.get('commitment') ?? '');
   }, [params]);
@@ -94,8 +103,8 @@ export function Verifier() {
         const r = plinko(input, Number(rows), risk, EDGE);
         return { ...base, label: 'Bucket and payout', value: `Bucket ${r.bucket} · ${r.multiplier}×`, extra: r.path.join(' ') };
       }
-      case 'market': case 'yarn': case 'catwalk': {
-        const r = game === 'market' ? market(input, buy) : game === 'yarn' ? yarn(input, buy) : catwalk(input);
+      case 'market': case 'yarn': case 'catwalk': case 'haul': case 'ways': case 'temple': case 'triple': {
+        const r: { total: number; spins: { total: number }[] } = { market, yarn, catwalk, haul, ways, temple, triple }[game](input, buy);
         return { ...base, label: 'Win, as a multiple of the bet', value: `${(r.total / 100).toFixed(2)}×`, extra: `${r.spins.length} ${r.spins.length === 1 ? 'spin' : 'spins'}: ${r.spins.map((s) => `${s.total / 100}×`).join(' + ')}` };
       }
       case 'keno': return { ...base, label: 'Numbers drawn', value: kenoDraw(input).join(', ') };
@@ -104,13 +113,29 @@ export function Verifier() {
         const r = wheel(input, Number(segments), risk, EDGE);
         return { ...base, label: 'Segment and payout', value: `Segment ${r.segment + 1} · ${r.multiplier}×` };
       }
-      case 'hilo': case 'towers': case 'street': {
+      case 'race': case 'crates': case 'gems': case 'scratch': case 'versus': case 'sicbo': case 'bigsix': {
+        const options = quickOptions(game);
+        const chosen = options.includes(pick) ? pick : options[0]!;
+        const r = quick(input, game, chosen, EDGE);
+        return { ...base, label: chosen ? `Payout for ${chosen}` : 'Payout', value: `${r.multiplier}×`, extra: JSON.stringify(r.outcome) };
+      }
+      case 'poker': {
+        const hold = actions ? actions.split(',').map(Number) : [];
+        const r = poker(input, hold);
+        const show = (cs: { rank: string; suit: keyof typeof SUIT_SYMBOL }[]) => cs.map((c) => `${c.rank}${SUIT_SYMBOL[c.suit]}`).join(' ');
+        return { ...base, label: 'Final hand', value: r.hand === null ? 'No pay' : POKER_HANDS[r.hand]!.name, extra: `Dealt ${show(poker(input).cards)} · Final ${show(r.cards)}` };
+      }
+      case 'hilo': case 'towers': case 'street': case 'balloon': case 'cups': case 'rps': case 'alley': {
         try {
           const r = ladder(input, game, level, actions ? actions.split(',') : [], EDGE);
           const hidden = ladderReveal(input, game, level);
           const cards = r.view.cards as { rank: string; suit: keyof typeof SUIT_SYMBOL }[] | undefined;
           return { ...base, label: r.status === 'lost' ? 'Lost after' : 'Correct steps', value: r.status === 'lost' ? `${r.steps} steps` : `${r.steps} · ${r.multiplier}×`,
             extra: cards ? `Cards ${cards.map((c) => `${c.rank}${SUIT_SYMBOL[c.suit]}`).join(' ')}`
+              : game === 'cups' ? `Fish under cups: ${(hidden.layout as number[][]).map((row) => row.map((t) => t + 1).join('+')).join(', ')}`
+              : game === 'balloon' ? `Bursts on pump ${hidden.burst}`
+              : game === 'rps' ? `Raika threw ${(r.view.throws as string[]).join(', ') || 'nothing yet'}`
+              : game === 'alley' ? `Dice ${(r.view.rolls as number[][]).map((d) => d.join('+')).join(', ') || 'not rolled yet'}`
               : game === 'towers' ? `Bomb tiles, bottom row first: ${(hidden.layout as number[][]).map((row) => row.map((t) => t + 1).join('+')).join(', ')}` : hidden.car ? `The car comes in lane ${hidden.car}` : 'Every lane is clear' };
         } catch (err) {
           return { ...base, label: 'Moves', value: 'invalid', extra: (err as Error).message };
@@ -131,7 +156,7 @@ export function Verifier() {
         }
       }
     }
-  }, [ready, serverSeed, clientSeed, nonce, game, mines, rows, risk, actions, salt, commitment, level, segments, buy]);
+  }, [ready, serverSeed, clientSeed, nonce, game, mines, rows, risk, actions, salt, commitment, level, segments, buy, pick]);
 
   const hashMatches = result?.hash && expectedHash ? result.hash === expectedHash.toLowerCase() : null;
 
@@ -170,13 +195,18 @@ export function Verifier() {
             </>
           )}
           {game === 'blackjack' && <Input label="Your actions in order (e.g. hit,stand)" value={actions} onChange={(e) => setActions(e.target.value.replace(/\s/g, ''))} error={errors.actions} />}
-          {LADDERS.includes(game) && <Input label={game === 'hilo' ? 'Your moves in order (e.g. higher,skip,lower)' : game === 'towers' ? 'Your tiles from the bottom, counted from 0 (e.g. 0,2,1)' : 'Your moves (one go per lane, e.g. go,go,go)'} value={actions} onChange={(e) => setActions(e.target.value.replace(/\s/g, ''))} />}
-          {(game === 'towers' || game === 'street') && (
+          {MOVES[game] && <Input label={MOVES[game]} value={actions} onChange={(e) => setActions(e.target.value.replace(/\s/g, ''))} />}
+          {LADDERS.includes(game) && game !== 'hilo' && game !== 'rps' && (
             <label className="flex flex-col gap-1.5 text-xs font-medium text-ink-2">Difficulty
               <select value={level} onChange={(e) => setLevel(e.target.value as LadderLevel)} className={SELECT}>{LADDER_LEVELS.map((l) => <option key={l}>{l}</option>)}</select>
             </label>
           )}
-          {(game === 'market' || game === 'yarn') && <label className="flex items-center gap-2 text-sm text-ink-2"><input type="checkbox" checked={buy} onChange={(e) => setBuy(e.target.checked)} className="size-5 accent-accent" />Free spins were bought</label>}
+          {isQuick(game) && quickOptions(game).length > 1 && (
+            <label className="flex flex-col gap-1.5 text-xs font-medium text-ink-2">Your pick
+              <select value={quickOptions(game).includes(pick) ? pick : quickOptions(game)[0]} onChange={(e) => setPick(e.target.value)} className={SELECT}>{quickOptions(game).map((o) => <option key={o} value={o}>{/^\d$/.test(o) ? `Option ${Number(o) + 1}` : o}</option>)}</select>
+            </label>
+          )}
+          {BUYABLE.includes(game) && <label className="flex items-center gap-2 text-sm text-ink-2"><input type="checkbox" checked={buy} onChange={(e) => setBuy(e.target.checked)} className="size-5 accent-accent" />Free spins were bought</label>}
           {game === 'wheel' && (
             <div className="grid grid-cols-2 gap-3">
               <label className="flex flex-col gap-1.5 text-xs font-medium text-ink-2">Segments

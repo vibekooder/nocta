@@ -1,10 +1,10 @@
 import {
-  BaccaratBetSchema, CatwalkBetSchema, KenoBetSchema, LadderGameSchema, LadderStartSchema, LadderStepSchema, MarketBetSchema, WheelBetSchema, YarnBetSchema, BlackjackActionSchema, BlackjackStartSchema, ClientSeedSchema, CoinflipBetSchema, CrashBetSchema, DiceBetSchema,
+  BaccaratBetSchema, CatwalkBetSchema, KenoBetSchema, LadderGameSchema, LadderStartSchema, LadderStepSchema, MarketBetSchema, PokerDrawSchema, PokerStartSchema, QuickBetSchema, QuickGameSchema, SlotBetSchema, SlotGameSchema, WheelBetSchema, YarnBetSchema, BlackjackActionSchema, BlackjackStartSchema, ClientSeedSchema, CoinflipBetSchema, CrashBetSchema, DiceBetSchema,
   LimboBetSchema, MinesRevealSchema, MinesStartSchema, PlinkoBetSchema, RouletteBetSchema,
 } from '@nocta/contracts';
 import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
-import type { LadderGame } from '@nocta/fair';
+import type { LadderGame, QuickGame } from '@nocta/fair';
 import type { Request } from 'express';
 import type { z } from 'zod';
 import type { AuthedRequest } from '../auth/request-context.js';
@@ -121,7 +121,36 @@ export class GamesController {
     return this.once(req, k, 'catwalk', b, () => this.games.slot(player(req), 'catwalk', b));
   }
 
-  // ---------------- hilo, towers, street cat
+  @Post('slot/:game/bet') @HttpCode(201) @ApiHeader({ name: 'Idempotency-Key', required: true })
+  slot(@Req() req: AuthedRequest, @Headers('idempotency-key') k: string | undefined, @Param('game', new ZodPipe(SlotGameSchema)) game: In<typeof SlotGameSchema>, @Body(new ZodPipe(SlotBetSchema)) b: In<typeof SlotBetSchema>) {
+    return this.once(req, k, game, b, () => this.games.slot(player(req), game, b));
+  }
+
+  // ---------------- one-tap games
+  @Post('quick/:game/bet') @HttpCode(201) @ApiHeader({ name: 'Idempotency-Key', required: true })
+  @ApiOperation({ summary: 'Cat Race, Crates, Gems, Lucky Scratch, Cat vs Dog, Sic Bo and Big Six. `pick` is the chosen option, or empty for gems and scratch.' })
+  quick(@Req() req: AuthedRequest, @Headers('idempotency-key') k: string | undefined, @Param('game', new ZodPipe(QuickGameSchema)) game: QuickGame, @Body(new ZodPipe(QuickBetSchema)) b: In<typeof QuickBetSchema>) {
+    return this.once(req, k, game, b, () => this.games.quick(player(req), game, b));
+  }
+
+  // ---------------- video poker
+  @Post('poker/start') @HttpCode(201) @ApiHeader({ name: 'Idempotency-Key', required: true })
+  pokerStart(@Req() req: AuthedRequest, @Headers('idempotency-key') k: string | undefined, @Body(new ZodPipe(PokerStartSchema)) b: In<typeof PokerStartSchema>) {
+    return this.once(req, k, 'poker', b, () => this.games.pokerStart(player(req), b));
+  }
+
+  @Get('poker/active')
+  pokerActive(@Req() req: AuthedRequest) {
+    return this.games.pokerActive(req.user.id).then((r) => ({ round: r }));
+  }
+
+  @Post('poker/:id/draw') @HttpCode(200)
+  @ApiOperation({ summary: 'Keeps the cards at the positions in `hold` (0 to 4), replaces the rest and settles the hand.' })
+  pokerDraw(@Req() req: AuthedRequest, @Param('id', new ParseUUIDPipe()) id: string, @Body(new ZodPipe(PokerDrawSchema)) b: In<typeof PokerDrawSchema>) {
+    return this.games.pokerDraw(req.user.id, id, b.hold);
+  }
+
+  // ---------------- climb and cash out
   @Post('ladder/:game/start') @HttpCode(201) @ApiHeader({ name: 'Idempotency-Key', required: true })
   ladderStart(@Req() req: AuthedRequest, @Headers('idempotency-key') k: string | undefined, @Param('game', new ZodPipe(LadderGameSchema)) game: LadderGame, @Body(new ZodPipe(LadderStartSchema)) b: In<typeof LadderStartSchema>) {
     return this.once(req, k, game, b, () => this.games.ladderStart(player(req), game, b));
@@ -133,7 +162,7 @@ export class GamesController {
   }
 
   @Post('ladder/:game/:id/step') @HttpCode(200)
-  @ApiOperation({ summary: 'One move: higher, lower, same or skip (hilo), a tile number (towers), go (street). `step` is how many moves you have made so far.' })
+  @ApiOperation({ summary: 'One move: higher, lower, same or skip (hilo), a tile or cup number (towers, cups), rock, paper or scissors (rps), go (street, balloon, alley). `step` is how many moves you have made so far.' })
   ladderStep(@Req() req: AuthedRequest, @Param('game', new ZodPipe(LadderGameSchema)) game: LadderGame, @Param('id', new ParseUUIDPipe()) id: string, @Body(new ZodPipe(LadderStepSchema)) b: In<typeof LadderStepSchema>) {
     return this.games.ladderStep(req.user.id, game, id, b.action, b.step);
   }

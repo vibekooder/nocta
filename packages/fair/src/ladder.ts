@@ -3,11 +3,11 @@ import { cardFromIndex, type Card } from './games.js';
 import { floats, type SeedInput } from './rng.js';
 
 /**
- * Hilo, Towers and Street Cat: climb one step at a time, cash out whenever you like, lose the stake
- * on a wrong step. Each is a pure function of the seed input and the player's actions, so a settled
+ * Hilo, Towers, Street Cat, Balloon, Fish Cups, Paw Paper Scissors and Snake Alley: climb one step
+ * at a time, cash out whenever you like, lose the stake on a wrong step. Each is a pure function of the seed input and the player's actions, so a settled
  * round can be replayed by anyone once the server seed is revealed.
  */
-export const LADDER_GAMES = ['hilo', 'towers', 'street'] as const;
+export const LADDER_GAMES = ['hilo', 'towers', 'street', 'balloon', 'cups', 'rps', 'alley'] as const;
 export type LadderGame = (typeof LADDER_GAMES)[number];
 export type LadderLevel = 'easy' | 'medium' | 'hard' | 'expert';
 export const LADDER_LEVELS = ['easy', 'medium', 'hard', 'expert'] as const;
@@ -131,15 +131,154 @@ function street(input: SeedInput, level: LadderLevel, actions: readonly string[]
   };
 }
 
+// ---------- Balloon ----------
+/** Every pump uses one of 25 breaths, and this many of them burst the balloon. */
+export const BALLOON_BREATHS = 25;
+export const BALLOON_LEVELS: Record<LadderLevel, number> = { easy: 1, medium: 3, hard: 5, expert: 10 };
+
+/** Pump (from 1) that bursts the balloon: the first bad breath when all 25 are shuffled. */
+export function balloonBurst(input: SeedInput, level: LadderLevel): number {
+  const bad = BALLOON_LEVELS[level];
+  const left = Array.from({ length: BALLOON_BREATHS }, (_, i) => i + 1);
+  return Math.min(...floats(input, bad).map((f) => left.splice(Math.floor(f * left.length), 1)[0]!));
+}
+
+export function balloonMultiplier(level: LadderLevel, pumps: number, edge: HouseEdge): number {
+  let fair = 1;
+  for (let i = 0; i < pumps; i++) fair *= (BALLOON_BREATHS - i) / (BALLOON_BREATHS - BALLOON_LEVELS[level] - i);
+  return pumps === 0 ? 1 : floor2((1 - edge) * fair);
+}
+
+function balloon(input: SeedInput, level: LadderLevel, actions: readonly string[], edge: HouseEdge): LadderState {
+  const burst = balloonBurst(input, level);
+  if (actions.some((a) => a !== 'go')) throw new RangeError('the only move is go');
+  const max = BALLOON_BREATHS - BALLOON_LEVELS[level];
+  if (actions.length > Math.min(max, burst)) throw new RangeError('the round is over');
+  const lost = actions.length === burst;
+  const steps = lost ? burst - 1 : actions.length;
+  const top = !lost && steps === max;
+  return {
+    status: lost ? 'lost' : top ? 'top' : 'active', steps, multiplier: lost ? 0 : balloonMultiplier(level, steps, edge),
+    next: lost || top ? {} : { go: balloonMultiplier(level, steps + 1, edge) }, view: { pumps: actions.length },
+  };
+}
+
+// ---------- Fish Cups ----------
+export const CUPS_ROUNDS = 8;
+export const CUPS_LEVELS: Record<LadderLevel, { cups: number; fish: number }> = {
+  easy: { cups: 3, fish: 2 }, medium: { cups: 2, fish: 1 }, hard: { cups: 3, fish: 1 }, expert: { cups: 4, fish: 1 },
+};
+
+/** Cups with a fish under them, round by round. */
+export function cupsLayout(input: SeedInput, level: LadderLevel): number[][] {
+  const { cups, fish } = CUPS_LEVELS[level];
+  const fs = floats(input, CUPS_ROUNDS * fish);
+  return Array.from({ length: CUPS_ROUNDS }, (_, round) => {
+    const left = Array.from({ length: cups }, (_, i) => i);
+    return Array.from({ length: fish }, (_, k) => left.splice(Math.floor(fs[round * fish + k]! * left.length), 1)[0]!).sort((a, b) => a - b);
+  });
+}
+export function cupsMultiplier(level: LadderLevel, rounds: number, edge: HouseEdge): number {
+  const { cups, fish } = CUPS_LEVELS[level];
+  return rounds === 0 ? 1 : floor2((1 - edge) * (cups / fish) ** rounds);
+}
+
+function cupsGame(input: SeedInput, level: LadderLevel, actions: readonly string[], edge: HouseEdge): LadderState {
+  const { cups } = CUPS_LEVELS[level];
+  const layout = cupsLayout(input, level);
+  if (actions.length > CUPS_ROUNDS) throw new RangeError('the round is over');
+  let lost = false;
+  actions.forEach((a, round) => {
+    if (lost) throw new RangeError('the round is over');
+    if (!/^\d$/.test(a) || Number(a) >= cups) throw new RangeError(`choose cup 0 to ${cups - 1}`);
+    lost = !layout[round]!.includes(Number(a));
+  });
+  const steps = lost ? actions.length - 1 : actions.length;
+  const top = !lost && steps === CUPS_ROUNDS;
+  const up = cupsMultiplier(level, steps + 1, edge);
+  return {
+    status: lost ? 'lost' : top ? 'top' : 'active', steps, multiplier: lost ? 0 : cupsMultiplier(level, steps, edge),
+    next: lost || top ? {} : Object.fromEntries(Array.from({ length: cups }, (_, i) => [String(i), up])),
+    view: { picks: actions.map(Number), fish: layout.slice(0, actions.length) },
+  };
+}
+
+// ---------- Paw Paper Scissors ----------
+export const RPS_MOVES = ['rock', 'paper', 'scissors'] as const;
+export const RPS_WINS = 10;
+/** A round ends after this many throws, however many of them were draws. */
+export const RPS_MAX_THROWS = 50;
+/** A draw is thrown again, so a win is worth double before the edge. */
+export const rpsMultiplier = (wins: number, edge: HouseEdge) => (wins === 0 ? 1 : floor2((1 - edge) * 2 ** wins));
+
+function rps(input: SeedInput, actions: readonly string[], edge: HouseEdge): LadderState {
+  if (actions.length > RPS_MAX_THROWS) throw new RangeError('the round is over');
+  const throws = floats(input, Math.max(1, actions.length)).slice(0, actions.length).map((f) => Math.floor(f * 3));
+  let steps = 0;
+  let lost = false;
+  actions.forEach((action, i) => {
+    if (lost || steps === RPS_WINS) throw new RangeError('the round is over');
+    const mine = (RPS_MOVES as readonly string[]).indexOf(action);
+    if (mine < 0) throw new RangeError('throw rock, paper or scissors');
+    const d = (mine - throws[i]! + 3) % 3; // 0 draw, 1 win, 2 loss
+    if (d === 1) steps++;
+    if (d === 2) lost = true;
+  });
+  const top = !lost && (steps === RPS_WINS || actions.length === RPS_MAX_THROWS);
+  const up = rpsMultiplier(steps + 1, edge);
+  return {
+    status: lost ? 'lost' : top ? 'top' : 'active', steps, multiplier: lost ? 0 : rpsMultiplier(steps, edge),
+    next: lost || top ? {} : Object.fromEntries(RPS_MOVES.map((m) => [m, up])), view: { throws: throws.map((t) => RPS_MOVES[t]!) },
+  };
+}
+
+// ---------- Snake Alley ----------
+export const ALLEY_ROLLS = 5;
+/** Totals of two dice that meet a snake. */
+export const ALLEY_SNAKES: Record<LadderLevel, readonly number[]> = { easy: [7], medium: [3, 5, 7], hard: [3, 6, 7, 8], expert: [5, 6, 7, 8, 9] };
+/** How much more a rare total pays than a common one: 0 would make every safe tile equal. */
+const RARITY = 0.3;
+const twoDice = (total: number) => (6 - Math.abs(total - 7)) / 36;
+
+/** Fair multiplier for each total from 2 to 12: 0 for a snake, and more for totals that come up less often. */
+export function alleyTiles(level: LadderLevel): Record<number, number> {
+  const safe = Array.from({ length: 11 }, (_, i) => i + 2).filter((t) => !ALLEY_SNAKES[level].includes(t));
+  // Chance times tile, added up over the safe totals, has to come to 1.
+  const scale = safe.reduce((a, t) => a + twoDice(t) ** (1 - RARITY), 0);
+  return Object.fromEntries(Array.from({ length: 11 }, (_, i) => [i + 2, safe.includes(i + 2) ? 1 / (twoDice(i + 2) ** RARITY * scale) : 0]));
+}
+
+function alley(input: SeedInput, level: LadderLevel, actions: readonly string[], edge: HouseEdge): LadderState {
+  if (actions.some((a) => a !== 'go')) throw new RangeError('the only move is go');
+  if (actions.length > ALLEY_ROLLS) throw new RangeError('the round is over');
+  const tiles = alleyTiles(level);
+  const fs = floats(input, ALLEY_ROLLS * 2);
+  const rolls = actions.map((_, i) => [Math.floor(fs[i * 2]! * 6) + 1, Math.floor(fs[i * 2 + 1]! * 6) + 1] as const);
+  let fair = 1;
+  rolls.forEach(([a, b]) => { if (fair === 0) throw new RangeError('the round is over'); fair *= tiles[a + b]!; });
+  const lost = fair === 0;
+  const top = !lost && rolls.length === ALLEY_ROLLS;
+  const pay = (x: number) => floor2((1 - edge) * x);
+  return {
+    status: lost ? 'lost' : top ? 'top' : 'active', steps: lost ? rolls.length - 1 : rolls.length, multiplier: lost ? 0 : rolls.length ? pay(fair) : 1,
+    // What the best roll would pay; the tiles on the board show every total.
+    next: lost || top ? {} : { go: pay(fair * Math.max(...Object.values(tiles))) }, view: { rolls },
+  };
+}
+
 /** State of a round after the player's actions. Throws RangeError on an action that is not allowed. */
 export function ladder(input: SeedInput, game: LadderGame, level: LadderLevel, actions: readonly string[], edge: HouseEdge): LadderState {
   assertEdge(edge);
   if (game === 'hilo') return hilo(input, actions, edge);
-  return game === 'towers' ? towers(input, level, actions, edge) : street(input, level, actions, edge);
+  if (game === 'rps') return rps(input, actions, edge);
+  const play = { towers, street, balloon, cups: cupsGame, alley }[game];
+  return play(input, level, actions, edge);
 }
 
 /** Everything that was hidden during the round, shown once it has settled. */
 export function ladderReveal(input: SeedInput, game: LadderGame, level: LadderLevel): Record<string, unknown> {
   if (game === 'towers') return { layout: towersLayout(input, level) };
+  if (game === 'cups') return { layout: cupsLayout(input, level) };
+  if (game === 'balloon') return { burst: balloonBurst(input, level) };
   return game === 'street' ? { car: streetCar(input, level) } : {};
 }

@@ -118,7 +118,7 @@ function pawMesh(m) {
 
 // ---- The Raika cat: the logo's own silhouette, inflated like a vinyl toy ----
 const HEAD = 'M4.6 13.2 L5.6 3.4 Q5.8 2.4 6.7 2.9 L12.6 7.4 Q16 6.4 19.4 7.4 L25.3 2.9 Q26.2 2.4 26.4 3.4 L27.4 13.2 Q29.2 16.4 28.6 20 Q27.2 28.6 16 28.6 Q4.8 28.6 3.4 20 Q2.8 16.4 4.6 13.2Z';
-function catHead({ flat = false } = {}) {
+function catHead({ flat = false, coat = ['#ff9320', '#fa6e00'], stripe = '#b84500', face = '#fff' } = {}) {
   const N = 384, S = N / 32;
   const c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d', { willReadFrequently: true }); x.scale(S, S); x.fill(new Path2D(HEAD));
   const a = x.getImageData(0, 0, N, N).data; let d = new Float32Array(N * N);
@@ -131,11 +131,11 @@ function catHead({ flat = false } = {}) {
   const bump = (px, py, cx, cy, r, h) => { const k = ((px - cx) ** 2 + (py - cy) ** 2) / (r * r); return k < 1 ? h * (1 - k) ** 2 : 0; };
   const height = (px, py) => { const fx = Math.max(0, Math.min(N - 2, px * S)), fy = Math.max(0, Math.min(N - 2, py * S)), q = fx | 0, y = fy | 0, u = fx - q, v = fy - y; let h = (hgt[I(q, y)] * (1 - u) + hgt[I(q + 1, y)] * u) * (1 - v) + (hgt[I(q, y + 1)] * (1 - u) + hgt[I(q + 1, y + 1)] * u) * v; if (!flat && h > 0) h += bump(px, py, 13.6, 23.2, 4, 1.3) + bump(px, py, 18.4, 23.2, 4, 1.3); return h; };
   const map = tex(2048, 2048, (t) => {
-    t.scale(64, 64); const w = t.createRadialGradient(15, 18, 4, 16, 17, 20); w.addColorStop(0, '#fff'); w.addColorStop(1, '#f1ece8'); t.fillStyle = w; t.fillRect(0, 0, 32, 32);
-    const g = t.createLinearGradient(8, 0, 14, 18); g.addColorStop(0, '#ff9320'); g.addColorStop(1, '#fa6e00'); t.fillStyle = g;
+    t.scale(64, 64); const w = t.createRadialGradient(15, 18, 4, 16, 17, 20); w.addColorStop(0, face); w.addColorStop(1, face === '#fff' ? '#f1ece8' : face); t.fillStyle = w; t.fillRect(0, 0, 32, 32);
+    const g = t.createLinearGradient(8, 0, 14, 18); g.addColorStop(0, coat[0]); g.addColorStop(1, coat[1]); t.fillStyle = g;
     t.fill(new Path2D('M0 0 H32 V17.5 Q27.5 13.4 22.5 15.2 Q19 16.4 16 16 Q13 16.4 9.5 15.2 Q4.5 13.4 0 17.5Z'));
-    t.fillStyle = '#fff'; t.fill(new Path2D('M14.9 5 Q16 4.5 17.1 5 L18.3 15.6 Q16 19.8 13.7 15.6Z'));
-    t.strokeStyle = '#b84500'; t.lineWidth = 1.05; t.lineCap = 'round';
+    t.fillStyle = face; t.fill(new Path2D('M14.9 5 Q16 4.5 17.1 5 L18.3 15.6 Q16 19.8 13.7 15.6Z'));
+    t.strokeStyle = stripe; t.lineWidth = 1.05; t.lineCap = 'round';
     ['M11.4 8.6 Q12.3 10.4 11.9 12.4', 'M8.9 10.2 Q9.8 11.8 9.4 13.6', 'M20.6 8.6 Q19.7 10.4 20.1 12.4', 'M23.1 10.2 Q22.2 11.8 22.6 13.6', 'M4.4 16.6 Q5.4 16.8 6.4 17.6', 'M27.6 16.6 Q26.6 16.8 25.6 17.6'].forEach((p) => t.stroke(new Path2D(p)));
     t.fillStyle = '#ffa79f'; t.strokeStyle = '#ffa79f'; t.lineWidth = 0.6; t.lineJoin = 'round'; ['M7 5.3 L11.2 8.6 L7.7 11Z', 'M25 5.3 L20.8 8.6 L24.3 11Z'].forEach((p) => { t.fill(new Path2D(p)); t.stroke(new Path2D(p)); });
     [[7.2, 22.6], [24.8, 22.6]].forEach(([cx, cy]) => { const b = t.createRadialGradient(cx, cy, 0, cx, cy, 2.2); b.addColorStop(0, 'rgba(255,120,140,.55)'); b.addColorStop(1, 'rgba(255,120,140,0)'); t.fillStyle = b; t.fillRect(cx - 3, cy - 3, 6, 6); });
@@ -369,7 +369,193 @@ function car(color = '#ff2f5e') { // seen from above, nose towards the viewer's 
 }
 const arrow = (color) => { const s = new THREE.Shape(); s.moveTo(0, 1); s.lineTo(0.95, 0); s.lineTo(0.4, 0); s.lineTo(0.4, -0.9); s.lineTo(-0.4, -0.9); s.lineTo(-0.4, 0); s.lineTo(-0.95, 0); s.closePath(); return extrude(s, 0.3, 0.1, mat(color)); };
 
+// ---- Second batch: slots ----
+const poly = (pts) => { const s = new THREE.Shape(); pts.forEach(([x, y], i) => s[i ? 'lineTo' : 'moveTo'](x, y)); s.closePath(); return s; };
+const goldMat = (o = {}) => metal('#ffc02e', { metalness: 0.62, roughness: 0.2, emissive: '#a34a00', emissiveIntensity: 0.4, ...o });
+function seven() {
+  const s = poly([[-1.35, 1.9], [1.45, 1.9], [1.45, 1.1], [0.1, -1.9], [-0.95, -1.9], [0.3, 0.95], [-0.65, 0.95], [-0.65, 0.45], [-1.35, 0.45]]);
+  return group(extrude(s, 0.5, 0.2, goldMat()), extrude(s, 1.0, 0.03, mat('#ff2f45', { roughness: 0.18, emissive: '#a00018', emissiveIntensity: 0.3 })));
+}
+function anchor() {
+  const g = new THREE.Group(); const m = metal('#7fa3e8', { metalness: 0.55, roughness: 0.25 }), gold = goldMat();
+  g.add(mesh(new THREE.CylinderGeometry(0.2, 0.26, 3.1, 40), m, 0, -0.1, 0), mesh(rbox(2.1, 0.36, 0.4, 0.17), gold, 0, 0.85, 0), mesh(new THREE.TorusGeometry(0.42, 0.15, 24, 64), gold, 0, 1.85, 0));
+  g.add(tube([[-1.6, -0.55, 0], [-1.25, -1.35, 0], [0, -1.85, 0], [1.25, -1.35, 0], [1.6, -0.55, 0]], 0.24, m));
+  for (const s of [-1, 1]) g.add(rot(mesh(new THREE.ConeGeometry(0.46, 0.85, 40), m, s * 1.66, -0.28, 0), 0, 0, -s * 0.2)); return g;
+}
+function chest(open = 0) {
+  const g = new THREE.Group(); const wood = mat('#b0561c', { roughness: 0.5, clearcoat: 0.4 }), gold = goldMat();
+  g.add(mesh(rbox(3.4, 1.6, 2.1, 0.12), wood, 0, -0.85, 0));
+  const lid = group(rot(mesh(new THREE.CylinderGeometry(1.05, 1.05, 3.4, 64, 1, false, 0, Math.PI), wood), 0, 0, Math.PI / 2));
+  for (const x of [-1.35, 0, 1.35]) { const b = rot(mesh(new THREE.CylinderGeometry(1.11, 1.11, 0.36, 64, 1, false, 0, Math.PI), gold, x, 0, 0), 0, 0, Math.PI / 2); lid.add(b); g.add(mesh(rbox(0.36, 1.66, 2.2, 0.05), gold, x, -0.85, 0)); }
+  const hinge = group(at(lid, 0, 0, 1.05)); at(hinge, 0, open ? 0.1 : 0, -1.05); hinge.rotation.x = -open; g.add(hinge, mesh(rbox(3.5, 0.2, 2.2, 0.06), gold, 0, -0.1, 0), mesh(rbox(0.62, 0.72, 0.3, 0.1), mat('#fff3d0'), 0, -0.25, 1.15), mesh(sphere(0.12), mat(C.ink), 0, -0.2, 1.32));
+  if (open) for (let i = 0; i < 26; i++) { const c = mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.12, 40), gold, Math.sin(i * 2.4) * 1.15, 0.05 + (i % 5) * 0.12, Math.cos(i * 1.7) * 0.6); g.add(rot(c, Math.sin(i) * 0.8, i, Math.cos(i * 3) * 0.7)); }
+  return g;
+}
+function plainCoin() {
+  const gold = goldMat({ metalness: 0.55 }); const g = group(mesh(new THREE.CylinderGeometry(1.7, 1.7, 0.3, 128).rotateX(Math.PI / 2), gold), mesh(new THREE.TorusGeometry(1.6, 0.17, 32, 128), gold, 0, 0, 0.13));
+  g.add(mesh(new THREE.CylinderGeometry(1.4, 1.4, 0.04, 96).rotateX(Math.PI / 2), mat('#ffd75e', { roughness: 0.35 }), 0, 0, 0.17)); return g;
+}
+function key3() {
+  const g = new THREE.Group(); const m = metal('#ffb52e', { metalness: 0.55, roughness: 0.22, emissive: '#8a3c00', emissiveIntensity: 0.35 });
+  for (const [x, y] of [[0, 1.75], [-0.62, 1.05], [0.62, 1.05]]) g.add(mesh(new THREE.TorusGeometry(0.46, 0.2, 24, 64), m, x, y, 0));
+  g.add(mesh(new THREE.CylinderGeometry(0.21, 0.21, 3, 40), m, 0, -0.7, 0), mesh(rbox(0.95, 0.34, 0.34, 0.09), m, 0.5, -1.95, 0), mesh(rbox(0.75, 0.34, 0.34, 0.09), m, 0.4, -1.35, 0)); return g;
+}
+function star3(color = '#ffd21f') {
+  const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + Math.PI / 2, r = i % 2 ? 0.95 : 1.9; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } s.closePath();
+  return mesh(new THREE.ExtrudeGeometry(s, { depth: 0.3, bevelSize: 0.28, bevelThickness: 0.42, bevelSegments: 10 }), mat(color, { emissive: '#c06a00', emissiveIntensity: 0.3 }));
+}
+function mouse3() {
+  const g = new THREE.Group(); const fur = mat('#a9b4e8', { roughness: 0.5, clearcoat: 0.3 }), pink = mat('#ff9cc0');
+  g.add(scaled(mesh(sphere(1), fur, 0, -0.55, 0), 1.5, 1.25, 1.2), scaled(mesh(sphere(1), mat('#e6eaff', { roughness: 0.5 }), 0, -0.85, 0.5), 1.0, 0.85, 0.85));
+  for (const s of [-1, 1]) g.add(scaled(mesh(sphere(1), fur, s * 1.15, 1.0, -0.1), 0.88, 0.88, 0.28), scaled(mesh(sphere(1), pink, s * 1.13, 0.98, 0.12), 0.6, 0.6, 0.16), mesh(sphere(0.24), mat(C.ink, { roughness: 0.05 }), s * 0.55, -0.1, 1.0), mesh(sphere(0.08), glow('#ffffff', 0.8), s * 0.55 + 0.08, 0, 1.2), mesh(rbox(0.22, 0.34, 0.1, 0.04), mat('#ffffff'), s * 0.12, -1.1, 1.28));
+  g.add(mesh(sphere(0.24), pink, 0, -0.55, 1.32), tube([[1.2, -1.2, -0.3], [2.0, -1.4, 0], [2.3, -0.7, 0.1], [1.95, -0.2, 0.1]], 0.1, pink)); return g;
+}
+function moon3() {
+  const s = new THREE.Shape(); s.absarc(0, 0, 1.95, 0.32 * Math.PI, 1.68 * Math.PI, false); s.quadraticCurveTo(-0.75, 0, Math.cos(0.32 * Math.PI) * 1.95, Math.sin(0.32 * Math.PI) * 1.95);
+  const g = group(mesh(new THREE.ExtrudeGeometry(s, { depth: 0.4, bevelSize: 0.2, bevelThickness: 0.35, bevelSegments: 12, curveSegments: 64 }), mat('#ffe58a', { emissive: '#d08a10', emissiveIntensity: 0.55 })));
+  g.add(at(star3('#ffffff'), 0.95, 0.45, 0.3, 0.32), at(star3('#ffffff'), 1.35, -0.75, 0.2, 0.2)); return g;
+}
+function urn() {
+  const g = new THREE.Group(); const clay = mat('#e2572b', { roughness: 0.4, side: THREE.DoubleSide }), gold = goldMat();
+  g.add(lathe([[0.02, -1.95], [0.72, -1.9], [0.62, -1.6], [1.25, -0.6], [1.45, 0.2], [1.1, 0.95], [0.55, 1.3], [0.6, 1.7], [0.9, 1.95]], clay));
+  for (const [r, y] of [[1.4, 0.45], [1.38, -0.25], [0.92, 1.93], [0.7, -1.85]]) { const t = mesh(new THREE.TorusGeometry(r, 0.09, 16, 96), gold, 0, y, 0); t.rotation.x = Math.PI / 2; g.add(t); }
+  for (const s of [-1, 1]) g.add(tube([[s * 0.6, 1.6, 0], [s * 1.5, 1.6, 0], [s * 1.65, 0.95, 0], [s * 1.3, 0.55, 0]], 0.13, gold)); return g;
+}
+function ankh() {
+  const g = new THREE.Group(); const m = mat('#1fc7d6', { roughness: 0.15, metalness: 0.2 }), gold = goldMat(); const loop = mesh(new THREE.TorusGeometry(0.72, 0.28, 32, 96), m, 0, 1.1, 0); loop.scale.y = 1.2; g.add(loop);
+  g.add(mesh(rbox(0.6, 2.6, 0.55, 0.16), m, 0, -1.05, 0), mesh(rbox(2.7, 0.6, 0.55, 0.16), m, 0, -0.1, 0), mesh(sphere(0.3), gold, 0, -0.1, 0.3));
+  for (const [x, y, w, h] of [[-1.35, -0.1, 0.2, 0.74], [1.35, -0.1, 0.2, 0.74], [0, -2.3, 0.74, 0.2]]) g.add(mesh(rbox(w, h, 0.68, 0.08), gold, x, y, 0)); return g;
+}
+function scarab() {
+  const g = new THREE.Group(); const shellM = mat('#12a56b', { roughness: 0.1, metalness: 0.35, emissive: '#00482c', emissiveIntensity: 0.4 }), gold = goldMat();
+  for (const s of [-1, 1]) { g.add(rot(scaled(mesh(sphere(1), shellM, s * 0.55, -0.45, 0), 0.72, 1.4, 0.75), 0, 0, s * 0.1)); for (let i = 0; i < 3; i++) g.add(tube([[s * 0.8, 0.45 - i * 0.7, 0], [s * 1.6, 0.75 - i * 0.75, 0.1], [s * 1.85, 0.25 - i * 0.95, 0.15]], 0.12, gold)); }
+  g.add(scaled(mesh(sphere(1), gold, 0, 0.75, 0.05), 1.05, 0.62, 0.68), scaled(mesh(sphere(1), shellM, 0, 1.35, 0.1), 0.62, 0.45, 0.5), mesh(rbox(0.12, 2.3, 0.2, 0.05), gold, 0, -0.5, 0.68), mesh(sphere(0.42), mat('#ff5a2a', { roughness: 0.08, emissive: '#a01800', emissiveIntensity: 0.5 }), 0, 2.0, 0.2));
+  for (const s of [-1, 1]) g.add(tube([[s * 0.35, 1.6, 0.2], [s * 0.72, 1.95, 0.2], [s * 0.4, 2.3, 0.2]], 0.09, gold)); return g;
+}
+function pyramid() {
+  const g = new THREE.Group(); const N = 6;
+  for (let i = 0; i < N; i++) g.add(mesh(rbox(3.6 - i * 0.58, 0.48, 3.6 - i * 0.58, 0.05), mat(i % 2 ? '#f0b04a' : '#ffc866', { roughness: 0.6, clearcoat: 0.2 }), 0, -1.35 + i * 0.47, 0));
+  g.add(rot(mesh(new THREE.ConeGeometry(0.62, 0.8, 4), goldMat({ flatShading: true }), 0, 1.75, 0), 0, Math.PI / 4, 0), mesh(rbox(0.75, 0.95, 0.2, 0.08), mat('#5a2408'), 0, -1.1, 1.78)); return g;
+}
+function idol() { // the Raika cat as a golden statue
+  const h = catHead({ coat: ['#ffc62e', '#f59a00'], stripe: '#a34a00', face: '#ffd659' }); const g = group(at(h, 0, 0.75, 0, 0.115)); const gold = goldMat(), blue = mat('#1f58e0');
+  for (let i = 0; i < 3; i++) g.add(scaled(mesh(new THREE.CylinderGeometry(0.95 + i * 0.28, 1.15 + i * 0.28, 0.36, 64), i % 2 ? gold : blue, 0, -1.05 - i * 0.34, 0), 1, 1, 0.8)); g.add(mesh(rbox(3, 0.4, 2.2, 0.1), gold, 0, -2.05, 0)); return g;
+}
+// ---- Second batch: originals ----
+const COATS = [[['#ff9320', '#fa6e00'], '#b84500'], [['#9aa3c4', '#6d779e'], '#424a6b'], [['#ffe3b0', '#f2c277'], '#b37a35'], [['#454a75', '#262a50'], '#0e1030'], [['#8fd0ff', '#4a9ae8'], '#1f5ea8'], [['#ff8db8', '#ef4f8c'], '#a81f58']];
+const racer = (i) => { const [coat, stripe] = COATS[i]; const g = group(catHead({ coat, stripe })); return at(rot(g, 0.05, 0.35, 0), 0, 0, 0, 0.17); };
+function flag() {
+  const t = tex(512, 384, (x) => { for (let i = 0; i < 8; i++) for (let j = 0; j < 6; j++) { x.fillStyle = (i + j) % 2 ? '#12153a' : '#ffffff'; x.fillRect(i * 64, j * 64, 64, 64); } });
+  const geo = new THREE.PlaneGeometry(2.4, 1.7, 40, 20); const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin((p.getX(i) + 1.2) * 2.4) * 0.22); geo.computeVertexNormals();
+  return group(mesh(new THREE.CylinderGeometry(0.09, 0.09, 4, 24), goldMat(), -1.25, -0.8, 0), mesh(sphere(0.18), goldMat(), -1.25, 1.25, 0), mesh(geo, mat('#ffffff', { map: t, side: THREE.DoubleSide, roughness: 0.6 }), 0, 0.3, 0));
+}
+function mysteryCrate() {
+  const g = new THREE.Group(); const wood = mat('#d9822f', { roughness: 0.55, clearcoat: 0.25 }), dark = mat('#8f4614', { roughness: 0.6 }), iron = metal('#6f7bc4', { metalness: 0.6 });
+  g.add(mesh(rbox(2.7, 2.7, 2.7, 0.08), wood));
+  for (const f of [0, 1, 2, 3]) { const h = new THREE.Group(); for (const s of [-1, 1]) h.add(mesh(rbox(2.86, 0.42, 0.2, 0.06), dark, 0, s * 1.2, 1.36), mesh(rbox(0.42, 2.86, 0.2, 0.06), dark, s * 1.2, 0, 1.36)); h.rotation.y = f * Math.PI / 2; g.add(h); }
+  for (const s of [-1, 1]) g.add(mesh(rbox(2.86, 0.2, 0.42, 0.06), dark, 0, 1.36, s * 1.2), mesh(rbox(0.42, 0.2, 2.86, 0.06), dark, s * 1.2, 1.36, 0));
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) g.add(mesh(rbox(0.6, 0.6, 0.6, 0.1), iron, x * 1.24, y * 1.24, z * 1.24));
+  const q = tex(512, 512, (x) => { x.fillStyle = '#fff3d0'; x.font = '800 430px Unbounded'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('?', 256, 275); });
+  for (const f of [0, 1, 3]) { const h = new THREE.Group(); const p = mesh(new THREE.PlaneGeometry(1.7, 1.7), new THREE.MeshPhysicalMaterial({ map: q, transparent: true, roughness: 0.4 }), 0, 0, 1.37); p.castShadow = false; h.add(p); h.rotation.y = f * Math.PI / 2; g.add(h); }
+  return g;
+}
+const GEM_COLS = [['#19f0a0', '#00915e'], ['#ff4d6d', '#a00028'], ['#3da5ff', '#0040a8'], ['#ffd23f', '#a86a00'], ['#b46bff', '#5a10b8'], ['#ff8a1f', '#a83c00'], ['#e8f0ff', '#7a90d0']];
+function balloon3(color = '#ff3b52') {
+  const m = mat(color, { roughness: 0.12, emissive: '#8a0018', emissiveIntensity: 0.25 });
+  return group(lathe([[0.06, -1.95], [0.35, -1.7], [1.05, -0.9], [1.6, 0.2], [1.55, 1.2], [0.95, 1.95], [0.02, 2.2]], m), rot(mesh(new THREE.ConeGeometry(0.26, 0.34, 32), m, 0, -2.05, 0), 0, 0, 0), tube([[0, -2.15, 0], [0.18, -2.45, 0], [-0.12, -2.75, 0], [0.1, -3.05, 0]], 0.04, mat('#ffffff')), rot(scaled(mesh(sphere(1), glow('#ffffff', 0.55), -0.75, 1.05, 1.12), 0.2, 0.42, 0.06), 0, -0.5, 0.45));
+}
+function snake3() {
+  const g = new THREE.Group(); const skin = mat('#5fce2a', { roughness: 0.25 }), belly = mat('#ffe25a'); const pts = [];
+  for (let i = 0; i <= 60; i++) { const t = i / 60, a = t * Math.PI * 4.4, r = 1.75 - t * 0.75; pts.push(new THREE.Vector3(Math.cos(a) * r, -1.5 + t * 1.6, Math.sin(a) * r)); }
+  const end = pts.at(-1); pts.push(new THREE.Vector3(end.x * 0.6, end.y + 0.55, end.z * 0.6 + 0.35), new THREE.Vector3(0, 0.95, 0.65), new THREE.Vector3(0, 1.3, 0.95));
+  g.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 300, 0.4, 24), skin), scaled(mesh(sphere(1), skin, 0, 1.45, 1.1), 0.82, 0.62, 0.85), mesh(sphere(0.36), belly, pts[0].x, pts[0].y, pts[0].z));
+  for (const s of [-1, 1]) g.add(mesh(sphere(0.27), mat('#ffffff'), s * 0.42, 1.85, 1.5), mesh(sphere(0.15), mat(C.ink), s * 0.42, 1.87, 1.72));
+  g.add(tube([[0, 1.25, 1.9], [0, 1.12, 2.3], [0.18, 1.02, 2.6]], 0.055, mat('#ff2f5e')), tube([[0, 1.12, 2.3], [-0.18, 1.02, 2.6]], 0.055, mat('#ff2f5e'))); return g;
+}
+function cup3() {
+  const g = new THREE.Group(); const red = mat('#f0334b', { roughness: 0.2, side: THREE.DoubleSide }), gold = goldMat();
+  g.add(mesh(new THREE.CylinderGeometry(1.15, 1.6, 3.1, 96), red), mesh(new THREE.CylinderGeometry(1.0, 1.12, 0.12, 96), mat('#c41b33'), 0, 1.58, 0));
+  for (const [r, y] of [[1.6, -1.5], [1.49, -0.95], [1.17, 1.5]]) { const t = mesh(new THREE.TorusGeometry(r, 0.12, 20, 128), gold, 0, y, 0); t.rotation.x = Math.PI / 2; g.add(t); }
+  const p = pawMesh(mat('#ffffff')); g.add(at(rot(p, -0.14, 0, 0), 0, 0.25, 1.36, 0.72)); return g;
+}
+function rock3() {
+  const geo = new THREE.IcosahedronGeometry(1.75, 2); const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i); const k = 1 + 0.1 * Math.sin(v.x * 2.7 + v.y * 1.9) + 0.09 * Math.cos(v.z * 3.1 - v.y * 2.3); p.setXYZ(i, v.x * k * 1.1, v.y * k * 0.88, v.z * k); } geo.computeVertexNormals();
+  return mesh(geo, mat('#8f9ad6', { roughness: 0.55, clearcoat: 0.3, flatShading: true }));
+}
+function paper3() {
+  const geo = new THREE.PlaneGeometry(2.6, 3.4, 40, 40); const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, 0.28 * Math.sin(p.getY(i) * 1.3) + 0.12 * p.getX(i) ** 2); geo.computeVertexNormals();
+  const t = tex(780, 1020, (x) => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, 780, 1020); x.fillStyle = '#ff5d62'; x.fillRect(120, 0, 8, 1020); x.fillStyle = '#7fb2ff'; for (let y = 150; y < 1000; y += 95) x.fillRect(0, y, 780, 8); });
+  return mesh(geo, mat('#ffffff', { map: t, side: THREE.DoubleSide, roughness: 0.6, clearcoat: 0.2 }));
+}
+function scissors3() {
+  const g = new THREE.Group(); const steel = metal('#dfe5ff', { metalness: 0.6, roughness: 0.2 });
+  for (const s of [-1, 1]) { const h = new THREE.Group(); const b = poly([[-0.22, -0.2], [0.24, -0.2], [0.2, 1.7], [-0.04, 2.35], [-0.22, 1.8]]); h.add(extrude(b, 0.12, 0.05, steel, 0, 0, s * 0.1), mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.8, 24), mat('#ff5a1f'), 0.05, -0.55, s * 0.1)); const r = mesh(new THREE.TorusGeometry(0.55, 0.2, 24, 64), mat('#ff5a1f'), 0.15, -1.35, s * 0.1); r.scale.y = 1.2; h.add(r); h.scale.x = s; h.rotation.z = s * 0.36; g.add(h); }
+  g.add(mesh(sphere(0.2), goldMat(), 0, 0, 0.28)); return g;
+}
+function dog3() {
+  const g = new THREE.Group(); const fur = mat('#b98253', { roughness: 0.5, clearcoat: 0.3 }), dark = mat('#6e4022', { roughness: 0.5, clearcoat: 0.3 }), cream = mat('#fff0dc', { roughness: 0.5 });
+  g.add(scaled(mesh(sphere(1), fur), 1.75, 1.6, 1.35), scaled(mesh(sphere(1), cream, 0, -0.62, 0.92), 0.95, 0.72, 0.75), scaled(mesh(sphere(1), cream, 0, 0.75, 0.98), 0.3, 0.85, 0.42));
+  for (const s of [-1, 1]) g.add(rot(scaled(mesh(sphere(1), dark, s * 1.72, 0.1, 0.1), 0.52, 1.35, 0.42), 0, 0, s * 0.22), scaled(mesh(sphere(1), mat('#2a1205'), s * 0.68, 0.22, 1.12), 0.36, 0.42, 0.24), mesh(sphere(0.12), glow('#ffffff', 0.8), s * 0.68 + 0.1, 0.38, 1.36), mesh(sphere(0.3), cream, s * 0.38, -0.7, 1.45));
+  g.add(scaled(mesh(sphere(1), mat(C.ink, { roughness: 0.08 }), 0, -0.3, 1.66), 0.34, 0.25, 0.22), scaled(mesh(sphere(1), mat('#ff5f7e'), 0, -1.18, 1.35), 0.3, 0.42, 0.14)); return g;
+}
+function ticket() {
+  const t = tex(900, 1200, (x) => {
+    const b = x.createLinearGradient(0, 0, 0, 1200); b.addColorStop(0, '#ffb22e'); b.addColorStop(1, '#f55a00'); x.fillStyle = b; x.fillRect(0, 0, 900, 1200); x.fillStyle = '#fff3d0'; x.font = '800 130px Unbounded'; x.textAlign = 'center'; x.fillText('LUCKY', 450, 200);
+    for (let i = 0; i < 9; i++) { const cx = 90 + (i % 3) * 250, cy = 290 + Math.floor(i / 3) * 280; x.fillStyle = i === 0 || i === 4 ? '#fff6e6' : '#aab4e8'; x.beginPath(); x.roundRect(cx, cy, 220, 240, 36); x.fill(); if (i === 0 || i === 4) { x.save(); x.translate(cx + 45, cy + 50); x.scale(1.3, 1.3); x.fillStyle = '#e8213f'; x.fill(new Path2D(SUITS.heart)); x.restore(); } }
+  });
+  const g = group(mesh(rbox(3, 4, 0.12, 0.05), mat('#ffb22e')), mesh(new THREE.PlaneGeometry(2.94, 3.94), mat('#ffffff', { map: t, roughness: 0.4 }), 0, 0, 0.07)); return g;
+}
+function bigWheel() {
+  const cols = ['#4a57c9', '#ffb21f', '#ff3b52', '#4a57c9', '#19d39a', '#ff5fa8']; const g = new THREE.Group(); const n = 18, gold = goldMat(), w = new THREE.Group();
+  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, b = (i + 1) / n * Math.PI * 2; const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(Math.cos(a) * 1.8, Math.sin(a) * 1.8); s.absarc(0, 0, 1.8, a, b); s.closePath(); w.add(extrude(s, 0.24, 0.02, mat(cols[i % 6])), mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.4, 16).rotateX(Math.PI / 2), gold, Math.cos(a) * 1.85, Math.sin(a) * 1.85, 0.25)); }
+  w.add(mesh(new THREE.TorusGeometry(1.95, 0.17, 32, 160), gold), mesh(sphere(0.42), gold, 0, 0, 0.15)); g.add(at(w, 0, 0.55, 0));
+  for (const s of [-1, 1]) g.add(rot(mesh(rbox(0.34, 3.4, 0.3, 0.1), mat('#a01848'), s * 0.72, -1.0, -0.45), 0, 0, s * 0.4)); g.add(mesh(rbox(3.4, 0.42, 1.4, 0.14), mat('#7a1040'), 0, -2.4, -0.2), extrude(poly([[-0.32, 0.4], [0.32, 0.4], [0, -0.35]]), 0.2, 0.06, mat('#ffffff'), 0, 2.6, 0.35)); return g;
+}
+function roofs() {
+  const g = new THREE.Group(); [['#5a49d8', -1.25, 0, 2.4], ['#ff6a3d', 0.95, 0.7, 2.6]].forEach(([c, x, z, w], k) => { g.add(mesh(rbox(w, 1.8, 1.6, 0.08), mat(k ? '#ffd9a8' : '#c9c4ff'), x, -1.9, z)); const r = extrude(poly([[-w / 2 - 0.25, 0], [w / 2 + 0.25, 0], [0, 1.25]]), 1.8, 0.05, mat(c), x, -1.0, z); g.add(r); for (const s of [-1, 1]) g.add(mesh(rbox(0.5, 0.6, 0.1, 0.05), glow('#ffd45a', 1.1), x + s * 0.55, -1.75, z + 0.82)); });
+  g.add(mesh(rbox(0.42, 0.95, 0.42, 0.06), mat('#c4412a'), -1.9, 0.0, -0.1)); return g;
+}
+
 export const SCENES = {
+  seven: () => at(rot(seven(), 0.05, -0.3, 0.06), 0, 0, 0, 1.15),
+  anchor: () => at(rot(anchor(), 0.05, -0.3, 0.14), 0, -0.05, 0, 1.12),
+  chest: () => at(rot(chest(), 0.4, -0.5, 0.02), 0, 0.2, 0, 1.05),
+  coin: () => at(plainCoin(), 0, 0, 0, 1.45),
+  key: () => at(rot(key3(), 0, -0.3, -0.55), 0, 0.1, 0, 1.08),
+  star: () => at(rot(star3(), 0.05, -0.25, 0.08), 0, 0, 0, 1.18),
+  mouse: () => at(rot(mouse3(), 0.08, -0.25, 0.03), -0.1, 0.05, 0, 1.12),
+  moon: () => at(rot(moon3(), 0.05, -0.2, 0.15), 0.2, 0, 0, 1.18),
+  urn: () => at(rot(urn(), 0.2, -0.2, 0.08), 0, 0, 0, 1.12),
+  ankh: () => at(rot(ankh(), 0.05, -0.35, 0.08), 0, 0.1, 0, 1.05),
+  scarab: () => at(rot(scarab(), -0.15, -0.2, 0.06), 0, -0.1, 0, 1.1),
+  pyramid: () => at(rot(pyramid(), 0.32, -0.55, 0), 0, 0, 0, 1.1),
+  idol: () => at(rot(idol(), 0.05, -0.18, 0), 0, 0.1, 0, 1.1),
+  crate: () => at(rot(mysteryCrate(), 0.45, -0.6, 0.04), 0, 0, 0, 1.05),
+  balloonred: () => at(rot(balloon3(), 0.05, -0.1, 0.03), 0, 0.42, 0, 1.03),
+  snake: () => at(rot(snake3(), 0.3, -0.25, 0), 0, 0, 0, 1.15),
+  cup: () => at(rot(cup3(), 0.12, 0, 0), 0, 0, 0, 1.38),
+  rock: () => at(rot(rock3(), 0.3, 0.4, 0.1), 0, 0, 0, 1.25),
+  paper: () => at(rot(paper3(), -0.15, -0.4, 0.14), 0, 0, 0, 1.25),
+  scissors: () => at(rot(scissors3(), 0, -0.2, -0.3), 0, -0.1, 0, 1.12),
+  dog: () => at(rot(dog3(), 0.05, -0.2, 0.04), 0, 0.1, 0, 1.2),
+  ...Object.fromEntries(COATS.map((_, i) => [`racer${i}`, () => racer(i)])),
+  ...Object.fromEntries(GEM_COLS.map(([a, b], i) => [`gem${i}`, () => at(rot(gem(a, b), 0.35, 0.3 + i * 0.2, 0.08), 0, 0.3, 0, 1.6)])),
+  temple: () => group(at(rot(pyramid(), 0.2, -0.6, 0), 0.75, 0.55, -1.5, 1.05), at(rot(idol(), 0.05, -0.2, 0), -0.45, -0.45, 0.8, 0.95)),
+  haul: () => group(at(rot(chest(0.9), 0.35, -0.4, 0), 0.1, -0.45, 0, 1.0), at(rot(coin(false), 0.1, -0.4, 0.1), -1.45, 1.35, 0.8, 0.5), at(rot(coin(true), 0.2, 0.4, -0.1), 1.6, 1.55, 0.2, 0.42)),
+  ways: () => group(at(moon3(), 1.0, 1.25, -1.4, 0.72), at(roofs(), 0.05, 0, -0.3, 0.9), at(rot(catHead(), 0.05, -0.15, 0.05), -0.95, 0.75, 0.6, 0.085)),
+  triple: () => group(at(rot(seven(), 0, -0.25, 0.14), -1.35, 0.6, -0.6, 0.78), at(rot(seven(), 0, -0.2, -0.12), 1.35, 0.6, -0.6, 0.78), at(rot(seven(), 0, -0.22, 0), 0, -0.45, 0.7, 0.98)),
+  race: () => group(at(rot(flag(), 0.05, -0.3, -0.15), 0.95, 0.75, -1, 0.92), at(racer(4), 1.0, -0.95, 0.4, 0.1), at(racer(0), -0.8, -0.35, 1, 0.128)),
+  crates: () => group(at(rot(mysteryCrate(), 0.4, -0.6, 0.04), 0, -0.45, 0, 0.95), at(rot(gem('#19f0a0', '#00915e'), 0.3, 0.3, -0.2), -1.4, 1.6, 0.5, 0.52), at(rot(crown(), 0.3, 0.2, -0.15), 1.05, 1.75, 0.3, 0.52)),
+  balloon: () => group(at(rot(balloon3('#ffb21f'), 0, 0, -0.18), 1.25, 0.75, -0.8, 0.72), at(rot(balloon3('#8b4dff'), 0, 0, 0.2), -1.3, 0.85, -0.8, 0.68), at(rot(balloon3(), 0, -0.1, 0), 0, 0.05, 0.6, 0.92)),
+  alley: () => group(at(rot(snake3(), 0.25, -0.3, 0), -0.35, 0.2, 0, 1.0), at(rot(die('#ffffff', C.ink), 0.45, -0.5, 0.15), 1.35, -1.25, 1.2, 0.62)),
+  rps: () => group(at(rot(paper3(), -0.1, -0.35, 0.22), -1.1, 0.85, -0.8, 0.82), at(rot(scissors3(), 0, -0.2, -0.35), 1.15, 0.7, -0.2, 0.78), at(rot(rock3(), 0.3, 0.4, 0.1), -0.1, -1.05, 1, 0.78)),
+  cups: () => group(at(rot(cup3(), 0.15, 0, 0.1), -1.25, 0.05, -0.6, 0.72), at(rot(cup3(), 0.15, 0, -0.35), 1.2, 0.85, -0.2, 0.76), at(rot(fish(), 0, -0.3, 0.15), 0.7, -1.2, 0.9, 0.72)),
+  gems: () => group(...[[2, -1.35, 0.95, -0.5, 0.72], [1, 1.3, 0.95, -0.5, 0.72], [4, -1.0, -0.85, 0.2, 0.75], [3, 1.05, -0.8, 0.2, 0.75], [0, 0, 0.15, 1, 0.9]].map(([c, x, y, z, k], i) => at(rot(gem(...GEM_COLS[c]), 0.35, 0.3 + i, 0.1 * (i - 2)), x, y, z, k))),
+  scratch: () => group(at(rot(ticket(), -0.1, -0.35, 0.12), -0.25, 0.05, 0, 1.0), at(rot(coin(false), 0.15, -0.5, -0.2), 1.35, -1.25, 1.1, 0.62)),
+  bigsix: () => at(rot(bigWheel(), 0.05, -0.4, 0.02), 0, -0.05, 0, 0.98),
+  poker: () => group(...[['10', 'diamond'], ['J', 'diamond'], ['Q', 'diamond'], ['K', 'diamond'], ['A', 'diamond']].map(([r, s], i) => { const k = i - 2; return at(rot(card(r, s, '#e8213f'), -0.05, -0.12, -k * 0.24), k * 0.66, 0.35 - k * k * 0.13, i * 0.16, 0.92); })),
+  sicbo: () => group(at(rot(die('#ff3b45', '#ffffff'), 0.42, -0.55, 0.12), -1.0, -0.75, 0.6, 0.86), at(rot(die('#ffffff', C.ink), 0.5, 0.5, -0.2), 1.1, -0.45, 0.2, 0.8), at(rot(die('#ffc233', C.ink), 0.6, -0.4, 0.3), -0.05, 1.25, -0.4, 0.76)),
+  versus: () => group(at(rot(catHead(), 0.05, 0.25, 0.06), -0.95, -0.55, 0.7, 0.108), at(rot(dog3(), 0.05, -0.3, -0.05), 0.95, 0.7, -0.6, 0.85)),
   lemon: () => at(rot(lemon(), 0.15, 0, -0.75), -0.1, -0.1, 0, 1.05),
   milk: () => at(rot(milk(), 0.3, -0.5, 0.08), 0, 0, 0, 1.0),
   can: () => at(rot(can(), -0.25, -0.35, 0.12), 0, 0, 0, 1.08),

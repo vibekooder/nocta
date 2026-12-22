@@ -49,13 +49,15 @@ API tests create and reset their own database, `nocta_api_test`, on the same ser
 
 ## Slots and the newer originals
 
-The rules live in `packages/fair` (`market.ts`, `yarn.ts`, `catwalk.ts`, `keno.ts`, `ladder.ts`) as pure functions of the seed pair, so the API settles them and the verifier replays them from the same code.
+The rules live in `packages/fair` (`market.ts`, `yarn.ts`, `catwalk.ts`, `temple.ts`, `haul.ts`, `ways.ts`, `triple.ts`, `keno.ts`, `quick.ts`, `ladder.ts`, `poker.ts`) as pure functions of the seed pair, so the API settles them and the verifier replays them from the same code.
 
-- **Midnight Market** (6x5, pays anywhere, tumbles, lantern multipliers, free spins), **Yarn Burst** (7x7 clusters, rising chain) and **Cat Walk** (ten lines, walking wild). Names, rules, pays and art are Raika's own.
+- **Midnight Market** (6x5, pays anywhere, tumbles, lantern multipliers, free spins), **Yarn Burst** (7x7 clusters, rising chain) and **Cat Walk** (ten lines, walking wild). **Cat Temple** (growing symbol in free spins), **Golden Haul** (coins that lock and respin), **Rooftop Ways** (1,024 ways) and **Triple Paw** (three reels) follow the same pattern. Names, rules, pays and art are Raika's own.
 - **Slot returns are simulated, not derived.** After changing a weight or a pay, simulate at least 10 million rounds, keep the return near 96%, and update `game.house_edge` if it moves. The unit test only catches large shifts.
 - **Buying free spins** charges the full price as the stake, so limits, rakeback and wagering count what was really paid.
 - **Slot ceiling:** `game.max_payout_factor` lets a slot round pay up to 10 times the currency's maximum win. Bets whose top prize would pass that are refused, so no slot win is cut short.
-- **Hilo, Towers and Street Cat** share one start, step and cash-out API (`/v1/games/ladder/:game`). A step carries the number of moves already made, so a double tap cannot move twice.
+- **One-tap games** (Cat Race, Crates, Gems, Lucky Scratch, Big Six, Sic Bo, Cat vs Dog) are paytables in `quick.ts` behind `/v1/games/quick/:game/bet`. Tests add up every outcome to check the return exactly.
+- **Video Poker** is jacks or better with one draw. Its shown return assumes perfect play.
+- **Hilo, Towers, Street Cat, Balloon, Snake Alley, Paw Paper Scissors and Fish Cups** share one start, step and cash-out API (`/v1/games/ladder/:game`). A step carries the number of moves already made, so a double tap cannot move twice.
 
 ## Rewards (Phase 5)
 

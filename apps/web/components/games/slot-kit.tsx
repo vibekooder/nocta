@@ -106,7 +106,7 @@ export function SlotBoard({ cells, frame, cols, rows, render, className, label, 
 }
 
 /** Win so far, free spin counter and multiplier above the reels. */
-export function SlotHud({ bet, slot, idle, multiplierLabel, counterLabel = 'Free spin' }: { bet: BetState; slot: SlotState; idle: string; multiplierLabel: string; counterLabel?: string }) {
+export function SlotHud({ bet, slot, idle, multiplierLabel, counterLabel = 'Free spin' }: { bet: BetState; slot: SlotState; idle: string; multiplierLabel?: string; counterLabel?: string }) {
   const { frame, round, playing } = slot;
   const decimals = bet.limit?.decimals ?? 6;
   const base = round ? BigInt(round.params.bet as string) : 0n;
@@ -115,7 +115,7 @@ export function SlotHud({ bet, slot, idle, multiplierLabel, counterLabel = 'Free
     <div className="mb-3 flex min-h-11 items-center justify-between gap-3 text-sm font-semibold">
       <span className="min-w-20 whitespace-nowrap rounded-full bg-black/35 px-3 py-1.5 text-center text-xs text-ink-2 md:text-sm">{frame?.free ? <>{counterLabel} <b className="tabular text-ink">{frame.free}</b></> : 'Base game'}</span>
       <span className="truncate text-center font-display text-lg font-black tracking-[-0.03em] tabular md:text-2xl">{!round ? <span className="font-sans text-sm font-semibold tracking-normal text-ink-2">{idle}</span> : won > 0n || playing ? `${fmt(won, decimals)}` : '0'}</span>
-      <span key={frame?.multiplier} className={cn('min-w-20 whitespace-nowrap rounded-full px-3 py-1.5 text-center text-xs md:text-sm', (frame?.multiplier ?? 1) > 1 ? 'animate-win bg-accent font-black text-accent-ink' : 'bg-black/35 text-ink-2')}>{multiplierLabel} <b className="tabular">{frame?.multiplier ?? 1}×</b></span>
+      {multiplierLabel ? <span key={frame?.multiplier} className={cn('min-w-20 whitespace-nowrap rounded-full px-3 py-1.5 text-center text-xs md:text-sm', (frame?.multiplier ?? 1) > 1 ? 'animate-win bg-accent font-black text-accent-ink' : 'bg-black/35 text-ink-2')}>{multiplierLabel} <b className="tabular">{frame?.multiplier ?? 1}×</b></span> : <span className="min-w-20" aria-hidden />}
     </div>
   );
 }
@@ -138,7 +138,7 @@ export function SlotOutcome({ bet, slot }: { bet: BetState; slot: SlotState }) {
 }
 
 /** Stake, speed, spin and, where the slot offers it, buying the free spins behind a second tap. */
-export function SlotControls({ bet, slot, onSpin, onBuy, price, bonus }: { bet: BetState; slot: SlotState; onSpin: () => void; onBuy?: () => void; price?: number; bonus?: string }) {
+export function SlotControls({ bet, slot, onSpin, onBuy, price, bonus, buyLabel = 'Buy free spins' }: { bet: BetState; slot: SlotState; onSpin: () => void; onBuy?: () => void; price?: number; bonus?: string; buyLabel?: string }) {
   const [asking, setAsking] = useState(false);
   const cost = bet.stake !== null && price ? bet.stake * BigInt(price) : null;
   const shared = bet.cat?.limits.find((l) => l.currency === bet.currency);
@@ -163,7 +163,7 @@ export function SlotControls({ bet, slot, onSpin, onBuy, price, bonus }: { bet: 
           </div>
         </div>
       ) : (
-        <Button type="button" variant="secondary" size="lg" disabled={locked || blocked || !bet.limit} onClick={() => setAsking(true)} className="w-full">Buy free spins · {label}</Button>
+        <Button type="button" variant="secondary" size="lg" disabled={locked || blocked || !bet.limit} onClick={() => setAsking(true)} className="w-full">{buyLabel} · {label}</Button>
       ))}
     </div>
   );

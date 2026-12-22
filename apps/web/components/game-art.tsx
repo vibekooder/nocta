@@ -19,11 +19,30 @@ export const GAME_THEME: Record<string, { from: string; to: string; tag: string 
   hilo: { from: '#ffb03d', to: '#d6470a', tag: 'Original' },
   towers: { from: '#c06bff', to: '#4b1aa8', tag: 'Original' },
   street: { from: '#62d98b', to: '#0c6b5c', tag: 'Original' },
+  temple: { from: '#ffcf4d', to: '#b34a06', tag: 'Slot' },
+  haul: { from: '#2fd0d6', to: '#083f86', tag: 'Slot' },
+  ways: { from: '#7a78ff', to: '#26115e', tag: 'Slot' },
+  triple: { from: '#ff6a5c', to: '#8f0f3a', tag: 'Slot' },
+  race: { from: '#8be04a', to: '#1b7a3a', tag: 'Original' },
+  crates: { from: '#ff9d4a', to: '#8a2f12', tag: 'Original' },
+  balloon: { from: '#6fd6ff', to: '#2468d8', tag: 'Original' },
+  alley: { from: '#c5d93a', to: '#3c6b12', tag: 'Original' },
+  rps: { from: '#ff8fc4', to: '#8b2fc9', tag: 'Original' },
+  cups: { from: '#36d9b0', to: '#0b5f7a', tag: 'Original' },
+  gems: { from: '#e07bff', to: '#5a17b8', tag: 'Original' },
+  scratch: { from: '#ffd84a', to: '#e06a00', tag: 'Original' },
+  bigsix: { from: '#ff5f7e', to: '#7a1470', tag: 'Table' },
+  poker: { from: '#4a8dff', to: '#141f8f', tag: 'Table' },
+  sicbo: { from: '#ff5a4a', to: '#8c1020', tag: 'Table' },
+  versus: { from: '#ffa24a', to: '#5b2bb5', tag: 'Table' },
 };
 
 export type ArtName = 'dice' | 'crash' | 'mines' | 'plinko' | 'limbo' | 'blackjack' | 'roulette' | 'coinflip' | 'baccarat'
   | 'market' | 'yarn' | 'catwalk' | 'keno' | 'wheel' | 'hilo' | 'towers' | 'street'
   | 'lemon' | 'milk' | 'can' | 'shell' | 'sushi' | 'fish' | 'crab' | 'bell' | 'lantern' | 'paw' | 'car'
+  | 'temple' | 'haul' | 'ways' | 'triple' | 'race' | 'crates' | 'balloon' | 'alley' | 'rps' | 'cups' | 'gems' | 'scratch' | 'bigsix' | 'poker' | 'sicbo' | 'versus'
+  | 'seven' | 'anchor' | 'chest' | 'coin' | 'key' | 'star' | 'mouse' | 'moon' | 'urn' | 'ankh' | 'scarab' | 'pyramid' | 'idol' | 'dog' | 'snake' | 'cup' | 'rock' | 'paper' | 'scissors' | 'crate' | 'balloonred'
+  | `racer${number}` | `gem${number}`
   | 'yarn0' | 'yarn1' | 'yarn2' | 'yarn3' | 'yarn4' | 'yarn5'
   | 'cat' | 'crown' | 'gift' | 'chip' | 'gem' | 'bomb' | 'rocket' | 'heads' | 'tails';
 

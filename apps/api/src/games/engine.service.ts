@@ -1,6 +1,6 @@
 import { fromMinor, toMinor } from '@nocta/contracts';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import type { SeedInput } from '@nocta/fair';
+import { LADDER_GAMES, type SeedInput } from '@nocta/fair';
 import { DbService, type Queryable } from '../db/db.service.js';
 import { LedgerService } from '../ledger/ledger.service.js';
 import { BonusService } from '../rewards/bonus.service.js';
@@ -158,7 +158,7 @@ export class GameEngine {
     onDeal?: (c: Queryable, round: RoundRow, input: SeedInput, edge: number) => Promise<RoundRow>) {
     await this.assertPlayer(player.id);
     const cfg = await this.config(game);
-    await this.limits(currency);
+    await this.limits(currency, game);
     return this.db.tx(async (c) => {
       const seed = await this.seeds.lockActive(c, player.id);
       await this.rg.assertCanPlay(c, player.id, player.sessionId, currency, stake);
@@ -193,7 +193,7 @@ export class GameEngine {
   }
 
   async settle(c: Queryable, round: RoundRow, payout: bigint, outcome: Record<string, unknown>, state?: Record<string, unknown>) {
-    const lim = await this.limits(round.currency_code);
+    const lim = await this.limits(round.currency_code, round.game_code);
     const stake = BigInt(round.stake);
     const capped = payout > lim.maxPayout;
     if (capped) payout = lim.maxPayout;
@@ -236,7 +236,7 @@ export class GameEngine {
       ...this.view(r, r.server_seed_hash ?? undefined, r.client_seed ?? undefined),
       // Outcome details of open rounds stay hidden; settled rounds show them.
       outcome: r.status === 'settled' ? r.outcome : null,
-      actions: r.status === 'settled' && ['blackjack', 'hilo', 'towers', 'street'].includes(r.game_code) ? (r.state.actions ?? []) : undefined,
+      actions: r.status === 'settled' && ['blackjack', 'poker', ...LADDER_GAMES].includes(r.game_code) ? (r.state.actions ?? []) : undefined,
       displayCode: r.display_code, decimals: r.decimals,
       serverSeed: r.revealed_seed, // present once the player has rotated this pair
     }));

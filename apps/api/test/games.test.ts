@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import {
+  haul, poker, quick, QUICK_GAMES, quickOptions, temple, triple, ways, HAUL_BUY_PRICE, LADDER_GAMES,
   baccarat, blackjack, catwalk, crashPoint, keno, ladder, market, towersLayout, wheel, yarn, dice, minesLayout, minesMultiplier, roulette, verifyChainLink, type BlackjackAction,
 } from '@nocta/fair';
 import pg from 'pg';
@@ -71,7 +72,7 @@ afterAll(async () => { await app.close(); await db.end(); });
 describe('games', () => {
   it('lists games and per-currency limits', async () => {
     const r = await request(app.getHttpServer()).get('/v1/games').expect(200);
-    expect(r.body.games.map((g: { code: string }) => g.code)).toEqual(['market', 'yarn', 'catwalk', 'dice', 'crash', 'mines', 'plinko', 'limbo', 'blackjack', 'roulette', 'coinflip', 'baccarat', 'keno', 'wheel', 'hilo', 'towers', 'street']);
+    expect(r.body.games.map((g: { code: string }) => g.code)).toEqual(['market', 'yarn', 'catwalk', 'temple', 'haul', 'ways', 'triple', 'dice', 'crash', 'mines', 'plinko', 'limbo', 'blackjack', 'roulette', 'coinflip', 'baccarat', 'keno', 'wheel', 'hilo', 'towers', 'street', 'race', 'crates', 'balloon', 'alley', 'rps', 'cups', 'gems', 'scratch', 'bigsix', 'poker', 'sicbo', 'versus']);
     expect(r.body.limits.find((l: { currency: string }) => l.currency === 'USDT')).toMatchObject({ minBet: '100000', maxBet: '1000000000' });
   });
 
@@ -478,5 +479,82 @@ describe('slots, keno, wheel and the climbing games', () => {
       expect(BigInt(row.payout)).toBe((USDT('1') * BigInt(Math.round(again.multiplier * 100))) / 100n);
     }
     await post(u.agent, '/v1/games/ladder/mines/start', { currency: 'USDT', amount: '1' }).expect(400);
+  });
+});
+
+describe('the second batch: slots, one-tap games, climbs and video poker', () => {
+  it('settles the four new slots and verifies them after the reveal', async () => {
+    const u = await user('slots2', '1000');
+    const before = await usdt(u.agent);
+    const plays = { triple: (i: Parameters<typeof triple>[0]) => triple(i), haul, ways, temple };
+    const bets: { game: keyof typeof plays; buy: boolean; r: { stake: string; payout: string; nonce: number; outcome: object } }[] = [];
+    for (const [game, buy] of [['triple', true], ['haul', false], ['haul', true], ['ways', false], ['ways', true], ['temple', false], ['temple', true]] as const) {
+      bets.push({ game, buy, r: (await post(u.agent, `/v1/games/slot/${game}/bet`, { currency: 'USDT', amount: '1', buy }).expect(201)).body });
+    }
+    expect(bets[0]!.r.stake).toBe(USDT('1').toString()); // nothing to buy in Triple Paw
+    expect(bets[2]!.r.stake).toBe(USDT(String(HAUL_BUY_PRICE)).toString());
+    expect(await usdt(u.agent)).toBe(before + bets.reduce((s, b) => s + BigInt(b.r.payout) - BigInt(b.r.stake), 0n));
+    const rot = (await post(u.agent, '/v1/games/seeds/rotate', { clientSeed: 'slots2-next' }, null).expect(200)).body.revealed;
+    for (const b of bets) {
+      const again = plays[b.game]({ serverSeed: rot.serverSeed, clientSeed: rot.clientSeed, nonce: b.r.nonce }, b.buy);
+      expect(b.r.outcome).toMatchObject(JSON.parse(JSON.stringify(again)));
+      expect(BigInt(b.r.payout)).toBe((USDT('1') * BigInt(again.total)) / 100n);
+      const v = (await request(app.getHttpServer()).post('/v1/fair/verify').set('x-nocta-csrf', '1').send({ game: b.game, buy: b.buy, serverSeed: rot.serverSeed, clientSeed: rot.clientSeed, nonce: b.r.nonce }).expect(200)).body;
+      expect(v.total).toBe(again.total);
+    }
+    await post(u.agent, '/v1/games/slot/market/bet', { currency: 'USDT', amount: '1' }).expect(400); // has its own route
+  });
+
+  it('settles every one-tap game and rejects options it does not have', async () => {
+    const u = await user('quick', '1000');
+    const s = await serverSeed(u.id);
+    for (const game of QUICK_GAMES) {
+      const pick = quickOptions(game).at(-1)!;
+      const before = await usdt(u.agent);
+      const r = (await post(u.agent, `/v1/games/quick/${game}/bet`, { currency: 'USDT', amount: '2', pick }).expect(201)).body;
+      const again = quick({ ...s, nonce: r.nonce }, game, pick, 0.01);
+      expect(r.outcome).toMatchObject(JSON.parse(JSON.stringify(again.outcome)));
+      expect(BigInt(r.payout)).toBe((USDT('2') * BigInt(Math.round(again.multiplier * 100))) / 100n);
+      expect(await usdt(u.agent)).toBe(before - USDT('2') + BigInt(r.payout));
+      await post(u.agent, `/v1/games/quick/${game}/bet`, { currency: 'USDT', amount: '2', pick: 'nope' }).expect(400);
+    }
+    // 1,000x of 11 USDT is above the most one round can win.
+    await post(u.agent, '/v1/games/quick/crates/bet', { currency: 'USDT', amount: '11', pick: 'moon' }).expect(400);
+  });
+
+  it('plays video poker: one draw, hidden replacements, and a replayable hand', async () => {
+    const u = await user('poker');
+    const start = (await post(u.agent, '/v1/games/poker/start', { currency: 'USDT', amount: '1' }).expect(201)).body;
+    const input = { ...(await serverSeed(u.id)), nonce: start.nonce };
+    expect(start).toMatchObject({ status: 'active', cards: poker(input).cards });
+    await post(u.agent, '/v1/games/poker/start', { currency: 'USDT', amount: '1' }).expect(409);
+    expect((await u.agent.get('/v1/games/poker/active').expect(200)).body.round).toMatchObject({ id: start.id, cards: start.cards });
+    await post(u.agent, `/v1/games/poker/${start.id}/draw`, { hold: [0, 0] }, null).expect(400);
+    await post(u.agent, `/v1/games/poker/${start.id}/draw`, { hold: [5] }, null).expect(400);
+    const other = await user('poker2');
+    await post(other.agent, `/v1/games/poker/${start.id}/draw`, { hold: [] }, null).expect(404);
+    const before = await usdt(u.agent);
+    const end = (await post(u.agent, `/v1/games/poker/${start.id}/draw`, { hold: [0, 2] }, null).expect(200)).body;
+    const again = poker(input, [0, 2]);
+    expect(end).toMatchObject({ status: 'settled', cards: again.cards, hold: [0, 2], hand: again.hand, multiplier: again.multiplier });
+    expect(await usdt(u.agent)).toBe(before + USDT('1') * BigInt(again.multiplier));
+    await post(u.agent, `/v1/games/poker/${start.id}/draw`, { hold: [] }, null).expect(409);
+    expect((await u.agent.get('/v1/games/history?game=poker').expect(200)).body[0].actions).toEqual(['0', '2']);
+    await post(u.agent, '/v1/games/poker/start', { currency: 'USDT', amount: '200' }).expect(400); // 800x would pass the ceiling
+  });
+
+  it('plays balloon, cups, paw paper scissors and snake alley to an end, and hides what is ahead', async () => {
+    const u = await user('climb2');
+    for (const game of LADDER_GAMES.slice(3)) {
+      let r = (await post(u.agent, `/v1/games/ladder/${game}/start`, { currency: 'USDT', amount: '1', level: 'medium' }).expect(201)).body;
+      expect(r.view.burst).toBeUndefined();
+      expect(r.view.layout).toBeUndefined();
+      await post(u.agent, `/v1/games/ladder/${game}/${r.id}/step`, { action: 'higher', step: 0 }, null).expect(400);
+      for (let i = 0; r.status === 'active' && i < 50; i++) r = (await post(u.agent, `/v1/games/ladder/${game}/${r.id}/${r.steps >= 2 ? 'cashout' : 'step'}`, { action: Object.keys(r.next)[0], step: r.actions.length }, null).expect(200)).body;
+      expect(r.status).toBe('settled');
+      const row = (await u.agent.get(`/v1/games/history?game=${game}`).expect(200)).body[0];
+      const again = ladder({ ...(await serverSeed(u.id)), nonce: row.nonce }, game, 'medium', row.actions, 0.01);
+      expect(BigInt(row.payout)).toBe((USDT('1') * BigInt(Math.round(again.multiplier * 100))) / 100n);
+    }
   });
 });

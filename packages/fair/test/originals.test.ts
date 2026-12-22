@@ -4,6 +4,11 @@ import {
   MARKET_BUY_PRICE, MARKET_LANTERN, MARKET_MAX_WIN, marketPlay, marketSymbolPay, STREET_LEVELS, streetCar, streetMultiplier, TOWERS_LEVELS, TOWERS_ROWS, towersLayout, wheelTable,
   WHEEL_SEGMENTS, yarn, YARN_BUY_PRICE, YARN_WILD, yarnClusters, yarnPlay, catwalkPlay, type SeedInput,
 } from '../src/index.js';
+import {
+  alleyTiles, ALLEY_SNAKES, balloonBurst, balloonMultiplier, BALLOON_LEVELS, BIGSIX_KINDS, BIGSIX_WHEEL, bigsixPays, cardFromIndex, CRATE_TIERS, crateTable, CUPS_LEVELS, CUPS_ROUNDS, cupsLayout, GEM_HANDS, gemHand,
+  haul, HAUL_BUY_PRICE, HAUL_GRAND, haulPlay, poker, pokerDeck, POKER_HANDS, pokerHand, quick, QUICK_GAMES, quickOptions, quickTop, RACE_CHANCES, raceOrder, racePays, RPS_MOVES, SCRATCH_PRIZES, scratchCard,
+  sicboPays, SICBO_PICKS, temple, TEMPLE_BUY_PRICE, TEMPLE_IDOL, templePlay, templeWins, triple, triplePlay, TRIPLE_WILD, tripleWins, versusPays, ways, WAYS_BUY_PRICE, waysPlay, WAYS_WILD, waysWins,
+} from '../src/index.js';
 
 const seed = (nonce: number): SeedInput => ({ serverSeed: 'ab'.repeat(32), clientSeed: 'originals', nonce });
 const RISKS = ['low', 'medium', 'high'] as const;
@@ -115,6 +120,10 @@ describe('slot returns', () => {
     expect(mean(() => yarnPlay(next, true).total, 25_000) / YARN_BUY_PRICE).toBeCloseTo(0.96, 1);
     expect(mean(() => yarnPlay(next).total, 120_000)).toBeCloseTo(0.96, 1);
     expect(mean(() => catwalkPlay(next).total, 250_000)).toBeCloseTo(0.96, 1);
+    expect(mean(() => triplePlay(next).total, 300_000)).toBeCloseTo(0.96, 1);
+    expect(mean(() => haulPlay(next, true).total, 40_000) / HAUL_BUY_PRICE).toBeCloseTo(0.96, 1);
+    expect(mean(() => waysPlay(next, true).total, 25_000) / WAYS_BUY_PRICE).toBeCloseTo(0.96, 1);
+    expect(mean(() => templePlay(next, true).total, 40_000) / TEMPLE_BUY_PRICE).toBeCloseTo(0.96, 1);
   }, 60_000);
 });
 
@@ -199,6 +208,183 @@ describe('Hilo, Towers and Street Cat', () => {
         expect(s.view).toEqual({ lane: k });
       }
       expect(() => ladder(seed(n), 'street', level, new Array<string>(last + 1).fill('go'), 0.01)).toThrow();
+    }
+  });
+});
+
+describe('Triple Paw, Golden Haul, Rooftop Ways and Cat Temple', () => {
+  it('are repeatable and add up', () => {
+    for (const play of [(i: SeedInput) => triple(i), haul, ways, temple]) for (let n = 0; n < 200; n++) {
+      const buy = n % 3 === 0;
+      const r = play(seed(n), buy);
+      expect(play(seed(n), buy)).toEqual(r);
+      expect(r.total).toBe((r.spins as { total: number }[]).reduce((a, s) => a + s.total, 0));
+    }
+  });
+
+  it('pay the right lines and ways', () => {
+    expect(tripleWins([1, 0, 2, 3, 0, 4, 5, TRIPLE_WILD, 1])).toEqual([{ line: 0, symbol: 0, pay: 130 }]);
+    // Two keys, then a wild worth three and a key, then one key: 2 x 4 x 1 ways.
+    const grid = [0, 0, 6, 5, WAYS_WILD + 2, 0, 5, 6, 0, 4, 4, 4, 1, 2, 3, 1, 1, 2, 3, 1];
+    expect(waysWins(grid)).toEqual([{ symbol: 0, reels: 3, ways: 8, pay: 32 }]);
+    expect(templeWins([0, 4, 1, 2, TEMPLE_IDOL, 3, 1, 4, 0, 2, 5, 3, 0, 1, 2])).toContainEqual({ line: 0, symbol: 4, count: 3, pay: 90 });
+  });
+
+  it('keeps every coin during a haul and resets the respins on a new one', () => {
+    let grew = 0;
+    for (let n = 0; n < 300; n++) {
+      const { spins, maxed } = haul(seed(n), true);
+      spins.slice(1).forEach((s, i) => {
+        const prev = spins[i]!;
+        prev.coins.forEach((v, c) => { if (v) expect(s.coins[c]).toBe(v); });
+        const more = s.coins.filter(Boolean).length > prev.coins.filter(Boolean).length;
+        if (more) grew++;
+        if (!s.grand) expect(s.left).toBe(more ? 3 : prev.left - 1);
+      });
+      const end = spins.at(-1)!;
+      if (!maxed) expect(end.total).toBe(end.coins.reduce((a, b) => a + b, 0) + (end.grand ? HAUL_GRAND : 0));
+    }
+    expect(grew).toBeGreaterThan(100);
+  });
+
+  it('grows the drawn temple symbol only in free spins', () => {
+    for (let n = 0; n < 200; n++) {
+      const r = temple(seed(n), true);
+      for (const s of r.spins) for (const reel of s.grown) expect(s.grid.slice(reel * 3, reel * 3 + 3)).toContain(r.symbol);
+      expect(r.spins.length).toBeLessThanOrEqual(40);
+    }
+    for (let n = 0; n < 200; n++) expect(temple(seed(n)).spins[0]!.grown).toEqual([]);
+  });
+});
+
+describe('one-tap games', () => {
+  const near = (ev: number) => { expect(ev).toBeLessThanOrEqual(0.99 + 1e-9); expect(ev).toBeGreaterThan(0.975); };
+  it('price every option at or just under 1 - edge', () => {
+    expect(RACE_CHANCES.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 9);
+    RACE_CHANCES.forEach((p, i) => near(p * racePays(i, 0.01)));
+    for (const t of CRATE_TIERS) { const table = crateTable(t, 0.01); expect(table.reduce((a, i) => a + i.chance, 0)).toBeCloseTo(1, 9); near(table.reduce((a, i) => a + i.chance * i.pays, 0)); }
+    expect(GEM_HANDS.reduce((a, h) => a + h.ways, 0)).toBe(7 ** 5);
+    near(GEM_HANDS.reduce((a, h) => a + h.ways * h.pays, 0) / 7 ** 5);
+    near(SCRATCH_PRIZES.reduce((a, p) => a + p.chance * p.pays, 0));
+    near((6 / 13) * versusPays('cat', 0.01));
+    near((1 / 13) * versusPays('tie', 0.01));
+    BIGSIX_KINDS.forEach((k, i) => { expect(BIGSIX_WHEEL.filter((x) => x === i)).toHaveLength(k.count); near((k.count / 54) * bigsixPays(i, 0.01)); });
+    // Sic Bo over all 216 rolls, through the real game function's payout rules.
+    for (const pick of SICBO_PICKS) {
+      let total = 0;
+      for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) for (let c = 1; c <= 6; c++) {
+        const sum = a + b + c, triplet = a === b && b === c, pays = sicboPays(pick, 0.01);
+        const hits = pick.startsWith('face') ? [a, b, c].filter((x) => x === Number(pick.slice(4))).length
+          : Number(pick.startsWith('total') ? sum === Number(pick.slice(5)) : pick === 'triple' ? triplet : !triplet && { small: sum <= 10, big: sum > 10, odd: sum % 2 === 1, even: sum % 2 === 0 }[pick]);
+        total += hits ? pays[hits - 1]! : 0;
+      }
+      near(total / 216);
+    }
+  });
+
+  it('settle within the published top prize and refuse unknown options', () => {
+    for (const g of QUICK_GAMES) for (const pick of quickOptions(g)) for (let n = 0; n < 60; n++) {
+      const r = quick(seed(n), g, pick, 0.01);
+      expect(quick(seed(n), g, pick, 0.01)).toEqual(r);
+      expect(r.multiplier).toBeLessThanOrEqual(quickTop(g, pick, 0.01));
+    }
+    expect(() => quick(seed(0), 'race', '6', 0.01)).toThrow();
+    expect(() => quick(seed(0), 'sicbo', 'total3', 0.01)).toThrow();
+  });
+
+  it('race, scratch and gems show what they paid for', () => {
+    let wins = 0;
+    for (let n = 0; n < 4000; n++) {
+      const order = raceOrder(seed(n));
+      expect([...order].sort()).toEqual([0, 1, 2, 3, 4, 5]);
+      if (order[0] === 0) wins++;
+      const { cells, prize } = scratchCard(seed(n));
+      expect(cells).toHaveLength(9);
+      SCRATCH_PRIZES.forEach((_, i) => { const k = cells.filter((c) => c === i).length; if (i === prize) expect(k).toBe(3); else expect(k).toBeLessThan(3); });
+    }
+    expect(wins / 4000).toBeCloseTo(0.3, 1);
+    expect([[1, 1, 1, 1, 1], [1, 1, 1, 1, 2], [1, 1, 1, 2, 2], [1, 1, 1, 2, 3], [1, 1, 2, 2, 3], [1, 1, 2, 3, 4], [0, 1, 2, 3, 4]].map(gemHand)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+  });
+});
+
+describe('Video Poker', () => {
+  const hand = (s: string) => pokerHand(s.split(' ').map((c) => cardFromIndex('SHDC'.indexOf(c.at(-1)!) * 13 + ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'].indexOf(c.slice(0, -1)))));
+  it('ranks hands', () => {
+    const names = ['10S JS QS KS AS', '5H 6H 7H 8H 9H', '9S 9H 9D 9C 2S', '3S 3H 3D KC KS', '2S 5S 9S JS KS', '10S JH QS KS AS', '7S 7H 7D 2C KS', '7S 7H 2D 2C KS', 'JS JH 2D 3C KS'].map(hand);
+    expect(names).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(hand('10S 10H 2D 3C KS')).toBeNull();
+    expect(hand('AS 2H 3D 4C 5S')).toBe(5);
+    expect(hand('AS AH 2D 3C KS')).toBe(8);
+    expect(hand('QS KH AD 2C 3S')).toBeNull();
+  });
+  it('deals ten different cards and keeps the held ones', () => {
+    for (let n = 0; n < 300; n++) {
+      const deck = pokerDeck(seed(n));
+      expect(new Set(deck.map((c) => c.index)).size).toBe(10);
+      const r = poker(seed(n), [1, 3]);
+      expect(r.cards).toEqual([deck[5], deck[1], deck[6], deck[3], deck[7]]);
+      expect(r.multiplier).toBe(r.hand === null ? 0 : POKER_HANDS[r.hand]!.pays);
+    }
+  });
+});
+
+describe('Balloon, Fish Cups, Paw Paper Scissors and Snake Alley', () => {
+  it('balloon bursts at its pump, and survival chance times pay is at most 1 - edge', () => {
+    for (const level of LADDER_LEVELS) {
+      let survive = 1;
+      for (let k = 1; k <= 25 - BALLOON_LEVELS[level]; k++) {
+        survive *= (25 - BALLOON_LEVELS[level] - k + 1) / (25 - k + 1);
+        const ev = survive * balloonMultiplier(level, k, 0.01);
+        expect(ev).toBeLessThanOrEqual(0.99 + 1e-9);
+        expect(ev).toBeGreaterThan(0.97);
+      }
+      for (let n = 0; n < 60; n++) {
+        const burst = balloonBurst(seed(n), level);
+        // With one bad breath it can be the very last one, and then every pump on offer is good.
+        if (burst <= 25 - BALLOON_LEVELS[level]) expect(ladder(seed(n), 'balloon', level, new Array<string>(burst).fill('go'), 0.01)).toMatchObject({ status: 'lost', multiplier: 0 });
+        if (burst > 1) expect(ladder(seed(n), 'balloon', level, new Array<string>(burst - 1).fill('go'), 0.01).status).not.toBe('lost');
+      }
+    }
+  });
+
+  it('cups can be followed to the top and show no round early', () => {
+    for (const level of LADDER_LEVELS) {
+      const layout = cupsLayout(seed(8), level);
+      const right = layout.map((r) => String(r[0]));
+      for (let k = 0; k <= CUPS_ROUNDS; k++) {
+        const s = ladder(seed(8), 'cups', level, right.slice(0, k), 0.01);
+        expect(s.status).toBe(k === CUPS_ROUNDS ? 'top' : 'active');
+        expect(s.view.fish).toEqual(layout.slice(0, k));
+      }
+      const wrong = Array.from({ length: CUPS_LEVELS[level].cups }, (_, i) => i).find((i) => !layout[0]!.includes(i))!;
+      expect(ladder(seed(8), 'cups', level, [String(wrong)], 0.01).status).toBe('lost');
+    }
+  });
+
+  it('rock paper scissors wins, draws and loses a third each', () => {
+    const seen = { win: 0, draw: 0, lost: 0 };
+    for (let n = 0; n < 3000; n++) {
+      const s = ladder(seed(n), 'rps', 'medium', ['rock'], 0.01);
+      const theirs = (s.view.throws as string[])[0];
+      const want = theirs === 'rock' ? 'draw' : theirs === 'scissors' ? 'win' : 'lost';
+      expect(s.status).toBe(want === 'lost' ? 'lost' : 'active');
+      expect(s.multiplier).toBe({ win: 1.98, draw: 1, lost: 0 }[want]);
+      seen[want as keyof typeof seen]++;
+    }
+    for (const v of Object.values(seen)) expect(v / 3000).toBeCloseTo(1 / 3, 1);
+    expect(ladder(seed(1), 'rps', 'medium', [], 0.01).next).toEqual(Object.fromEntries(RPS_MOVES.map((m) => [m, 1.98])));
+  });
+
+  it('alley tiles are fair before the edge and snakes end the round', () => {
+    for (const level of LADDER_LEVELS) {
+      const tiles = alleyTiles(level);
+      expect(Object.entries(tiles).reduce((a, [t, m]) => a + ((6 - Math.abs(Number(t) - 7)) / 36) * m, 0)).toBeCloseTo(1, 9);
+      for (let n = 0; n < 100; n++) {
+        const s = ladder(seed(n), 'alley', level, ['go'], 0.01);
+        const [a, b] = (s.view.rolls as [number, number][])[0]!;
+        expect(s.status).toBe(ALLEY_SNAKES[level].includes(a + b) ? 'lost' : 'active');
+        if (s.status === 'active') expect(s.multiplier).toBeLessThanOrEqual(0.99 * tiles[a + b]!);
+      }
     }
   });
 });
