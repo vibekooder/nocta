@@ -1,13 +1,15 @@
 'use client';
 
 import { RaikaLogo, RaikaMark, buttonClasses, cn } from '@nocta/ui';
-import { Gift, LayoutDashboard, LogIn, PanelLeftClose, PanelLeftOpen, Wallet } from 'lucide-react';
+import { Gift, LayoutDashboard, LogIn, MessageCircle, PanelLeftClose, PanelLeftOpen, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ACCOUNT_NAV, GAMES, NAV, SANDBOX_NAV } from '@/lib/nav';
+import { ChatPanel } from './chat-panel';
 import { Art, GameThumb } from './game-art';
 import { GameSearch } from './game-search';
+import { useLive } from './live-provider';
 import { useSession } from './session-provider';
 import { UserMenu } from './user-menu';
 import { RealityCheck } from './reality-check';
@@ -32,10 +34,38 @@ function NavLink({ href, label, icon: Icon, collapsed, pathname }: { href: strin
   );
 }
 
+const CHAT_KEY = 'raika:chat';
+
+/**
+ * Chat visibility. null means the visitor has not chosen: docked open where there is room (2xl), closed
+ * elsewhere. Only the docked choice is remembered, so the drawer never opens over a page by itself.
+ */
+function useChatPanel() {
+  const { chat } = useLive();
+  const [open, setOpen] = useState<boolean | null>(null);
+  const [unread, setUnread] = useState(false);
+  const last = chat?.at(-1)?.id;
+  const seen = useRef<number | undefined>(undefined);
+  useEffect(() => { if (window.innerWidth >= 1536 && localStorage.getItem(CHAT_KEY) === 'closed') setOpen(false); }, []);
+  const isOpen = useCallback(() => open ?? window.innerWidth >= 1536, [open]);
+  useEffect(() => {
+    if (last === undefined) return;
+    if (seen.current !== undefined && last > seen.current && !isOpen()) setUnread(true);
+    if (isOpen()) setUnread(false);
+    seen.current = last;
+  }, [last, isOpen]);
+  const set = useCallback((next: boolean) => {
+    setOpen(next);
+    if (window.innerWidth >= 1536) localStorage.setItem(CHAT_KEY, next ? 'open' : 'closed');
+  }, []);
+  return { open, unread, toggle: () => set(!isOpen()), close: useCallback(() => set(false), [set]) };
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const { me } = useSession();
+  const chat = useChatPanel();
   const mobile = me
     ? [NAV[0], NAV[1], { href: '/wallet', label: 'Wallet', icon: Wallet }, { href: '/promotions', label: 'Promos', icon: Gift }, { href: '/dashboard', label: 'Account', icon: LayoutDashboard }]
     : [NAV[0], NAV[1], { href: '/promotions', label: 'Promos', icon: Gift }, { ...NAV[2], label: 'Fairness' }, { href: '/login', label: 'Sign in', icon: LogIn }];
@@ -118,6 +148,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </Link>
               </div>
             )}
+            <button onClick={chat.toggle} aria-label={chat.unread ? 'Live chat, new messages' : 'Live chat'} aria-expanded={chat.open ?? undefined}
+              className="relative grid size-11 shrink-0 place-items-center rounded-input bg-raised text-ink-2 hover:bg-overlay hover:text-ink">
+              <MessageCircle size={19} />
+              {chat.unread && <span className="absolute right-2 top-2 size-2.5 rounded-full bg-accent ring-2 ring-raised" aria-hidden />}
+            </button>
             <UserMenu />
           </div>
         </header>
@@ -125,6 +160,13 @@ export function AppShell({ children }: { children: ReactNode }) {
         <main className="flex-1 px-4 pb-24 pt-6 md:px-8 md:pb-12">{children}</main>
         <RealityCheck />
       </div>
+
+      {chat.open !== false && (
+        <ChatPanel onClose={chat.close} className={cn(
+          'fixed inset-y-0 right-0 z-40 w-full shadow-2xl shadow-black/60 sm:w-[380px] 2xl:sticky 2xl:top-0 2xl:z-10 2xl:h-[calc(100dvh-29px)] 2xl:w-[320px] 2xl:shrink-0 2xl:shadow-none',
+          chat.open === null ? 'hidden 2xl:flex' : 'flex',
+        )} />
+      )}
 
       {/* Mobile bottom navigation */}
       <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 bg-raised shadow-[0_-10px_30px_-10px_rgb(0_0_0/0.8)] md:hidden" aria-label="Main">

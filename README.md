@@ -85,6 +85,15 @@ After that, roles are managed on the Staff page. Every admin action is written t
 - **Four-eyes adjustments:** manual adjustments worth `ADJUSTMENT_REVIEW_USD` (default $250) or more wait under Adjustment approvals until a second staff member approves them.
 - **Security CI** (`.github/workflows/security.yml`): dependency audit, Semgrep and an OWASP ZAP baseline scan on every push and weekly.
 
+## Live bets and chat
+
+- **One stream per page:** `GET /v1/live/stream` (server-sent events) carries settled bets, chat, all-time totals and the online count. `GET /v1/live` returns the same snapshot as JSON. The stream works through the Next.js proxy and nginx without extra settings.
+- **Real bets only from the database:** the feed reads committed rounds from `game_round`. Player names are masked, and slot rounds appear 6 seconds late so a running animation is not spoiled.
+- **Demo bots** (`apps/api/src/live/bots.ts`) keep the feed moving when it is quiet and go silent when players are busy. Every row has `bot: true` and shows a Bot tag. They have no account and no ledger entries, so they are never in totals, big wins, the online count or any report. Turn them off with `LIVE_BOTS=false`.
+- **Online count** is real, and the site shows it only from 5 people up (`SHOW_ONLINE_FROM`).
+- **Chat** needs a verified email and a username. Links are refused, messages are rate limited, and it is paused during a responsible-gambling break. Raika Bot, also tagged, announces real wins of 20x or more and Crash rounds past 25x, and runs a word puzzle without a prize.
+- **Moderation** is the console's Live chat page (`support.manage`): remove a message or mute a player. Both are audited. Messages are deleted after 30 days.
+
 ## Go-live readiness (Phase 8)
 
 Real money stays off. Phase 8 builds what a launch needs around the money, and tracks the outside approvals. Details in [`docs/go-live.md`](docs/go-live.md).

@@ -4,7 +4,7 @@ import { CrashLive } from '@/components/crash-live';
 import { Art } from '@/components/game-art';
 import { GameCard } from '@/components/game-card';
 import { HeroCopy, PromoStrip } from '@/components/home-client';
-import { LiveBets, WinsTicker } from '@/components/live-feed';
+import { LiveBets, LiveTotals, WinsTicker } from '@/components/live-feed';
 import { GAMES, SLOTS } from '@/lib/nav';
 
 const isSlot = (slug: string) => (SLOTS as readonly string[]).includes(slug);
@@ -71,6 +71,8 @@ export default function HomePage() {
       <PromoStrip />
 
       <LiveBets />
+
+      <LiveTotals />
 
       <section className="grid gap-4 md:grid-cols-3">
         {PILLARS.map(({ art, href, title, body }) => (
