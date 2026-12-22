@@ -1,4 +1,4 @@
-import { catwalk, kenoDraw, ladder, LADDER_LEVELS, ladderReveal, market, wheel, WHEEL_SEGMENTS, yarn, baccarat, blackjack, coinflip, crashPoint, diceRoll, drawCards, hashServerSeed, limboResult, minesLayout, plinko, pocketColor, roulettePocket, verifyChainLink } from '@nocta/fair';
+import { catwalk, kenoDraw, ladder, LADDER_GAMES, LADDER_LEVELS, ladderReveal, haul, poker, quick, QUICK_GAMES, temple, triple, ways, market, wheel, WHEEL_SEGMENTS, yarn, baccarat, blackjack, coinflip, crashPoint, diceRoll, drawCards, hashServerSeed, limboResult, minesLayout, plinko, pocketColor, roulettePocket, verifyChainLink } from '@nocta/fair';
 import { BadRequestException, Body, Controller, HttpCode, Post } from '@nestjs/common';
 import { ApiBody, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
@@ -22,7 +22,11 @@ export const VerifySchema = z.discriminatedUnion('game', [
   z.object({ game: z.literal('market'), buy: z.boolean().default(false), ...seed }),
   z.object({ game: z.literal('yarn'), buy: z.boolean().default(false), ...seed }),
   z.object({ game: z.literal('catwalk'), ...seed }),
-  z.object({ game: z.enum(['hilo', 'towers', 'street']), level: z.enum(LADDER_LEVELS).default('medium'), actions: z.array(z.string().max(6)).max(60).default([]), ...seed }),
+  z.object({ game: z.literal('triple'), ...seed }),
+  z.object({ game: z.enum(['haul', 'ways', 'temple']), buy: z.boolean().default(false), ...seed }),
+  z.object({ game: z.enum(QUICK_GAMES), pick: z.string().max(10).default(''), ...seed }),
+  z.object({ game: z.literal('poker'), hold: z.array(z.number().int().min(0).max(4)).max(5).optional(), ...seed }),
+  z.object({ game: z.enum(LADDER_GAMES), level: z.enum(LADDER_LEVELS).default('medium'), actions: z.array(z.string().max(8)).max(60).default([]), ...seed }),
   z.object({ game: z.literal('cards'), count: z.number().int().min(1).max(52), ...seed }),
   z.object({ game: z.literal('baccarat'), ...seed }),
   z.object({ game: z.literal('blackjack'), actions: z.array(z.enum(['hit', 'stand', 'double'])).max(20).default([]), ...seed }),
@@ -62,7 +66,14 @@ export class FairController {
       case 'market': return { game: body.game, serverSeedHash, ...market(input, body.buy) };
       case 'yarn': return { game: body.game, serverSeedHash, ...yarn(input, body.buy) };
       case 'catwalk': return { game: body.game, serverSeedHash, ...catwalk(input) };
-      case 'hilo': case 'towers': case 'street': {
+      case 'triple': return { game: body.game, serverSeedHash, ...triple(input) };
+      case 'haul': case 'ways': case 'temple': return { game: body.game, serverSeedHash, ...{ haul, ways, temple }[body.game](input, body.buy) };
+      case 'poker': return { game: body.game, serverSeedHash, ...poker(input, body.hold) };
+      case 'race': case 'crates': case 'gems': case 'scratch': case 'versus': case 'sicbo': case 'bigsix': {
+        try { return { game: body.game, serverSeedHash, ...quick(input, body.game, body.pick, EDGE) }; }
+        catch (e) { throw new BadRequestException((e as Error).message); }
+      }
+      case 'hilo': case 'towers': case 'street': case 'balloon': case 'cups': case 'rps': case 'alley': {
         try { return { game: body.game, serverSeedHash, ...ladder(input, body.game, body.level, body.actions, EDGE), ...ladderReveal(input, body.game, body.level) }; }
         catch (e) { throw new BadRequestException((e as Error).message); }
       }

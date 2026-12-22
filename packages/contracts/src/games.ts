@@ -43,9 +43,17 @@ export const KenoBetSchema = z.object({
 export const WheelBetSchema = z.object({ ...stake, segments: z.union([z.literal(10), z.literal(20), z.literal(30), z.literal(50)]), risk: z.enum(['low', 'medium', 'high']) });
 
 // Climb-and-cash-out games. `step` is the number of actions already taken, so a double click cannot act twice.
-export const LadderGameSchema = z.enum(['hilo', 'towers', 'street']);
+export const LadderGameSchema = z.enum(['hilo', 'towers', 'street', 'balloon', 'cups', 'rps', 'alley']);
 export const LadderStartSchema = z.object({ ...stake, level: z.enum(['easy', 'medium', 'hard', 'expert']).default('medium') });
-export const LadderStepSchema = z.object({ action: z.string().regex(/^(higher|lower|same|skip|go|[0-3])$/, 'Unknown move'), step: z.number().int().min(0).max(60) });
+export const LadderStepSchema = z.object({ action: z.string().regex(/^(higher|lower|same|skip|go|rock|paper|scissors|[0-3])$/, 'Unknown move'), step: z.number().int().min(0).max(60) });
+
+// One-tap games. `pick` is checked against the game's own options, and is empty where there is nothing to choose.
+export const QuickGameSchema = z.enum(['race', 'crates', 'gems', 'scratch', 'versus', 'sicbo', 'bigsix']);
+export const QuickBetSchema = z.object({ ...stake, pick: z.string().regex(/^[a-z0-9]{0,10}$/, 'Unknown option').default('') });
+export const SlotGameSchema = z.enum(['triple', 'haul', 'ways', 'temple']);
+export const SlotBetSchema = buyable;
+export const PokerStartSchema = z.object(stake);
+export const PokerDrawSchema = z.object({ hold: z.array(z.number().int().min(0).max(4)).max(5).refine((h) => new Set(h).size === h.length, 'Hold each card once') });
 
 export const ClientSeedSchema = z.object({
   clientSeed: z.string().trim().min(1, 'Enter a client seed').max(64, 'At most 64 characters').regex(/^[\x20-\x7e]+$/, 'Use plain letters, digits and symbols'),

@@ -15,12 +15,21 @@ import { KenoGame } from '@/components/games/keno';
 import { MarketGame } from '@/components/games/market';
 import { WheelGame } from '@/components/games/wheel';
 import { YarnGame } from '@/components/games/yarn';
+import { AlleyGame, BalloonGame, CupsGame, RpsGame } from '@/components/games/climbs';
+import { HaulGame } from '@/components/games/haul';
+import { PokerGame } from '@/components/games/poker';
+import { BigSixGame, CratesGame, GemsGame, RaceGame, ScratchGame, SicBoGame, VersusGame } from '@/components/games/quick';
+import { TempleGame } from '@/components/games/temple';
+import { TripleGame } from '@/components/games/triple';
+import { WaysGame } from '@/components/games/ways';
 import { GAMES } from '@/lib/nav';
 
 const SCREENS = {
   dice: DiceGame, crash: CrashGame, mines: MinesGame, plinko: PlinkoGame, limbo: LimboGame,
   blackjack: BlackjackGame, roulette: RouletteGame, coinflip: CoinflipGame, baccarat: BaccaratGame,
   market: MarketGame, yarn: YarnGame, catwalk: CatwalkGame, keno: KenoGame, wheel: WheelGame, hilo: HiloGame, towers: TowersGame, street: StreetGame,
+  temple: TempleGame, haul: HaulGame, ways: WaysGame, triple: TripleGame, race: RaceGame, crates: CratesGame, gems: GemsGame, scratch: ScratchGame, bigsix: BigSixGame, sicbo: SicBoGame, versus: VersusGame,
+  balloon: BalloonGame, alley: AlleyGame, rps: RpsGame, cups: CupsGame, poker: PokerGame,
 } as const;
 
 export function generateStaticParams() {

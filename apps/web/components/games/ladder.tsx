@@ -16,8 +16,8 @@ interface LadderRound<V> {
   steps: number; multiplier: number; next: Record<string, number>; lost: boolean; view: V;
 }
 
-/** Start, step and cash out, shared by the three climbing games. An unfinished round comes back after a reload. */
-function useLadder<V>(game: LadderGame) {
+/** Start, step and cash out, shared by the climbing games. An unfinished round comes back after a reload. */
+export function useLadder<V>(game: LadderGame) {
   const bet = useBet(game);
   const [round, setRound] = useState<LadderRound<V> | null>(null);
   const [level, setLevel] = useState<LadderLevel>('medium');
@@ -53,9 +53,9 @@ function useLadder<V>(game: LadderGame) {
     cashout: () => send('cashout', {}),
   };
 }
-type Ladder<V> = ReturnType<typeof useLadder<V>>;
+export type Ladder<V> = ReturnType<typeof useLadder<V>>;
 
-function LadderControls<V>({ g, levels, children, hint }: { g: Ladder<V>; levels?: boolean; children?: ReactNode; hint?: ReactNode }) {
+export function LadderControls<V>({ g, levels, children, hint }: { g: Ladder<V>; levels?: boolean; children?: ReactNode; hint?: ReactNode }) {
   const { bet, round, active } = g;
   const value = round && active ? (BigInt(round.stake) * BigInt(Math.round(round.multiplier * 100))) / 100n : 0n;
   return (
@@ -77,7 +77,7 @@ function LadderControls<V>({ g, levels, children, hint }: { g: Ladder<V>; levels
   );
 }
 
-function LadderOutcome<V>({ g, idle, lost, className }: { g: Ladder<V>; idle: string; lost: string; className?: string }) {
+export function LadderOutcome<V>({ g, idle, lost, className }: { g: Ladder<V>; idle: string; lost: string; className?: string }) {
   const { round, active, bet } = g;
   const decimals = bet.limit?.decimals ?? 6;
   return (

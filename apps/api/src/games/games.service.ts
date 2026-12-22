@@ -2,6 +2,7 @@ import { fromMinor, toMinor } from '@nocta/contracts';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import {
   catwalk, CATWALK_MAX_WIN, keno, kenoTable, ladder, ladderReveal, market, MARKET_BUY_PRICE, MARKET_MAX_WIN, wheel, wheelTable, yarn, YARN_BUY_PRICE, YARN_MAX_WIN,
+  haul, HAUL_BUY_PRICE, HAUL_MAX_WIN, poker, POKER_HANDS, POKER_MAX_WIN, quick, quickOptions, quickTop, temple, TEMPLE_BUY_PRICE, TEMPLE_MAX_WIN, triple, TRIPLE_MAX_WIN, ways, WAYS_BUY_PRICE, WAYS_MAX_WIN, type QuickGame,
   type KenoRisk, type LadderGame, type LadderLevel, type LadderState, type SeedInput, type WheelRisk,
   baccarat, BACCARAT_PAYOUT, blackjack, coinflip, dice, diceMultiplier, limbo, minesLayout, minesMultiplier, MINES_TILES,
   plinko, plinkoTable, roulette, roulettePayout, type BaccaratSide, type BlackjackAction, type BlackjackState, type CoinSide, type PlinkoRisk,
@@ -18,6 +19,10 @@ const SLOTS = {
   market: { play: market, price: MARKET_BUY_PRICE, maxWin: MARKET_MAX_WIN },
   yarn: { play: yarn, price: YARN_BUY_PRICE, maxWin: YARN_MAX_WIN },
   catwalk: { play: (input: SeedInput) => catwalk(input), price: 0, maxWin: CATWALK_MAX_WIN },
+  triple: { play: (input: SeedInput) => triple(input), price: 0, maxWin: TRIPLE_MAX_WIN },
+  haul: { play: haul, price: HAUL_BUY_PRICE, maxWin: HAUL_MAX_WIN },
+  ways: { play: ways, price: WAYS_BUY_PRICE, maxWin: WAYS_MAX_WIN },
+  temple: { play: temple, price: TEMPLE_BUY_PRICE, maxWin: TEMPLE_MAX_WIN },
 };
 
 @Injectable()
@@ -122,12 +127,21 @@ export class GamesService {
     });
   }
 
+  /** Cat Race, Crates, Gems, Lucky Scratch, Cat vs Dog, Sic Bo and Big Six: one option, one result. */
+  async quick(p: Player, game: QuickGame, b: Stake & { pick: string }) {
+    if (!quickOptions(game).includes(b.pick)) throw new BadRequestException({ message: 'Choose one of the options for this game', field: 'pick' });
+    const { lim, stake } = await this.stake(b);
+    const cfg = await this.engine.config(game);
+    this.engine.assertPotential(stake, quickTop(game, b.pick, cfg.edge), lim);
+    return this.engine.playInstant(p, game, b.currency, stake, { pick: b.pick }, (input, edge) => quick(input, game, b.pick, edge));
+  }
+
   // ------------------------------------------------------------ slots
   /**
    * `amount` is the bet per spin. Buying the free spins charges `price` bets as one stake, so balance,
    * responsible-gambling limits and rakeback all see what the player really paid.
    */
-  async slot(p: Player, code: 'market' | 'yarn' | 'catwalk', b: Stake & { buy?: boolean }) {
+  async slot(p: Player, code: keyof typeof SLOTS, b: Stake & { buy?: boolean }) {
     const game = SLOTS[code];
     const lim = await this.engine.limits(b.currency, code);
     const bet = this.engine.parseStake(b.amount, lim);
@@ -136,12 +150,12 @@ export class GamesService {
     if (stake > lim.maxBet) throw new BadRequestException({ message: `Free spins cost ${game.price} bets, and one round can cost at most ${fromMinor(lim.maxBet, lim.decimals)} ${lim.display}. Lower your bet.`, field: 'amount' });
     this.engine.assertPotential(bet, game.maxWin, lim);
     return this.engine.playInstant(p, code, b.currency, stake, { bet: bet.toString(), buy }, (input) => {
-      const r = game.play(input, buy);
-      return { payout: (bet * BigInt(r.total)) / 100n, outcome: { spins: r.spins, total: r.total, maxed: r.maxed } };
+      const { total, ...rest } = game.play(input, buy);
+      return { payout: (bet * BigInt(total)) / 100n, outcome: { ...rest, total } };
     });
   }
 
-  // ------------------------------------------------------------ hilo, towers, street cat
+  // ------------------------------------------------------------ climb and cash out
   private ladderView(round: RoundRow, input: SeedInput, edge: number) {
     const game = round.game_code as LadderGame;
     const level = round.params.level as LadderLevel;
@@ -202,6 +216,39 @@ export class GamesService {
   async ladderActive(userId: string, game: LadderGame) {
     const round = await this.engine.active(userId, game);
     return round ? this.ladderView(round, await this.engine.inputFor(round), Number(round.house_edge)) : null;
+  }
+
+  // ------------------------------------------------------------ video poker
+  private pokerView(round: RoundRow, input: SeedInput) {
+    const hold = round.state.hold as number[] | undefined;
+    const s = poker(input, hold);
+    return {
+      id: round.id, game: 'poker', currency: round.currency_code, stake: round.stake, payout: round.payout, status: round.status, nonce: round.nonce,
+      cards: s.cards, hold: hold ?? [], hand: s.hand, multiplier: round.status === 'settled' ? Number(round.multiplier) : s.multiplier,
+    };
+  }
+
+  async pokerStart(p: Player, b: Stake) {
+    const lim = await this.engine.limits(b.currency, 'poker');
+    const stake = this.engine.parseStake(b.amount, lim);
+    this.engine.assertPotential(stake, POKER_MAX_WIN, lim);
+    const r = await this.engine.startRound(p, 'poker', b.currency, stake, {});
+    return { ...this.pokerView(r.round, await this.engine.inputFor(r.round)), balance: r.balance };
+  }
+
+  async pokerDraw(userId: string, roundId: string, hold: number[]) {
+    return this.engine.withRound(userId, roundId, 'poker', async (c, round, input) => {
+      const s = poker(input, hold);
+      await c.query('INSERT INTO round_action (round_id, action, payload) VALUES ($1, $2, $3)', [round.id, 'draw', { hold }]);
+      const settled = await this.engine.settle(c, round, applyMultiplier(BigInt(round.stake), s.multiplier),
+        { cards: s.cards, hand: s.hand === null ? null : POKER_HANDS[s.hand]!.name }, { actions: hold.map(String), hold });
+      return { ...this.pokerView(settled, input), balance: await this.engine.availableBalance(c, userId, round.currency_code) };
+    });
+  }
+
+  async pokerActive(userId: string) {
+    const round = await this.engine.active(userId, 'poker');
+    return round ? this.pokerView(round, await this.engine.inputFor(round)) : null;
   }
 
   // ------------------------------------------------------------ mines
