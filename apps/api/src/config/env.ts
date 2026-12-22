@@ -33,6 +33,10 @@ export const EnvSchema = z.object({
   SIM_BLOCK_MS: z.coerce.number().int().min(0).default(3000),
   /** Crash room tick in ms. 0 disables the background loop (tests drive it by hand). */
   CRASH_TICK_MS: z.coerce.number().int().min(0).default(200),
+  /** How often the live stream looks for new bets and chat events, in ms. 0 disables the timer (tests drive it by hand). */
+  LIVE_TICK_MS: z.coerce.number().int().min(0).default(1000),
+  /** Raika's demo bots in the live bets feed. Every bot row is labelled and none is ever stored or counted. */
+  LIVE_BOTS: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
   /** How often expired bonuses are swept, in ms. 0 disables the timer (tests). */
   BONUS_SWEEP_MS: z.coerce.number().int().min(0).default(60000),
   /** Run the ledger reconciliation when the last run is older than this, in ms. 0 disables the schedule. */

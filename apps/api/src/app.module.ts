@@ -26,6 +26,10 @@ import { CrashService } from './games/crash.service.js';
 import { GameEngine } from './games/engine.service.js';
 import { GamesController, GamesPublicController } from './games/games.controller.js';
 import { GamesService } from './games/games.service.js';
+import { ChatService } from './live/chat.service.js';
+import { FeedService } from './live/feed.service.js';
+import { ChatAdminController, ChatController, LiveController } from './live/live.controller.js';
+import { LiveService } from './live/live.service.js';
 import { SeedsService } from './games/seeds.service.js';
 import { AffiliateService } from './rewards/affiliate.service.js';
 import { BonusService } from './rewards/bonus.service.js';
@@ -49,7 +53,7 @@ export class AppModule {
     return {
       module: AppModule,
       controllers: [HealthController, CurrenciesController, FairController, AuthController, MeController, WalletController, RgController, GamesPublicController, GamesController, RewardsPublicController, RewardsController, env.SANDBOX_TOOLS === 'account' ? DevAccountController : DevController,
-        AdminAuthController, AdminController, HelpController, SupportController, ComplianceController],
+        AdminAuthController, AdminController, HelpController, SupportController, ComplianceController, LiveController, ChatController, ChatAdminController],
       providers: [
         { provide: ENV, useValue: env },
         DbService,
@@ -68,6 +72,9 @@ export class AppModule {
         GameEngine,
         GamesService,
         CrashService,
+        FeedService,
+        ChatService,
+        LiveService,
         RewardsService,
         BonusService,
         AffiliateService,

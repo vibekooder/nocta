@@ -6,6 +6,7 @@ import { SandboxBanner } from '@nocta/ui';
 import type { Metadata, Viewport } from 'next';
 import { connection } from 'next/server';
 import { AppShell } from '@/components/app-shell';
+import { LiveProvider } from '@/components/live-provider';
 import { SessionProvider } from '@/components/session-provider';
 
 export const metadata: Metadata = {
@@ -23,7 +24,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <SandboxBanner />
         <SessionProvider>
-          <AppShell>{children}</AppShell>
+          <LiveProvider>
+            <AppShell>{children}</AppShell>
+          </LiveProvider>
         </SessionProvider>
       </body>
     </html>

@@ -1,34 +1,41 @@
 'use client';
 
+import type { FeedRow } from '@nocta/contracts';
 import { cn } from '@nocta/ui';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { fmt } from '@/lib/wallet';
 import { GameThumb } from './game-art';
+import { BotTag, SHOW_ONLINE_FROM, useLive } from './live-provider';
 
-export interface FeedRow {
-  id: string; game: string; gameName: string; player: string; currency: string; decimals: number;
-  stake: string; payout: string; multiplier: number; settledAt: string;
-}
-
-/** Polls the public feed of settled bets. Every row is a real round from the ledger-backed game engine. */
-export function useFeed(kind: 'all' | 'big', every = 5000) {
+/** Recent wins of 2x or more by players, from the public feed. Demo bots are never in here. */
+function useBigWins(every = 15_000) {
   const [rows, setRows] = useState<FeedRow[] | null>(null);
   useEffect(() => {
     let alive = true;
-    const load = () => api<FeedRow[]>(`/v1/games/feed${kind === 'big' ? '?kind=big' : ''}`).then((r) => alive && setRows(r)).catch(() => alive && setRows((x) => x ?? []));
-    void load();
+    const load = () => {
+      if (document.hidden) return;
+      api<FeedRow[]>('/v1/games/feed?kind=big').then((r) => alive && setRows(r)).catch(() => alive && setRows((x) => x ?? []));
+    };
+    load();
     const t = setInterval(load, every);
     return () => { alive = false; clearInterval(t); };
-  }, [kind, every]);
+  }, [every]);
   return rows;
+}
+
+function ago(iso: string, now: number) {
+  const s = Math.max(0, Math.round((now - Date.parse(iso)) / 1000));
+  if (s < 5) return 'now';
+  if (s < 60) return `${s}s`;
+  if (s < 3600) return `${Math.floor(s / 60)}m`;
+  return s < 86_400 ? `${Math.floor(s / 3600)}h` : `${Math.floor(s / 86_400)}d`;
 }
 
 /** Horizontal ticker of recent wins at the top of the home page. */
 export function WinsTicker() {
-  const rows = useFeed('all', 8000);
-  const wins = (rows ?? []).filter((r) => BigInt(r.payout) > BigInt(r.stake));
+  const wins = useBigWins() ?? [];
   if (wins.length === 0) return null;
   const loop = [...wins, ...wins];
   return (
@@ -40,7 +47,7 @@ export function WinsTicker() {
             className="flex items-center gap-3 rounded-input bg-raised py-2 pl-2 pr-4 hover:bg-overlay">
             <GameThumb slug={r.game} className="size-11" />
             <span className="leading-tight">
-              <span className="block text-xs text-ink-3">{r.player}</span>
+              <span className="block text-xs text-ink-3">{r.player} · {r.multiplier.toFixed(2)}×</span>
               <span className="mt-0.5 block text-sm font-bold text-positive tabular">+{fmt(BigInt(r.payout) - BigInt(r.stake), r.decimals)} <span className="font-medium text-ink-3">{r.currency}</span></span>
             </span>
           </Link>
@@ -50,59 +57,121 @@ export function WinsTicker() {
   );
 }
 
-/** Live bets table with All / Big wins tabs. */
+/** Counts from the previous value to the next one. */
+function CountUp({ value, format }: { value: number; format: (n: number) => string }) {
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
+  useEffect(() => {
+    const start = performance.now();
+    const a = from.current;
+    let raf = 0;
+    const step = (t: number) => {
+      const p = Math.min(1, (t - start) / 900);
+      from.current = a + (value - a) * (1 - (1 - p) ** 3);
+      setShown(from.current);
+      if (p < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return <>{format(shown)}</>;
+}
+
+const whole = (n: number) => Math.round(n).toLocaleString('en-US');
+const usd = (n: number) => `$${whole(n)}`;
+
+/** All-time totals of the site, straight from settled rounds. */
+export function LiveTotals() {
+  const { totals } = useLive();
+  const tiles = [
+    { label: 'Bets settled', value: totals?.rounds, format: whole },
+    { label: 'Wagered, demo funds', value: totals?.wageredUsd, format: usd },
+    { label: 'Paid out, demo funds', value: totals?.paidUsd, format: usd },
+    { label: 'Biggest multiplier', value: totals?.topMultiplier, format: (n: number) => `${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}×` },
+    { label: 'Crash rounds run', value: totals?.crashRounds, format: whole },
+  ];
+  return (
+    <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-card bg-canvas sm:grid-cols-3 lg:grid-cols-5" aria-label="All-time totals">
+      {tiles.map((t) => (
+        <div key={t.label} className="flex flex-col-reverse justify-end bg-raised px-5 py-4 last:max-sm:col-span-2 sm:max-lg:last:col-span-2">
+          <dt className="mt-1 text-xs text-ink-3">{t.label}</dt>
+          <dd className="font-display text-lg font-extrabold tracking-[-0.03em] tabular md:text-xl">
+            {t.value === undefined ? <span className="inline-block h-5 w-20 animate-pulse rounded bg-overlay" /> : <CountUp value={t.value} format={t.format} />}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+const TABS = [['all', 'All bets'], ['players', 'Players only'], ['big', 'Big wins']] as const;
+
+/** Bets as they settle, pushed by the server. Demo bot rows always carry the Bot tag. */
 export function LiveBets() {
-  const [kind, setKind] = useState<'all' | 'big'>('all');
-  const rows = useFeed(kind);
+  const { bets, online } = useLive();
+  const wins = useBigWins();
+  const [kind, setKind] = useState<(typeof TABS)[number][0]>('all');
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 5000); return () => clearInterval(t); }, []);
+
+  const rows = kind === 'big' ? wins : kind === 'players' ? bets?.filter((b) => !b.bot) ?? null : bets;
+  const shown = rows?.slice(0, 12) ?? null;
   return (
     <section>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h2 className="flex items-center gap-2.5 font-display text-xl font-extrabold tracking-[-0.03em] md:text-2xl">
           <span className="relative flex size-2.5"><span className="absolute inline-flex size-full animate-ping rounded-full bg-positive opacity-60" /><span className="relative inline-flex size-2.5 rounded-full bg-positive" /></span>
           Live bets
+          {online >= SHOW_ONLINE_FROM && <span className="font-sans text-sm font-semibold tracking-normal text-ink-2">{online} online</span>}
         </h2>
-        <div className="flex rounded-input bg-raised p-1 text-sm font-semibold" role="tablist">
-          {(['all', 'big'] as const).map((k) => (
+        <div className="flex rounded-input bg-raised p-1 text-sm font-semibold" role="tablist" aria-label="Which bets to show">
+          {TABS.map(([k, label]) => (
             <button key={k} role="tab" aria-selected={kind === k} onClick={() => setKind(k)}
-              className={cn('rounded-[9px] px-3.5 py-1.5 transition-colors', kind === k ? 'bg-hover text-ink' : 'text-ink-2 hover:text-ink')}>
-              {k === 'all' ? 'All bets' : 'Big wins'}
+              className={cn('rounded-[9px] px-3 py-1.5 transition-colors sm:px-3.5', kind === k ? 'bg-hover text-ink' : 'text-ink-2 hover:text-ink')}>
+              {label}
             </button>
           ))}
         </div>
       </div>
       <div className="overflow-hidden rounded-card bg-raised p-2">
-        {rows === null ? <div className="h-48 animate-pulse" /> : rows.length === 0 ? (
-          <p className="p-6 text-sm text-ink-2">No bets yet. The first sandbox round played anywhere on Raika shows up here.</p>
+        {shown === null ? <div className="h-48 animate-pulse" /> : shown.length === 0 ? (
+          <p className="p-6 text-sm text-ink-2">{kind === 'big' ? 'No big wins yet. A win of 2× or more shows up here.' : 'No player bets yet. The next round played anywhere on Raika shows up here.'}</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[560px] text-sm">
-              <thead className="text-left text-xs text-ink-3">
-                <tr><th className="px-4 py-3 font-semibold">Game</th><th className="font-semibold">Player</th><th className="font-semibold">Bet</th><th className="font-semibold">Multiplier</th><th className="pr-4 text-right font-semibold">Profit</th></tr>
-              </thead>
-              <tbody>
-                {rows.slice(0, 12).map((r) => {
-                  const net = BigInt(r.payout) - BigInt(r.stake);
-                  const won = net > 0n;
-                  return (
-                    <tr key={r.id} className="animate-pop odd:bg-canvas/45 [&>td:first-child]:rounded-l-[10px] [&>td:last-child]:rounded-r-[10px]">
-                      <td className="px-4 py-2.5">
-                        <Link href={`/casino/${r.game}`} className="flex items-center gap-3 font-semibold hover:text-accent">
-                          <GameThumb slug={r.game} className="size-8" />
-                          {r.gameName}
-                        </Link>
-                      </td>
-                      <td className="text-ink-2">{r.player}</td>
-                      <td className="tabular">{fmt(r.stake, r.decimals)} <span className="text-ink-3">{r.currency}</span></td>
-                      <td className={cn('tabular', won ? 'text-ink' : 'text-ink-3')}>{r.multiplier.toFixed(2)}×</td>
-                      <td className={cn('pr-4 text-right font-semibold tabular', won ? 'text-positive' : 'text-ink-3')}>
-                        {won ? '+' : ''}{fmt(net, r.decimals)}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <table className="w-full table-fixed text-sm">
+            <thead className="text-left text-xs text-ink-3">
+              <tr>
+                <th className="w-[38%] px-2 py-3 font-semibold sm:w-[27%] sm:px-4">Game</th><th className="w-[34%] font-semibold sm:w-[23%]">Player</th>
+                <th className="font-semibold max-sm:hidden">Bet</th><th className="w-[14%] font-semibold max-sm:hidden">Multiplier</th>
+                <th className="pr-2 text-right font-semibold sm:pr-4">Profit</th><th className="w-14 pr-4 text-right font-semibold max-sm:hidden">Time</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((r) => {
+                const net = BigInt(r.payout) - BigInt(r.stake);
+                const won = net > 0n;
+                return (
+                  <tr key={r.id} className="animate-pop odd:bg-canvas/45 [&>td:first-child]:rounded-l-[10px] [&>td:last-child]:rounded-r-[10px] max-sm:[&>td:nth-child(5)]:rounded-r-[10px]">
+                    <td className="px-2 py-2.5 sm:px-4">
+                      <Link href={`/casino/${r.game}`} className="flex items-center gap-2 font-semibold hover:text-accent sm:gap-3">
+                        <GameThumb slug={r.game} className="size-8 shrink-0" />
+                        <span className="truncate">{r.gameName}</span>
+                      </Link>
+                    </td>
+                    <td className="text-ink-2"><span className="flex items-center gap-1.5"><span className="truncate">{r.player}</span>{r.bot && <BotTag />}</span></td>
+                    <td className="truncate tabular max-sm:hidden">{fmt(r.stake, r.decimals)} <span className="text-ink-3">{r.currency}</span></td>
+                    <td className={cn('tabular max-sm:hidden', won ? 'text-ink' : 'text-ink-3')}>{r.multiplier.toFixed(2)}×</td>
+                    <td className={cn('truncate pr-2 text-right font-semibold tabular sm:pr-4', won ? 'text-positive' : 'text-ink-3')}>
+                      {won ? '+' : ''}{fmt(net, r.decimals)}
+                    </td>
+                    <td className="pr-4 text-right text-xs text-ink-3 tabular max-sm:hidden">{ago(r.settledAt, now)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+        {kind === 'all' && bets?.some((b) => b.bot) && (
+          <p className="px-2 pb-2 pt-3 text-xs text-ink-3 sm:px-4">Rows tagged Bot are Raika&rsquo;s own demo bots, not players. They are left out of big wins and all totals.</p>
         )}
       </div>
     </section>
