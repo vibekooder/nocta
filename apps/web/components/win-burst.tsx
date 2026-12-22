@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import type { HistoryRound } from '@/lib/games';
 import { fmt } from '@/lib/wallet';
+import { sound } from '@/lib/sound';
 import { CoinFx, reducedMotion } from './coin-fx';
 import { Art } from './game-art';
 
@@ -26,7 +27,7 @@ export function WinBurst() {
   const ref = useRef<HTMLCanvasElement>(null);
   const fx = useRef<CoinFx | null>(null);
   useEffect(() => { const f = new CoinFx(ref.current!); fx.current = f; return () => f.destroy(); }, []);
-  useWin(() => { if (!reducedMotion()) fx.current?.fountain(); });
+  useWin(() => { sound.win(); if (!reducedMotion()) fx.current?.fountain(); });
   return <canvas ref={ref} className="pointer-events-none absolute inset-0 z-20 size-full" aria-hidden />;
 }
 
@@ -60,6 +61,7 @@ export function BigWin({ game }: { game: string }) {
     const { round, tier } = win; const calm = reducedMotion();
     const bye = setTimeout(() => setWin(null), tier.ms);
     const fx = new CoinFx(canvas.current!);
+    sound.bigWin();
     if (!calm) fx.rain(tier.coins);
     const total = BigInt(round.payout); const t0 = performance.now(); let raf = 0;
     const count = (t: number) => {

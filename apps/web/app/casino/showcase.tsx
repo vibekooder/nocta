@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CoinFx, reducedMotion } from '@/components/coin-fx';
 import { Art, GameThumb, themeBackground, type ArtName } from '@/components/game-art';
 import { Bulbs } from '@/components/stage-fx';
+import { sound } from '@/lib/sound';
 import { GAMES } from '@/lib/nav';
 
 const at = (i: number) => GAMES[(i + GAMES.length) % GAMES.length]!;
@@ -40,7 +41,8 @@ export function Showcase() {
     let last = i;
     const step = (k: number) => {
       setPrev(last); setI(path[k]!); last = path[k]!;
-      if (k === steps - 1) { setMode('picked'); fx.current?.fountain(80); return; }
+      if (k === steps - 1) { setMode('picked'); fx.current?.fountain(80); sound.win(); return; }
+      sound.tick();
       timer.current = setTimeout(() => step(k + 1), 55 + 420 * (k / steps) ** 4);
     };
     step(0);

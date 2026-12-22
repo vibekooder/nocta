@@ -9,7 +9,9 @@ import { parseAmount, useCatalogue, useWallet, verifyHref, walletChanged, type B
 import { GAMES } from '@/lib/nav';
 import { fmt, newIdempotencyKey } from '@/lib/wallet';
 import { Art, GameThumb, type ArtName } from '../game-art';
+import { sound } from '@/lib/sound';
 import { useSession } from '../session-provider';
+import { SoundToggle } from '../sound-toggle';
 import { StageScene } from '../stage-fx';
 import { BigWin, celebrateWin, WinBurst } from '../win-burst';
 
@@ -114,6 +116,7 @@ export function GamePage({ bet, title, blurb, controls, children, note }: { bet:
         </div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 bg-canvas/40 px-4 py-3 text-xs text-ink-3 md:px-5">
           {bet.info && <span>RTP <b className="font-semibold text-ink">{(100 - bet.info.houseEdge * 100).toFixed(2)}%</b></span>}
+          <SoundToggle className="-my-1 size-8 rounded-[9px] bg-raised" />
           <span>Test funds only</span>
           {bet.me ? <FairnessStrip refreshKey={bet.historyKey} /> : <Link href="/fairness" className="ml-auto flex items-center gap-1.5 font-semibold text-ink-2 hover:text-ink"><ShieldCheck size={15} className="text-positive" />Provably fair</Link>}
         </div>
@@ -223,7 +226,7 @@ export function StakeInputs({ bet, disabled }: { bet: BetState; disabled?: boole
 
 export function PlaceButton({ bet, label = 'Place bet', disabled, onClick }: { bet: BetState; label?: string; disabled?: boolean; onClick: () => void }) {
   return (
-    <Button type="button" size="lg" loading={bet.busy} disabled={disabled || !!bet.stakeError || !bet.limit} onClick={onClick} className="h-14 w-full text-base">
+    <Button type="button" size="lg" loading={bet.busy} disabled={disabled || !!bet.stakeError || !bet.limit} onClick={() => { sound.tap(); onClick(); }} className="h-14 w-full text-base">
       {label}
     </Button>
   );

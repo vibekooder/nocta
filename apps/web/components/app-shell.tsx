@@ -3,10 +3,12 @@
 import { RaikaLogo, RaikaMark, buttonClasses, cn } from '@nocta/ui';
 import { ChevronDown, Gift, LayoutDashboard, LogIn, MessageCircle, PanelLeftClose, PanelLeftOpen, Wallet } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ACCOUNT_NAV, GAMES, NAV, SANDBOX_NAV } from '@/lib/nav';
 import { ChatPanel } from './chat-panel';
+import { sound } from '@/lib/sound';
+import { SoundToggle } from './sound-toggle';
 import { Art, GAME_THEME, GameThumb, type ArtName } from './game-art';
 import { GameSearch } from './game-search';
 import { useLive } from './live-provider';
@@ -84,9 +86,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const { me } = useSession();
   const chat = useChatPanel();
-  const mobile = me
-    ? [NAV[0], NAV[1], { href: '/wallet', label: 'Wallet', icon: Wallet }, { href: '/promotions', label: 'Promos', icon: Gift }, { href: '/dashboard', label: 'Account', icon: LayoutDashboard }]
-    : [NAV[0], NAV[1], { href: '/promotions', label: 'Promos', icon: Gift }, { ...NAV[2], label: 'Fairness' }, { href: '/login', label: 'Sign in', icon: LogIn }];
+  const router = useRouter();
+  // Two links each side of the lucky button.
+  const mobile = [NAV[0], NAV[1], { href: '/promotions', label: 'Promos', icon: Gift }, me ? { href: '/dashboard', label: 'Account', icon: LayoutDashboard } : { href: '/login', label: 'Sign in', icon: LogIn }];
+  const lucky = () => {
+    const others = GAMES.filter((g) => pathname !== `/casino/${g.slug}`);
+    sound.coin(4); navigator.vibrate?.(18);
+    router.push(`/casino/${others[Math.floor(Math.random() * others.length)]!.slug}`);
+  };
 
   return (
     <div className="flex min-h-[calc(100dvh-29px)]">
@@ -183,6 +190,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </Link>
               </div>
             )}
+            <SoundToggle className={cn('size-11 rounded-input bg-raised hover:bg-overlay', me ? 'max-sm:hidden' : 'max-[359px]:hidden')} />
             <button onClick={chat.toggle} aria-label={chat.unread ? 'Live chat, new messages' : 'Live chat'} aria-expanded={chat.open ?? undefined}
               className="relative grid size-11 shrink-0 place-items-center rounded-input bg-raised text-ink-2 hover:bg-overlay hover:text-ink">
               <MessageCircle size={19} />
@@ -192,7 +200,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 px-4 pb-24 pt-6 md:px-8 md:pb-12">{children}</main>
+        <main className="flex-1 px-4 pb-32 pt-6 md:px-8 md:pb-12">{children}</main>
         <RealityCheck />
       </div>
 
@@ -203,15 +211,20 @@ export function AppShell({ children }: { children: ReactNode }) {
         )} />
       )}
 
-      {/* Mobile bottom navigation */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 bg-raised shadow-[0_-10px_30px_-10px_rgb(0_0_0/0.8)] md:hidden" aria-label="Main">
-        {mobile.map(({ href, label, icon: Icon }) => (
-          <Link key={href} href={href} aria-current={isActive(pathname, href) ? 'page' : undefined}
-            className={cn('relative flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold', isActive(pathname, href) ? 'text-ink before:absolute before:top-0 before:h-[3px] before:w-10 before:rounded-b-full before:bg-accent [&_svg]:text-accent' : 'text-ink-3')}>
+      {/* Mobile dock */}
+      <nav className="fixed inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom))] z-30 grid grid-cols-[1fr_1fr_76px_1fr_1fr] items-center rounded-[26px] bg-[#171a3d]/88 shadow-[inset_0_1px_0_rgb(255_255_255/0.16),0_18px_40px_-8px_rgb(0_0_0/0.85)] backdrop-blur-xl md:hidden" aria-label="Main">
+        {mobile.map(({ href, label, icon: Icon }, i) => (
+          <Link key={href} href={href} aria-current={isActive(pathname, href) ? 'page' : undefined} style={{ gridColumn: i < 2 ? i + 1 : i + 2 }}
+            className={cn('row-start-1 flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold', isActive(pathname, href) ? 'text-ink [&_svg]:text-accent' : 'text-ink-2')}>
             <Icon size={20} />
             <span className="max-w-full truncate px-1">{label}</span>
           </Link>
         ))}
+        <button type="button" onClick={lucky} aria-label="Open a random game" className="group relative col-start-3 row-start-1 flex h-16 flex-col items-center justify-end pb-2 text-[11px] font-extrabold text-[#ffd66e]">
+          <span className="absolute -top-7 size-[70px] rounded-full bg-accent/50 blur-lg" aria-hidden />
+          <Art name="heads" eager className="absolute -top-8 size-[76px] drop-shadow-[0_8px_10px_rgb(0_0_0/0.6)] transition-transform duration-150 group-active:scale-90" />
+          Lucky
+        </button>
       </nav>
     </div>
   );

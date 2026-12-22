@@ -21,9 +21,9 @@ export function HeroCopy({ children }: { children: ReactNode }) {
     return (
       <>
         {children}
-        <div className="mt-7 flex flex-wrap gap-3">
-          <Link href="/register" className={buttonClasses({ size: 'lg' })}>Join Raika <ArrowRight size={18} /></Link>
-          <Link href="/casino" className={buttonClasses({ variant: 'secondary', size: 'lg' })}>See the games</Link>
+        <div className="mt-5 flex gap-2.5 md:mt-7 md:gap-3">
+          <Link href="/register" className={buttonClasses({ size: 'lg', className: 'max-sm:flex-1 max-sm:px-3' })}>Join Raika <ArrowRight size={18} /></Link>
+          <Link href="/casino" className={buttonClasses({ variant: 'secondary', size: 'lg', className: 'max-sm:flex-1 max-sm:px-3' })}>See the games</Link>
         </div>
       </>
     );
@@ -31,10 +31,10 @@ export function HeroCopy({ children }: { children: ReactNode }) {
   return (
     <>
       <h1 className="text-chunk font-display text-[30px] [--chunk:#170a52] font-black leading-[1.02] tracking-[-0.045em] sm:text-[40px] lg:text-[36px] @min-[1080px]:text-[52px]">
-        Welcome back,<br /><span className="break-words text-accent">{me.username ?? me.email.split('@')[0]}</span>
+        Welcome back,<br /><span className="break-words text-gold">{me.username ?? me.email.split('@')[0]}</span>
       </h1>
       {vip && (
-        <Link href="/rewards" className="mt-6 block max-w-sm rounded-card bg-black/30 p-4 transition-colors hover:bg-black/40">
+        <Link href="/rewards" className="mt-4 block max-w-sm rounded-card bg-black/45 p-3 backdrop-blur-sm md:mt-6 md:p-4 transition-colors hover:bg-black/40">
           <span className="flex items-center gap-3">
             <Art name={`vip${vip.tier.level + 1}` as ArtName} className="-my-2 size-14" eager />
             <span className="flex-1"><span className="block font-display text-base font-extrabold tracking-tight">{vip.tier.name}</span><span className="block text-xs text-white/75">{vip.tier.rakebackPct}% rakeback on every bet</span></span>
@@ -44,9 +44,9 @@ export function HeroCopy({ children }: { children: ReactNode }) {
           <span className="mt-2 block text-xs text-white/75">{vip.next ? `${usd(Math.max(0, vip.next.minWagerUsd - vip.wageredUsd))} more wagered to ${vip.next.name}` : 'You are at the top tier.'}</span>
         </Link>
       )}
-      <div className="mt-6 flex flex-wrap gap-3">
-        <Link href="/casino" className={buttonClasses({ size: 'lg' })}>Play now <ArrowRight size={18} /></Link>
-        <Link href="/wallet?tab=deposit" className={buttonClasses({ variant: 'secondary', size: 'lg' })}>Get test funds</Link>
+      <div className="mt-5 flex gap-2.5 md:mt-6 md:gap-3">
+        <Link href="/casino" className={buttonClasses({ size: 'lg', className: 'max-sm:flex-1 max-sm:px-3' })}>Play now <ArrowRight size={18} /></Link>
+        <Link href="/wallet?tab=deposit" className={buttonClasses({ variant: 'secondary', size: 'lg', className: 'max-sm:flex-1 max-sm:px-3' })}>Get test funds</Link>
       </div>
     </>
   );
