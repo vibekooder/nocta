@@ -50,10 +50,10 @@ export function Showcase() {
 
   return (
     <section aria-label="Featured games" onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}
-      className="relative isolate flex min-h-[380px] flex-col justify-end overflow-clip rounded-modal p-6 text-white md:min-h-[400px] md:justify-center md:p-12" style={{ background: themeBackground(at(prev).slug) }}>
+      className="relative isolate flex min-h-[340px] flex-col justify-end overflow-clip rounded-modal p-6 text-white md:min-h-[330px] md:justify-center md:p-10" style={{ background: themeBackground(at(prev).slug) }}>
       <span key={`bg${i}`} className="absolute inset-0 -z-20 animate-fade" style={{ background: themeBackground(game.slug) }} aria-hidden />
       <span className="absolute left-1/2 top-[34%] -z-20 size-[900px] -translate-x-1/2 -translate-y-1/2 md:left-[70%] md:top-1/2 md:size-[1300px]" aria-hidden><span className="sunburst block size-full animate-rays text-white/14" /></span>
-      <span key={`art${i}`} aria-hidden className={cn('absolute left-1/2 top-[30%] -z-10 size-[270px] -translate-x-1/2 -translate-y-1/2 md:left-[70%] md:top-1/2 md:size-[460px]', mode === 'spinning' ? 'animate-reel' : 'animate-slam')}>
+      <span key={`art${i}`} aria-hidden className={cn('absolute left-1/2 top-[30%] -z-10 size-[270px] -translate-x-1/2 -translate-y-1/2 md:left-[70%] md:top-1/2 md:size-[390px]', mode === 'spinning' ? 'animate-reel' : 'animate-slam')}>
         <Art name={game.slug as ArtName} eager className="size-full animate-float drop-shadow-[0_30px_30px_rgb(0_0_0/0.45)]" />
       </span>
       <span className="absolute inset-0 -z-10 bg-gradient-to-t from-black/70 via-black/10 to-transparent md:bg-gradient-to-r md:from-black/55" aria-hidden />

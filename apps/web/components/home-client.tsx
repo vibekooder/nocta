@@ -1,11 +1,15 @@
 'use client';
 
 import { buttonClasses } from '@nocta/ui';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { Art, type ArtName } from './game-art';
+import { useRecent } from '@/lib/my-games';
+import { shelfHref } from '@/lib/shelves';
+import { GameRail } from './game-rail';
+import { openSearch } from './game-search';
 import { useSession } from './session-provider';
 
 interface Vip { tier: { level: number; name: string; rakebackPct: number }; next: { name: string; minWagerUsd: number } | null; wageredUsd: number; progress: number }
@@ -30,7 +34,7 @@ export function HeroCopy({ children }: { children: ReactNode }) {
   }
   return (
     <>
-      <h1 className="text-chunk font-display text-[30px] [--chunk:#170a52] font-black leading-[1.02] tracking-[-0.045em] sm:text-[40px] lg:text-[36px] @min-[1080px]:text-[52px]">
+      <h1 className="text-chunk font-display text-[30px] [--chunk:#170a52] font-black leading-[1.02] tracking-[-0.045em] sm:text-[40px] lg:text-[32px] @min-[760px]:text-[40px]">
         Welcome back,<br /><span className="break-words text-gold">{me.username ?? me.email.split('@')[0]}</span>
       </h1>
       {vip && (
@@ -50,6 +54,21 @@ export function HeroCopy({ children }: { children: ReactNode }) {
       </div>
     </>
   );
+}
+
+/** Wide search field under the hero. It opens the same search as the top bar. */
+export function SearchBar() {
+  return (
+    <button type="button" onClick={openSearch} className="flex h-13 w-full items-center gap-3 rounded-input bg-raised px-4 text-left text-[15px] text-ink-3 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.06)] transition-colors hover:bg-overlay hover:text-ink-2">
+      <Search size={19} />Search your game
+    </button>
+  );
+}
+
+/** Games opened in this browser, latest first. */
+export function PlayedRail() {
+  const games = useRecent();
+  return games.length > 0 && <GameRail art="heads" title="Continue playing" href={shelfHref('recent')} games={games} />;
 }
 
 interface Promotion { code: string; name: string; kind: 'no_deposit' | 'deposit_match'; matchPct: number | null; amountUsd: number; wageringMultiple: number }

@@ -61,7 +61,7 @@ export function MinesGame() {
           {!active && <p className="text-xs text-ink-3">First gem pays {minesMultiplier(mines, 1, edge).toFixed(2)}×, five gems {mines <= 20 ? `${minesMultiplier(mines, 5, edge).toFixed(2)}×` : 'n/a'}.</p>}
           <BetError error={bet.error} />
           {active ? (
-            <Button size="lg" className="h-14 w-full text-base" loading={acting} disabled={round!.revealed.length === 0} onClick={() => act('cashout')}>
+            <Button size="lg" className="h-14 w-full text-base max-lg:order-first" loading={acting} disabled={round!.revealed.length === 0} onClick={() => act('cashout')}>
               {round!.revealed.length === 0 ? 'Open a tile first' : `Cash out ${fmt(cashValue, decimals)}`}
             </Button>
           ) : <PlaceButton bet={bet} label="Start game" onClick={start} />}

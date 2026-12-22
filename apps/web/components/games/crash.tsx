@@ -115,7 +115,7 @@ export function CrashGame() {
           <Input label="Auto cash-out (optional)" inputMode="decimal" placeholder="e.g. 2.00" value={auto} onChange={(e) => setAuto(e.target.value.trim())}
             error={autoValid ? undefined : 'At least 1.01, up to 2 decimals'} className="font-mono" />
           <BetError error={bet.error} />
-          {action}
+          <div className="max-lg:order-first">{action}</div>
         </div>
       }
       note={
