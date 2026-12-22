@@ -118,7 +118,7 @@ function pawMesh(m) {
 
 // ---- The Raika cat: the logo's own silhouette, inflated like a vinyl toy ----
 const HEAD = 'M4.6 13.2 L5.6 3.4 Q5.8 2.4 6.7 2.9 L12.6 7.4 Q16 6.4 19.4 7.4 L25.3 2.9 Q26.2 2.4 26.4 3.4 L27.4 13.2 Q29.2 16.4 28.6 20 Q27.2 28.6 16 28.6 Q4.8 28.6 3.4 20 Q2.8 16.4 4.6 13.2Z';
-function catHead({ flat = false, coat = ['#ff9320', '#fa6e00'], stripe = '#b84500', face = '#fff' } = {}) {
+function catHead({ flat = false, eyes = 'open', coat = ['#ff9320', '#fa6e00'], stripe = '#b84500', face = '#fff' } = {}) {
   const N = 384, S = N / 32;
   const c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d', { willReadFrequently: true }); x.scale(S, S); x.fill(new Path2D(HEAD));
   const a = x.getImageData(0, 0, N, N).data; let d = new Float32Array(N * N);
@@ -154,14 +154,21 @@ function catHead({ flat = false, coat = ['#ff9320', '#fa6e00'], stripe = '#b8450
   const put = (o, px, py, dz) => { o.position.set(px - 16, 16 - py, height(px, py) + dz); g.add(o); return o; };
   const ell = (rx, ry, rz, m) => { const s = mesh(sphere(1), m); s.scale.set(rx, ry, rz); return s; };
   const fz = flat ? 0.35 : 1;
-  for (const [ex, s] of [[11, 1], [21, -1]]) {
+  if (eyes === 'closed') for (const ex of [11, 21]) {
+    // Content, squeezed-shut arcs for the blink frame.
+    const arc = new THREE.CatmullRomCurve3([[-2.5, 18.9], [-1.4, 17.5], [0, 17], [1.4, 17.5], [2.5, 18.9]].map(([a, y]) => new THREE.Vector3(ex + a - 16, 16 - y, height(ex + a, y) + 0.12)));
+    g.add(mesh(new THREE.TubeGeometry(arc, 40, 0.34, 12), mat('#2a1205')));
+  } else for (const [ex, s] of [[11, 1], [21, -1]]) {
     const eye = new THREE.Group(); eye.rotation.y = flat ? 0 : -0.24 * s;
     const add = (o, a, b, c2) => { o.position.set(a, b, c2 * fz); eye.add(o); };
     add(ell(3.0, 3.25, 1.2 * fz, mat('#2a1205')), 0, 0, 0);
     add(ell(2.65, 2.9, 1.3 * fz, mat('#ffb21f', { emissive: '#c05a00', emissiveIntensity: 0.35, roughness: 0.1 })), 0, 0, 0.12);
-    add(ell(1.45, 2.2, 0.6 * fz, mat('#140700', { roughness: 0.05 })), 0.12 * s, 0, 1.0);
-    add(ell(0.72, 0.72, 0.3 * fz, glow('#ffffff', 0.7)), 0.85, 1.05, 1.42);
-    add(ell(0.34, 0.34, 0.2 * fz, glow('#ffffff', 0.6)), -0.75, -1.15, 1.42);
+    // 'iris' leaves the pupils out: the page draws them so the cat can look around.
+    if (eyes === 'iris') { const at = new THREE.Object3D(); at.name = `pupil${ex}`; add(at, 0, 0, 1.3); } else {
+      add(ell(1.45, 2.2, 0.6 * fz, mat('#140700', { roughness: 0.05 })), 0.12 * s, 0, 1.0);
+      add(ell(0.72, 0.72, 0.3 * fz, glow('#ffffff', 0.7)), 0.85, 1.05, 1.42);
+      add(ell(0.34, 0.34, 0.2 * fz, glow('#ffffff', 0.6)), -0.75, -1.15, 1.42);
+    }
     put(eye, ex, 18, flat ? 0 : -0.55);
   }
   put(ell(1.25, 0.8, 0.8 * fz, mat('#ff7d92', { roughness: 0.2 })), 16, 21.9, flat ? 0 : 0.1);
@@ -516,6 +523,20 @@ function roofs() {
   g.add(mesh(rbox(0.42, 0.95, 0.42, 0.06), mat('#c4412a'), -1.9, 0.0, -0.1)); return g;
 }
 
+// VIP badge: the cat's silhouette cut from thick metal, with a paw in relief.
+function badge(metalColor, face, pawColor, o = {}) {
+  const pts = new THREE.Shape(); const P = (x, y) => [(x - 16) * 0.13, (16 - y) * 0.13];
+  pts.moveTo(...P(4.6, 13.2)); pts.lineTo(...P(5.6, 3.6)); pts.quadraticCurveTo(...P(5.9, 2.4), ...P(6.9, 3)); pts.lineTo(...P(12.6, 7.4)); pts.quadraticCurveTo(...P(16, 6.4), ...P(19.4, 7.4));
+  pts.lineTo(...P(25.1, 3)); pts.quadraticCurveTo(...P(26.1, 2.4), ...P(26.4, 3.6)); pts.lineTo(...P(27.4, 13.2)); pts.quadraticCurveTo(...P(29.2, 16.4), ...P(28.6, 20)); pts.quadraticCurveTo(...P(27.2, 28.6), ...P(16, 28.6)); pts.quadraticCurveTo(...P(4.8, 28.6), ...P(3.4, 20)); pts.quadraticCurveTo(...P(2.8, 16.4), ...P(4.6, 13.2));
+  const ext = (d, b) => new THREE.ExtrudeGeometry(pts, { depth: d, bevelSize: b, bevelThickness: b, bevelSegments: 10, curveSegments: 40 });
+  const rimM = metal(metalColor, { metalness: 0.72, roughness: 0.2, ...o }); const g = group(mesh(ext(0.34, 0.16), rimM, 0, 0, -0.34));
+  const inner = mesh(ext(0.06, 0.05), mat(face, { roughness: 0.25, ...(o.face ?? {}) }), 0, -0.02, 0.17); inner.scale.set(0.84, 0.84, 1); g.add(inner);
+  g.add(at(pawMesh(metal(pawColor, { metalness: 0.5, roughness: 0.2 })), 0, -0.42, 0.32, 0.95));
+  return at(rot(g, 0.08, -0.42, 0.04), 0, 0.05, 0, 1.45);
+}
+
+const catLayer = (eyes) => () => at(rot(catHead({ eyes }), 0.06, -0.2, 0.03), 0, 0.42, 0, 0.165);
+
 export const SCENES = {
   seven: () => at(rot(seven(), 0.05, -0.3, 0.06), 0, 0, 0, 1.15),
   anchor: () => at(rot(anchor(), 0.05, -0.3, 0.14), 0, -0.05, 0, 1.12),
@@ -556,6 +577,14 @@ export const SCENES = {
   poker: () => group(...[['10', 'diamond'], ['J', 'diamond'], ['Q', 'diamond'], ['K', 'diamond'], ['A', 'diamond']].map(([r, s], i) => { const k = i - 2; return at(rot(card(r, s, '#e8213f'), -0.05, -0.12, -k * 0.24), k * 0.66, 0.35 - k * k * 0.13, i * 0.16, 0.92); })),
   sicbo: () => group(at(rot(die('#ff3b45', '#ffffff'), 0.42, -0.55, 0.12), -1.0, -0.75, 0.6, 0.86), at(rot(die('#ffffff', C.ink), 0.5, 0.5, -0.2), 1.1, -0.45, 0.2, 0.8), at(rot(die('#ffc233', C.ink), 0.6, -0.4, 0.3), -0.05, 1.25, -0.4, 0.76)),
   versus: () => group(at(rot(catHead(), 0.05, 0.25, 0.06), -0.95, -0.55, 0.7, 0.108), at(rot(dog3(), 0.05, -0.3, -0.05), 0.95, 0.7, -0.6, 0.85)),
+  vip1: () => badge('#d98a4e', '#7a3410', '#ffc79a', { emissive: '#5a2000', emissiveIntensity: 0.35 }),
+  vip2: () => badge('#e4e9f7', '#5b678f', '#ffffff', { emissive: '#56607f', emissiveIntensity: 0.3 }),
+  vip3: () => badge('#ffc02e', '#e8590c', '#ffe7a8', { emissive: '#a34a00', emissiveIntensity: 0.4 }),
+  vip4: () => badge('#a9f0e6', '#0b6f86', '#e9fffb', { emissive: '#1d7f86', emissiveIntensity: 0.35 }),
+  vip5: () => badge('#c9b6ff', '#5a1fe0', '#ffffff', { emissive: '#5b2be0', emissiveIntensity: 0.5 }),
+  'cat-head': catLayer('iris'),
+  'cat-blink': catLayer('closed'),
+  'cat-paws': () => group(at(rot(paw3(), 0.1, 0.2, 0.1), -1.35, -1.8, 1.25, 0.2), at(rot(paw3(), 0.1, -0.1, -0.1), 1.0, -1.85, 1.35, 0.2)),
   lemon: () => at(rot(lemon(), 0.15, 0, -0.75), -0.1, -0.1, 0, 1.05),
   milk: () => at(rot(milk(), 0.3, -0.5, 0.08), 0, 0, 0, 1.0),
   can: () => at(rot(can(), -0.25, -0.35, 0.12), 0, 0, 0, 1.08),
@@ -602,10 +631,11 @@ export async function render(name, size) {
   r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.02; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
   const s = new THREE.Scene(); s.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.03).texture; s.environmentIntensity = 0.52;
   const key = new THREE.DirectionalLight('#fff4e4', 1.75); key.position.set(-4, 7, 8); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 6; key.shadow.bias = -0.0006; key.shadow.normalBias = 0.03; Object.assign(key.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5 }); s.add(key);
-  const rim = new THREE.DirectionalLight('#8f7bff', name === 'cat' ? 0.9 : 2.6); rim.position.set(6, 2, -5); s.add(rim);
+  const rim = new THREE.DirectionalLight('#8f7bff', name.startsWith('cat') && name !== 'catwalk' ? 0.9 : 2.6); rim.position.set(6, 2, -5); s.add(rim);
   const warm = new THREE.DirectionalLight('#ff8a3a', 1.5); warm.position.set(-6, -3, -3); s.add(warm);
-  s.add(SCENES[name]());
-  const cam = new THREE.PerspectiveCamera(26, 1, 0.1, 100); cam.position.set(0, 0, 13.2); r.render(s, cam);
+  const subject = SCENES[name](); s.add(subject);
+  const cam = new THREE.PerspectiveCamera(26, 1, 0.1, 100); cam.position.set(0, 0, 13.2); cam.updateMatrixWorld(); subject.updateMatrixWorld(true);
+  subject.traverse((o) => { if (o.name.startsWith('pupil')) { const v = o.getWorldPosition(new THREE.Vector3()).project(cam); console.info(o.name, ((v.x + 1) * 50).toFixed(2), ((1 - v.y) * 50).toFixed(2)); } }); r.render(s, cam);
   const o = document.createElement('canvas'); o.width = o.height = size / 2; const x = o.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(r.domElement, 0, 0, size / 2, size / 2);
   const url = o.toDataURL('image/webp', 0.88); r.dispose(); r.forceContextLoss(); return url;
 }

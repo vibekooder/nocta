@@ -12,7 +12,8 @@ export interface WalletOverview { mode: string; currencies: CurrencyInfo[] }
 export function fmt(minor: string | bigint, decimals: number) {
   const s = fromMinor(minor, decimals, Math.min(decimals, 8));
   const [w, f] = s.split('.');
-  return `${BigInt(w!).toLocaleString('en-US')}${f ? `.${f}` : ''}`;
+  // The sign is kept by hand: BigInt('-0') is 0, which would show -0.05 as 0.05.
+  return `${s.startsWith('-') ? '-' : ''}${BigInt(w!.replace('-', '')).toLocaleString('en-US')}${f ? `.${f}` : ''}`;
 }
 
 export function newIdempotencyKey() {

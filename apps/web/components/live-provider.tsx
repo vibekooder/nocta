@@ -1,6 +1,7 @@
 'use client';
 
 import type { ChatMessage, FeedRow, LiveSnapshot, LiveTotals } from '@nocta/contracts';
+import { RaikaMark, cn } from '@nocta/ui';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 /** Kept separately for players and bots, so bot rows never push player bets out of the list. */
@@ -84,6 +85,16 @@ export function useLive() {
   return ctx;
 }
 
-export function BotTag() {
-  return <span className="rounded-[5px] bg-info/15 px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none tracking-wide text-info" title="An automated Raika account, not a player">Bot</span>;
+/** Marks everything automated. Rows and messages without it come from people. */
+export function CatIcon({ className }: { className?: string }) {
+  return (
+    <span className={cn('inline-grid size-5 shrink-0 place-items-center rounded-full bg-info/25 ring-1 ring-info/60', className)} title="Automated Raika house cat, not a player">
+      <RaikaMark size={14} /><span className="sr-only">Automated</span>
+    </span>
+  );
+}
+
+/** The standing explanation of the icon. It stays wherever automated rows can appear. */
+export function CatNotice({ children, className }: { children: ReactNode; className?: string }) {
+  return <p className={cn('flex items-center gap-2 text-xs leading-snug text-ink-2', className)}><CatIcon /><span>{children}</span></p>;
 }

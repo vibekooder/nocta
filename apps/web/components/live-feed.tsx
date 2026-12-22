@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { fmt } from '@/lib/wallet';
 import { GameThumb } from './game-art';
-import { BotTag, SHOW_ONLINE_FROM, useLive } from './live-provider';
+import { CatIcon, CatNotice, SHOW_ONLINE_FROM, useLive } from './live-provider';
 
 /** Recent wins of 2x or more by players, from the public feed. Demo bots are never in here. */
 function useBigWins(every = 15_000) {
@@ -106,7 +106,7 @@ export function LiveTotals() {
 
 const TABS = [['all', 'All bets'], ['players', 'Players only'], ['big', 'Big wins']] as const;
 
-/** Bets as they settle, pushed by the server. Demo bot rows always carry the Bot tag. */
+/** Bets as they settle, pushed by the server. Automated rows always carry the cat icon. */
 export function LiveBets() {
   const { bets, online } = useLive();
   const wins = useBigWins();
@@ -134,6 +134,7 @@ export function LiveBets() {
         </div>
       </div>
       <div className="overflow-hidden rounded-card bg-raised p-2">
+        {kind === 'all' && <CatNotice className="mx-2 mb-1 mt-2 sm:mx-4">Demo bets by Raika&rsquo;s automated house cats, not players. Left out of big wins and all totals.</CatNotice>}
         {shown === null ? <div className="h-48 animate-pulse" /> : shown.length === 0 ? (
           <p className="p-6 text-sm text-ink-2">{kind === 'big' ? 'No big wins yet. A win of 2× or more shows up here.' : 'No player bets yet. The next round played anywhere on Raika shows up here.'}</p>
         ) : (
@@ -157,11 +158,11 @@ export function LiveBets() {
                         <span className="truncate">{r.gameName}</span>
                       </Link>
                     </td>
-                    <td className="text-ink-2"><span className="flex items-center gap-1.5"><span className="truncate">{r.player}</span>{r.bot && <BotTag />}</span></td>
+                    <td className="text-ink-2"><span className="flex items-center gap-1.5">{r.bot && <CatIcon />}<span className="truncate">{r.player}</span></span></td>
                     <td className="truncate tabular max-sm:hidden">{fmt(r.stake, r.decimals)} <span className="text-ink-3">{r.currency}</span></td>
                     <td className={cn('tabular max-sm:hidden', won ? 'text-ink' : 'text-ink-3')}>{r.multiplier.toFixed(2)}×</td>
                     <td className={cn('truncate pr-2 text-right font-semibold tabular sm:pr-4', won ? 'text-positive' : 'text-ink-3')}>
-                      {won ? '+' : ''}{fmt(net, r.decimals)}
+                      {won ? '+' : ''}{fmt(net, r.decimals)}<span className="block text-[10px] font-medium leading-tight text-ink-3 sm:hidden">{r.currency}</span>
                     </td>
                     <td className="pr-4 text-right text-xs text-ink-3 tabular max-sm:hidden">{ago(r.settledAt, now)}</td>
                   </tr>
@@ -169,9 +170,6 @@ export function LiveBets() {
               })}
             </tbody>
           </table>
-        )}
-        {kind === 'all' && bets?.some((b) => b.bot) && (
-          <p className="px-2 pb-2 pt-3 text-xs text-ink-3 sm:px-4">Rows tagged Bot are Raika&rsquo;s own demo bots, not players. They are left out of big wins and all totals.</p>
         )}
       </div>
     </section>
