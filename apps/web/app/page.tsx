@@ -36,7 +36,7 @@ export default function HomePage() {
         <div className="absolute right-[-10%] top-1/3 -z-10 size-[300px] rounded-full bg-accent/60 blur-[90px] lg:right-[12%] lg:size-[420px]" aria-hidden />
         <div className="px-5 pb-68 pt-8 sm:px-8 lg:flex lg:min-h-[440px] lg:max-w-[58%] lg:flex-col lg:justify-center lg:py-12 lg:pl-10 lg:pr-0 xl:pl-12">
           <HeroCopy>
-            <h1 className="font-display text-[34px] font-black leading-[0.98] tracking-[-0.05em] sm:text-[46px] lg:text-[42px] @min-[1080px]:text-[58px] @min-[1240px]:text-[66px]">
+            <h1 className="font-display text-[34px] font-black leading-[0.98] tracking-[-0.05em] sm:text-[46px] lg:text-[42px] @min-[1080px]:text-[52px] @min-[1240px]:text-[66px]">
               Nine lives.<br /><span className="text-accent">{GAMES.length} games.</span><br />Zero guesswork.
             </h1>
             <p className="mt-5 max-w-md text-[15px] leading-relaxed text-white/85 md:text-base">
