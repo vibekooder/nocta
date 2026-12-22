@@ -25,7 +25,7 @@ export type ArtName = 'dice' | 'crash' | 'mines' | 'plinko' | 'limbo' | 'blackja
   | 'market' | 'yarn' | 'catwalk' | 'keno' | 'wheel' | 'hilo' | 'towers' | 'street'
   | 'lemon' | 'milk' | 'can' | 'shell' | 'sushi' | 'fish' | 'crab' | 'bell' | 'lantern' | 'paw' | 'car'
   | 'yarn0' | 'yarn1' | 'yarn2' | 'yarn3' | 'yarn4' | 'yarn5'
-  | 'cat' | 'crown' | 'gift' | 'chip' | 'gem' | 'bomb' | 'rocket' | 'heads' | 'tails';
+  | 'cat' | 'cat-head' | 'cat-blink' | 'cat-paws' | 'vip1' | 'vip2' | 'vip3' | 'vip4' | 'vip5' | 'crown' | 'gift' | 'chip' | 'gem' | 'bomb' | 'rocket' | 'heads' | 'tails';
 
 /** A decorative render from public/art. Size it with a class; the source is a transparent square. */
 export function Art({ name, className, eager }: { name: ArtName; className?: string; eager?: boolean }) {

@@ -22,11 +22,11 @@ const server = createServer(async (q, s) => {
   } catch { s.statusCode = 404; s.end(); }
 }).listen(0);
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await b.newPage(); page.on('pageerror', (e) => console.error(e.message)); page.on('console', (m) => m.type() === 'error' && console.error(m.text()));
+const page = await b.newPage(); page.on('pageerror', (e) => console.error(e.message)); page.on('console', (m) => ['error', 'info'].includes(m.type()) && console.log(m.text()));
 await page.goto(`http://localhost:${server.address().port}/`); await page.waitForFunction('window.art');
 const names = process.argv.slice(2).length ? process.argv.slice(2) : await page.evaluate('Object.keys(art.SCENES)');
 for (const n of names) {
-  const size = n === 'cat' ? 2000 : 1280;
+  const size = n.startsWith('cat') && n !== 'catwalk' ? 2000 : 1280;
   const url = await page.evaluate(([k, z]) => window.art.render(k, z), [n, size]);
   const buf = Buffer.from(url.split(',')[1], 'base64'); await writeFile(path.join(out, `${n}.webp`), buf); console.log(n, buf.length);
 }

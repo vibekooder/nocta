@@ -26,7 +26,7 @@ export function UserMenu() {
   if (!me) {
     return (
       <div className="flex items-center gap-2">
-        <Link href="/login" className={buttonClasses({ variant: 'ghost', className: 'max-sm:hidden' })}>Sign in</Link>
+        <Link href="/login" className={buttonClasses({ variant: 'ghost', className: 'whitespace-nowrap max-sm:hidden' })}>Sign in</Link>
         <Link href="/register" className={buttonClasses({ className: 'px-4 sm:px-5' })}>Register</Link>
       </div>
     );

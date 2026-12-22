@@ -2,20 +2,34 @@
 
 import { cn } from '@nocta/ui';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { fmt, type WalletOverview } from '@/lib/wallet';
 import { useSession } from './session-provider';
+
+const heldIn = (w: WalletOverview) => w.currencies.filter((c) => BigInt(c.available) > 0n || BigInt(c.bonus) > 0n);
+const shownIn = (w: WalletOverview) => heldIn(w)[0] ?? w.currencies.find((c) => c.code === 'USDT') ?? w.currencies[0];
 
 /** Top-bar balance: the largest non-zero ledger balance, refreshed every 5 s and on wallet events. */
 export function WalletBalance({ className }: { className?: string }) {
   const { me } = useSession();
   const [w, setW] = useState<WalletOverview | null>(null);
+  const [bumps, setBumps] = useState(0);
+  const last = useRef<{ code: string; available: bigint } | null>(null);
 
   useEffect(() => {
     if (!me) return;
     let alive = true;
-    const load = () => api<WalletOverview>('/v1/wallet').then((x) => alive && setW(x)).catch(() => undefined);
+    last.current = null;
+    const load = () => api<WalletOverview>('/v1/wallet').then((x) => {
+      if (!alive) return;
+      const c = shownIn(x);
+      const now = c ? { code: c.code, available: BigInt(c.available) } : null;
+      // Replays the highlight each time the balance grows in the same currency.
+      if (now && last.current?.code === now.code && now.available > last.current.available) setBumps((n) => n + 1);
+      last.current = now;
+      setW(x);
+    }).catch(() => undefined);
     void load();
     const t = setInterval(load, 5000);
     window.addEventListener('nocta:wallet', load);
@@ -23,14 +37,14 @@ export function WalletBalance({ className }: { className?: string }) {
   }, [me]);
 
   if (!me || !w) return null;
-  const held = w.currencies.filter((c) => BigInt(c.available) > 0n || BigInt(c.bonus) > 0n);
-  const shown = held[0] ?? w.currencies.find((c) => c.code === 'USDT') ?? w.currencies[0];
+  const held = heldIn(w);
+  const shown = shownIn(w);
   if (!shown) return null;
   return (
     <Link href="/wallet" className={cn('flex h-9 items-center gap-2 rounded-input border border-subtle bg-overlay px-3 text-sm hover:border-strong', className)}
       title="Sandbox balance from the ledger">
-      <span className="font-semibold tabular">{fmt(shown.available, shown.decimals)}</span>
-      <span className="text-xs text-ink-2">{shown.displayCode}</span>
+      <span key={bumps} className={cn('inline-block font-semibold tabular', bumps > 0 && 'animate-bump')}>{fmt(shown.available, shown.decimals)}</span>
+      <span className="hidden text-xs text-ink-2 min-[380px]:inline">{shown.displayCode}</span>
       {BigInt(shown.bonus) > 0n && <span className="hidden text-xs font-semibold text-accent xl:inline" title="Bonus balance, released by wagering">+{fmt(shown.bonus, shown.decimals)} bonus</span>}
       {held.length > 1 && <span className="hidden text-xs text-ink-3 sm:inline">+{held.length - 1}</span>}
     </Link>

@@ -1,13 +1,13 @@
 'use client';
 
 import { RaikaLogo, RaikaMark, buttonClasses, cn } from '@nocta/ui';
-import { Gift, LayoutDashboard, LogIn, MessageCircle, PanelLeftClose, PanelLeftOpen, Wallet } from 'lucide-react';
+import { ChevronDown, Gift, LayoutDashboard, LogIn, MessageCircle, PanelLeftClose, PanelLeftOpen, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ACCOUNT_NAV, GAMES, NAV, SANDBOX_NAV } from '@/lib/nav';
 import { ChatPanel } from './chat-panel';
-import { Art, GameThumb } from './game-art';
+import { Art, GAME_THEME, GameThumb, type ArtName } from './game-art';
 import { GameSearch } from './game-search';
 import { useLive } from './live-provider';
 import { useSession } from './session-provider';
@@ -33,6 +33,12 @@ function NavLink({ href, label, icon: Icon, collapsed, pathname }: { href: strin
     </Link>
   );
 }
+
+const GAME_GROUPS = ([
+  { label: 'Slots', art: 'market', tags: ['Slot'] },
+  { label: 'Originals', art: 'dice', tags: ['Original', 'Live room'] },
+  { label: 'Table games', art: 'blackjack', tags: ['Table'] },
+] as { label: string; art: ArtName; tags: string[] }[]).map((g) => ({ ...g, games: GAMES.filter((x) => g.tags.includes(GAME_THEME[x.slug]?.tag ?? '')) }));
 
 const CHAT_KEY = 'raika:chat';
 
@@ -98,18 +104,34 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
           {NAV.map((n) => <NavLink key={n.href} {...n} collapsed={collapsed} pathname={pathname} />)}
 
-          {!collapsed && <div className="mt-5 px-3 pb-1 text-xs font-semibold text-ink-3">Games</div>}
           {collapsed && <div className="mx-3 my-3 border-t border-subtle" />}
-          {GAMES.map((g) => {
-            const href = `/casino/${g.slug}`;
-            const active = isActive(pathname, href);
+          {!collapsed && <div className="mt-5 px-3 pb-1 text-xs font-semibold text-ink-3">Games</div>}
+          {GAME_GROUPS.map((group) => {
+            const links = group.games.map((g) => {
+              const href = `/casino/${g.slug}`;
+              const active = isActive(pathname, href);
+              return (
+                <Link key={g.slug} href={href} title={collapsed ? g.name : undefined} aria-current={active ? 'page' : undefined}
+                  className={cn('flex h-10 shrink-0 items-center gap-3 rounded-input px-2 text-sm font-semibold transition-colors', collapsed && 'justify-center px-0',
+                    active ? 'bg-hover text-ink' : 'text-ink-2 hover:bg-overlay hover:text-ink')}>
+                  <GameThumb slug={g.slug} className="size-7" />
+                  {!collapsed && g.name}
+                </Link>
+              );
+            });
+            if (collapsed) return links;
+            const here = group.games.some((g) => isActive(pathname, `/casino/${g.slug}`));
             return (
-              <Link key={g.slug} href={href} title={collapsed ? g.name : undefined} aria-current={active ? 'page' : undefined}
-                className={cn('flex h-10 shrink-0 items-center gap-3 rounded-input px-2 text-sm font-semibold transition-colors', collapsed && 'justify-center px-0',
-                  active ? 'bg-hover text-ink' : 'text-ink-2 hover:bg-overlay hover:text-ink')}>
-                <GameThumb slug={g.slug} className="size-7" />
-                {!collapsed && g.name}
-              </Link>
+              // The key reopens a group when the player moves to a game inside it.
+              <details key={`${group.label}${here}`} open={here || undefined} className="group/menu shrink-0">
+                <summary className="flex h-10 cursor-pointer list-none items-center gap-3 rounded-input px-2 text-sm font-semibold text-ink-2 hover:bg-overlay hover:text-ink [&::-webkit-details-marker]:hidden">
+                  <Art name={group.art} className="size-7" />
+                  {group.label}
+                  <span className="ml-auto text-xs text-ink-3 tabular">{group.games.length}</span>
+                  <ChevronDown size={15} className="text-ink-3 transition-transform group-open/menu:rotate-180" />
+                </summary>
+                <div className="ml-3 flex flex-col gap-1 border-l border-subtle pl-2 pt-1">{links}</div>
+              </details>
             );
           })}
 
