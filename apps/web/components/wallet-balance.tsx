@@ -4,6 +4,7 @@ import { cn } from '@nocta/ui';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
+import { balanceHeld } from '@/lib/games';
 import { fmt, type WalletOverview } from '@/lib/wallet';
 import { useSession } from './session-provider';
 
@@ -31,7 +32,7 @@ export function WalletBalance({ className }: { className?: string }) {
       setW(x);
     }).catch(() => undefined);
     void load();
-    const t = setInterval(load, 5000);
+    const t = setInterval(() => { if (!balanceHeld()) void load(); }, 5000);
     window.addEventListener('nocta:wallet', load);
     return () => { alive = false; clearInterval(t); window.removeEventListener('nocta:wallet', load); };
   }, [me]);

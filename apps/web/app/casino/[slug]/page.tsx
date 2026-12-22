@@ -22,9 +22,13 @@ import { BigSixGame, CratesGame, GemsGame, RaceGame, ScratchGame, SicBoGame, Ver
 import { TempleGame } from '@/components/games/temple';
 import { TripleGame } from '@/components/games/triple';
 import { WaysGame } from '@/components/games/ways';
+import { AbyssGame } from '@/components/games/abyss';
+import { EmberGame } from '@/components/games/ember';
+import { StormGame } from '@/components/games/storm';
 import { GAMES } from '@/lib/nav';
 
 const SCREENS = {
+  storm: StormGame, ember: EmberGame, abyss: AbyssGame,
   dice: DiceGame, crash: CrashGame, mines: MinesGame, plinko: PlinkoGame, limbo: LimboGame,
   blackjack: BlackjackGame, roulette: RouletteGame, coinflip: CoinflipGame, baccarat: BaccaratGame,
   market: MarketGame, yarn: YarnGame, catwalk: CatwalkGame, keno: KenoGame, wheel: WheelGame, hilo: HiloGame, towers: TowersGame, street: StreetGame,

@@ -658,6 +658,9 @@ export const SCENES = {
   cat: () => { const h = catHead(); at(rot(h, 0.06, -0.2, 0.03), 0, 0.42, 0, 0.165); const l = at(rot(paw3(), 0.1, 0.2, 0.1), -1.35, -1.8, 1.25, 0.2); const r = at(rot(paw3(), 0.1, -0.1, -0.1), 1.0, -1.85, 1.35, 0.2); return group(h, l, r); },
 };
 
+/** Shared with epic.js. */
+export const kit = { tex, mat, metal, glow, goldMat, mesh, group, at, rot, scaled, rbox, sphere, extrude, lathe, tube, poly, catHead, crown, shell, anchor };
+
 export async function render(name, size) {
   await Promise.all(['700', '800'].map((w) => document.fonts.load(`${w} 40px Unbounded`)));
   const r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); r.setSize(size, size); r.setClearColor(0, 0);

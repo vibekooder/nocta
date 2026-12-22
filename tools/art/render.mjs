@@ -12,7 +12,7 @@ const out = path.resolve(here, '../../apps/web/public/art'); await mkdir(out, { 
 const font = path.resolve(here, '../../apps/web/node_modules/@fontsource-variable/unbounded/files/unbounded-latin-wght-normal.woff2');
 const html = `<!doctype html><style>@font-face{font-family:Unbounded;src:url(/font.woff2);font-weight:200 900}</style>
 <script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
-<script type="module">import * as m from '/scenes.js'; window.art = m;</script>`;
+<script type="module">import * as m from '/scenes.js'; import * as e from '/epic.js'; window.art = { SCENES: { ...m.SCENES, ...e.EPIC }, render: (n, z) => (e.EPIC[n] ? e.render(n) : m.render(n, z)) };</script>`;
 const server = createServer(async (q, s) => {
   const p = new URL(q.url, 'http://x').pathname;
   try {

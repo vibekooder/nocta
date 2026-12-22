@@ -2,7 +2,7 @@
 
 import { Button, cn } from '@nocta/ui';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { walletChanged } from '@/lib/games';
+import { holdBalance, walletChanged } from '@/lib/games';
 import { fmt } from '@/lib/wallet';
 import type { Round } from '@/lib/games';
 import { BetError, Outcome, PlaceButton, StakeInputs, type BetState } from './kit';
@@ -47,26 +47,27 @@ export function useSlot(bet: BetState, toFrames: (r: Round) => SlotFrame[]) {
   const [frames, setFrames] = useState<SlotFrame[]>([]);
   const [at, setAt] = useState(0);
   const [turbo, setTurbo] = useState(false);
-  const held = useRef(false);
+  const held = useRef<(() => void) | null>(null);
   const last = frames.length - 1;
   const playing = round !== null && at < last;
   const { release } = bet;
 
   useEffect(() => {
     if (!playing) {
-      if (held.current) { held.current = false; release(); }
+      if (held.current) { held.current(); held.current = null; release(); }
       return;
     }
     const t = setTimeout(() => setAt((i) => i + 1), frames[at]!.ms * (turbo ? 0.4 : 1));
     return () => clearTimeout(t);
   }, [playing, at, frames, turbo, release]);
   // Leaving the page mid-animation still refreshes the balance in the top bar.
-  useEffect(() => () => { if (held.current) walletChanged(); }, []);
+  useEffect(() => () => { if (held.current) { held.current(); walletChanged(); } }, []);
 
   const play = useCallback(async (request: (key: string) => Promise<Round>) => {
+    const free = holdBalance();
     const r = await bet.run(request, { hold: true });
-    if (!r) return;
-    held.current = true;
+    if (!r) { free(); return; }
+    held.current = free;
     const f = toFrames(r);
     setFrames(f);
     setRound(r);
@@ -76,6 +77,8 @@ export function useSlot(bet: BetState, toFrames: (r: Round) => SlotFrame[]) {
   return { round, frame: frames[at], playing, play, skip: () => setAt(last), turbo, setTurbo };
 }
 export type SlotState = ReturnType<typeof useSlot>;
+/** What the controls and the outcome need; the showpiece slots animate on a canvas and have no frames. */
+export type SlotRun = Pick<SlotState, 'round' | 'playing' | 'skip' | 'turbo' | 'setTurbo'>;
 
 /** The reels. Symbols are placed by column and row; moving and dropping are plain CSS animations. */
 export function SlotBoard({ cells, frame, cols, rows, render, className, label, overlay }: {
@@ -120,7 +123,7 @@ export function SlotHud({ bet, slot, idle, multiplierLabel, counterLabel = 'Free
   );
 }
 
-export function SlotOutcome({ bet, slot }: { bet: BetState; slot: SlotState }) {
+export function SlotOutcome({ bet, slot }: { bet: BetState; slot: SlotRun }) {
   const { round, playing } = slot;
   const decimals = bet.limit?.decimals ?? 6;
   return (
@@ -138,7 +141,7 @@ export function SlotOutcome({ bet, slot }: { bet: BetState; slot: SlotState }) {
 }
 
 /** Stake, speed, spin and, where the slot offers it, buying the free spins behind a second tap. */
-export function SlotControls({ bet, slot, onSpin, onBuy, price, bonus, buyLabel = 'Buy free spins' }: { bet: BetState; slot: SlotState; onSpin: () => void; onBuy?: () => void; price?: number; bonus?: string; buyLabel?: string }) {
+export function SlotControls({ bet, slot, onSpin, onBuy, price, bonus, buyLabel = 'Buy free spins' }: { bet: BetState; slot: SlotRun; onSpin: () => void; onBuy?: () => void; price?: number; bonus?: string; buyLabel?: string }) {
   const [asking, setAsking] = useState(false);
   const cost = bet.stake !== null && price ? bet.stake * BigInt(price) : null;
   const shared = bet.cat?.limits.find((l) => l.currency === bet.currency);

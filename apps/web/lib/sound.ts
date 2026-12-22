@@ -8,14 +8,14 @@ const CHANGE = 'raika:sound-change';
 let ctx: AudioContext | null = null;
 let out: GainNode | null = null;
 
-const on = () => { try { return localStorage.getItem(KEY) !== 'off'; } catch { return true; } };
+export const soundOn = () => { try { return localStorage.getItem(KEY) !== 'off'; } catch { return true; } };
 export const setSound = (next: boolean) => { try { localStorage.setItem(KEY, next ? 'on' : 'off'); } catch { /* private mode */ } window.dispatchEvent(new Event(CHANGE)); };
 const subscribe = (f: () => void) => { window.addEventListener(CHANGE, f); return () => window.removeEventListener(CHANGE, f); };
-export const useSoundOn = () => useSyncExternalStore(subscribe, on, () => true);
+export const useSoundOn = () => useSyncExternalStore(subscribe, soundOn, () => true);
 
 function audio() {
   // Browsers allow audio only after a tap or key press, so stay silent until there has been one.
-  if (!on() || !(navigator.userActivation?.hasBeenActive ?? true)) return null;
+  if (!soundOn() || !(navigator.userActivation?.hasBeenActive ?? true)) return null;
   ctx ??= new AudioContext();
   if (!out) { out = ctx.createGain(); out.gain.value = 0.16; const c = ctx.createDynamicsCompressor(); out.connect(c); c.connect(ctx.destination); }
   if (ctx.state === 'suspended') void ctx.resume();

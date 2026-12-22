@@ -1,3 +1,4 @@
+import type { ABYSS_SYMBOLS, EMBER_SYMBOLS, STORM_SYMBOLS } from '@nocta/fair';
 import { cn } from '@nocta/ui';
 
 /** Tile colours for each game. The artwork itself is original 3D rendered by tools/art into public/art. */
@@ -11,6 +12,9 @@ export const GAME_THEME: Record<string, { from: string; to: string; tag: string 
   roulette: { from: '#b04dff', to: '#4511a8', tag: 'Table' },
   coinflip: { from: '#ff5d62', to: '#a80f45', tag: 'Original' },
   baccarat: { from: '#25d3e0', to: '#0a5c9c', tag: 'Table' },
+  storm: { from: '#6d7dff', to: '#1b0c63', tag: 'Slot' },
+  ember: { from: '#ff8a2b', to: '#5c0710', tag: 'Slot' },
+  abyss: { from: '#19c9c0', to: '#0b1c6b', tag: 'Slot' },
   market: { from: '#5b6bff', to: '#1a0f6b', tag: 'Slot' },
   yarn: { from: '#ffd36b', to: '#e0457b', tag: 'Slot' },
   catwalk: { from: '#8f5bff', to: '#2b0f8a', tag: 'Slot' },
@@ -42,6 +46,7 @@ export type ArtName = 'dice' | 'crash' | 'mines' | 'plinko' | 'limbo' | 'blackja
   | 'lemon' | 'milk' | 'can' | 'shell' | 'sushi' | 'fish' | 'crab' | 'bell' | 'lantern' | 'paw' | 'car'
   | 'temple' | 'haul' | 'ways' | 'triple' | 'race' | 'crates' | 'balloon' | 'alley' | 'rps' | 'cups' | 'gems' | 'scratch' | 'bigsix' | 'poker' | 'sicbo' | 'versus'
   | 'seven' | 'anchor' | 'chest' | 'coin' | 'key' | 'star' | 'mouse' | 'moon' | 'urn' | 'ankh' | 'scarab' | 'pyramid' | 'idol' | 'dog' | 'snake' | 'cup' | 'rock' | 'paper' | 'scissors' | 'crate' | 'balloonred'
+  | 'storm' | 'ember' | 'abyss' | (typeof STORM_SYMBOLS)[number] | (typeof EMBER_SYMBOLS)[number] | (typeof ABYSS_SYMBOLS)[number]
   | `racer${number}` | `gem${number}`
   | 'yarn0' | 'yarn1' | 'yarn2' | 'yarn3' | 'yarn4' | 'yarn5'
   | 'cat' | 'cat-head' | 'cat-blink' | 'cat-paws' | 'cat-shades' | 'boss' | 'hoard' | 'vip1' | 'vip2' | 'vip3' | 'vip4' | 'vip5' | 'crown' | 'gift' | 'chip' | 'gem' | 'bomb' | 'rocket' | 'heads' | 'tails';

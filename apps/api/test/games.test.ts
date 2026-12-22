@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import {
-  haul, poker, quick, QUICK_GAMES, quickOptions, temple, triple, ways, HAUL_BUY_PRICE, LADDER_GAMES,
+  abyss, ember, storm, haul, poker, quick, QUICK_GAMES, quickOptions, temple, triple, ways, HAUL_BUY_PRICE, LADDER_GAMES,
   baccarat, blackjack, catwalk, crashPoint, keno, ladder, market, towersLayout, wheel, yarn, dice, minesLayout, minesMultiplier, roulette, verifyChainLink, type BlackjackAction,
 } from '@nocta/fair';
 import pg from 'pg';
@@ -72,7 +72,7 @@ afterAll(async () => { await app.close(); await db.end(); });
 describe('games', () => {
   it('lists games and per-currency limits', async () => {
     const r = await request(app.getHttpServer()).get('/v1/games').expect(200);
-    expect(r.body.games.map((g: { code: string }) => g.code)).toEqual(['market', 'yarn', 'catwalk', 'temple', 'haul', 'ways', 'triple', 'dice', 'crash', 'mines', 'plinko', 'limbo', 'blackjack', 'roulette', 'coinflip', 'baccarat', 'keno', 'wheel', 'hilo', 'towers', 'street', 'race', 'crates', 'balloon', 'alley', 'rps', 'cups', 'gems', 'scratch', 'bigsix', 'poker', 'sicbo', 'versus']);
+    expect(r.body.games.map((g: { code: string }) => g.code)).toEqual(['storm', 'ember', 'abyss', 'market', 'yarn', 'catwalk', 'temple', 'haul', 'ways', 'triple', 'dice', 'crash', 'mines', 'plinko', 'limbo', 'blackjack', 'roulette', 'coinflip', 'baccarat', 'keno', 'wheel', 'hilo', 'towers', 'street', 'race', 'crates', 'balloon', 'alley', 'rps', 'cups', 'gems', 'scratch', 'bigsix', 'poker', 'sicbo', 'versus']);
     expect(r.body.limits.find((l: { currency: string }) => l.currency === 'USDT')).toMatchObject({ minBet: '100000', maxBet: '1000000000' });
   });
 
@@ -483,12 +483,12 @@ describe('slots, keno, wheel and the climbing games', () => {
 });
 
 describe('the second batch: slots, one-tap games, climbs and video poker', () => {
-  it('settles the four new slots and verifies them after the reveal', async () => {
-    const u = await user('slots2', '1000');
+  it('settles the newer slots and verifies them after the reveal', async () => {
+    const u = await user('slots2', '2000');
     const before = await usdt(u.agent);
-    const plays = { triple: (i: Parameters<typeof triple>[0]) => triple(i), haul, ways, temple };
+    const plays = { triple: (i: Parameters<typeof triple>[0]) => triple(i), haul, ways, temple, storm, ember, abyss };
     const bets: { game: keyof typeof plays; buy: boolean; r: { stake: string; payout: string; nonce: number; outcome: object } }[] = [];
-    for (const [game, buy] of [['triple', true], ['haul', false], ['haul', true], ['ways', false], ['ways', true], ['temple', false], ['temple', true]] as const) {
+    for (const [game, buy] of [['triple', true], ['haul', false], ['haul', true], ['ways', false], ['ways', true], ['temple', false], ['temple', true], ['storm', false], ['storm', true], ['ember', false], ['ember', true], ['abyss', false], ['abyss', true]] as const) {
       bets.push({ game, buy, r: (await post(u.agent, `/v1/games/slot/${game}/bet`, { currency: 'USDT', amount: '1', buy }).expect(201)).body });
     }
     expect(bets[0]!.r.stake).toBe(USDT('1').toString()); // nothing to buy in Triple Paw
