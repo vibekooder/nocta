@@ -89,7 +89,7 @@ export class StormStage extends EpicStage {
         shown += step.wins.reduce((a, v) => a + v.pay, 0); this.setHud({ won: shown }); await this.burst(hits); const after = [...s.steps[i + 1]!.grid]; for (const k of s.steps[i + 1]!.struck) after[k.cell] = k.was; await this.refill(hits, after);
       }
       if (s.win > 0 && s.orbs) await this.gather(s.free ? lit : 0); if (s.free && s.win > 0) lit += s.orbs;
-      won += s.total; this.setHud({ won, multiplier: s.multiplier });
+      won += s.total; this.setHud({ won, multiplier: s.free ? Math.max(1, lit) : s.multiplier });
       if (s.win > 0 && s.multiplier > 1 && !this.skipping) { thunder(); this.light([1, 0.8, 0.4], 0.28); this.shake(8); this.wave(...mid, 1); await this.float(`${(s.win * s.multiplier) / 100}×`, mid[0], mid[1], this.phone ? 52 : 84); }
       if (s.awarded) { await this.show(new Set(this.cells.flatMap((c, k) => (c.value === STORM_EYE ? [k] : []))), 900); this.dimOff(); total += s.awarded; if (s.free) { this.setHud({ free: { played, total } }); await this.say(`+${s.awarded} free spins`, 'The storm goes on', 1000); } else await this.enter(total); }
       await this.wait(s.free ? 220 : 60);
