@@ -114,14 +114,14 @@ function RewardsView() {
               {claimable.levelUps.map((l) => (
                 <li key={`lu${l.level}`} className="flex items-center justify-between gap-3 py-2.5">
                   <span>Level-up: {l.name}</span>
-                  <span className="flex items-center gap-3"><span className="font-mono tabular">{fmt(l.amount, 6)} USDT</span>
+                  <span className="flex items-center gap-3"><span className="font-semibold tabular">{fmt(l.amount, 6)} USDT</span>
                     <Button size="sm" loading={busy === `lu${l.level}`} onClick={() => claim(`lu${l.level}`, { kind: 'level_up', level: l.level }, 'Level-up reward')}>Claim</Button></span>
                 </li>
               ))}
               {rows.flatMap((c) => (['rakeback', 'cashback'] as const).filter((k) => BigInt(c[k]) > 0n).map((k) => (
                 <li key={`${k}${c.currency}`} className="flex items-center justify-between gap-3 py-2.5">
                   <span>{KIND_LABEL[k]} <span className="text-ink-3">{c.displayCode}</span></span>
-                  <span className="flex items-center gap-3"><span className="font-mono tabular">{fmt(c[k], c.decimals)}</span>
+                  <span className="flex items-center gap-3"><span className="font-semibold tabular">{fmt(c[k], c.decimals)}</span>
                     <Button size="sm" loading={busy === `${k}${c.currency}`} onClick={() => claim(`${k}${c.currency}`, { kind: k, currency: c.currency }, KIND_LABEL[k]!)}>Claim</Button></span>
                 </li>
               )))}
@@ -138,7 +138,7 @@ function RewardsView() {
             {data.history.map((h) => (
               <li key={h.id} className="flex justify-between gap-4 py-2">
                 <span>{h.note ?? KIND_LABEL[h.kind] ?? h.kind}{h.ratePct != null && <span className="text-ink-3"> at {h.ratePct}%</span>}</span>
-                <span className="flex gap-4"><span className="font-mono tabular">{fmt(h.amount, h.decimals)} {h.displayCode}</span><span className="text-ink-3">{formatDate(h.createdAt)}</span></span>
+                <span className="flex gap-4"><span className="font-semibold tabular">{fmt(h.amount, h.decimals)} {h.displayCode}</span><span className="text-ink-3">{formatDate(h.createdAt)}</span></span>
               </li>
             ))}
           </ul>

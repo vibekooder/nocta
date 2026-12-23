@@ -196,6 +196,18 @@ describe('admin actions', () => {
     await mk.admin.patch(`/v1/admin/promotions/${promo.code}`).set('x-nocta-csrf', '1').set('origin', 'http://localhost:3002').send({ active: false }).expect(200);
     expect((await request(app.getHttpServer()).get('/v1/promotions')).body.map((x: { code: string }) => x.code)).not.toContain(promo.code);
 
+    const adm = (method: 'post' | 'patch', path: string, body: object) => mk.admin[method](path).set('x-nocta-csrf', '1').set('origin', 'http://localhost:3002').send(body);
+    const was = (await mk.admin.get('/v1/admin/competitions').expect(200)).body.config.find((c: { kind: string }) => c.kind === 'raffle');
+    await adm('patch', '/v1/admin/competitions/raffle', { enabled: true, prizesUsd: [], ticketUsd: 50 }).expect(400);
+    await adm('patch', '/v1/admin/competitions/raffle', { enabled: false, prizesUsd: [300, 20.5], ticketUsd: 25 }).expect(200);
+    const now = (await mk.admin.get('/v1/admin/competitions').expect(200)).body;
+    expect(now.config.find((c: { kind: string }) => c.kind === 'raffle')).toEqual({ kind: 'raffle', enabled: false, prizesUsd: [300, 20.5], ticketUsd: 25 });
+    await adm('patch', '/v1/admin/competitions/raffle', { enabled: was.enabled, prizesUsd: was.prizesUsd, ticketUsd: was.ticketUsd }).expect(200);
+    const ch = (await adm('post', '/v1/admin/competitions/challenges', { gameCode: 'dice', minMultiplier: 50, minStakeUsd: 1, prizeUsd: 10 }).expect(201)).body;
+    await adm('patch', `/v1/admin/competitions/challenges/${ch.id}`, { active: false }).expect(200);
+    const sup0 = await staff('nopromo', ['support']);
+    await sup0.admin.get('/v1/admin/competitions').expect(403);
+
     const ops = await staff('ops', ['super_admin']);
     const p = await player('gamer');
     await fund(p.agent, '10');

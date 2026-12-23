@@ -6,7 +6,7 @@ A premium, provably fair crypto casino platform, built **sandbox-only**. Demo fu
 
 | Path | What it is |
 | --- | --- |
-| `apps/web` | Next.js 16 player app: accounts and security settings, sandbox wallet, 17 playable games (three of them slots), bet history, seed management and verifier, responsible-gambling limits and reality checks, VIP and rewards, promotions, affiliate dashboard, help centre (`/help`) and support tickets (`/support`) |
+| `apps/web` | Next.js 16 player app: accounts and security settings, sandbox wallet, 36 playable games (ten of them slots) with auto bet and hotkeys, races, challenges and a weekly raffle, bet history, seed management and verifier, responsible-gambling limits and reality checks, VIP and rewards, promotions, affiliate dashboard, help centre (`/help`) and support tickets (`/support`) |
 | `apps/admin` | Next.js staff console on port 3002: overview, players (status, notes, KYC tier, balance adjustments), withdrawal review, risk flags, promotions, games and bet limits, support tickets, help articles, audit log with chain check, staff roles, adjustment approvals, reconciliation, regulator reports, jurisdiction rules, go-live readiness |
 | `apps/api` | NestJS 12 API: auth, wallet and ledger, game engine (`/v1/games`), seeds, shared Crash room, responsible gambling (`/v1/rg`), VIP rewards, bonuses and affiliates (`/v1/rewards`, `/v1/bonuses`, `/v1/affiliate`), support (`/v1/help`, `/v1/support`) and the admin API (`/v1/admin`). Every endpoint is documented at `/docs` |
 | `packages/fair` | Provably fair maths for all games, shared by server and the public verifier |
@@ -64,6 +64,9 @@ The rules live in `packages/fair` (`storm.ts`, `ember.ts`, `abyss.ts`, `market.t
 
 - **VIP tiers** rise with lifetime wagered volume in USD equivalent, using fixed sandbox reference rates (`currency.usd_rate`). Bronze, Silver, Gold, Platinum, Diamond.
 - **Rakeback** pays the tier's share of the house edge on bets since the last claim; **cashback** pays the tier's share of net losses over the last 7 days; **level-up rewards** are paid once per tier in USDT. All are recomputed on the server at claim time and posted from `promotions_expense`.
+- **Blackjack** has split (once), double after split and insurance; rounds from before rule set 2 still verify with `rules: 1`.
+- **Crash** pushes every room change over `/v1/live/stream`. The page polls only while the stream is down.
+- **Races, challenges and the raffle** (`compete/`) run on a timer (`COMPETE_TICK_MS`, default 10 s, 0 turns it off). Periods are UTC days and weeks from Monday. Places come from settled rounds, prizes are one ledger posting from `promotions_expense` plus a `reward_claim` each, and the raffle seed is committed when it opens and revealed at the draw. Staff set prizes on the admin console's Races & raffle page; changes count from the next period.
 - **Bonuses** sit in a separate `user_bonus` balance and move to available only after weighted wagering (table games count 10%). They expire, can be forfeited, are limited to one per account and one per device, and are blocked during a responsible-gambling break. The exact terms accepted are stored with each grant.
 - **Affiliates** earn 25% of lifetime net gaming revenue (GGR minus rewards and completed bonuses) from players who signed up through their `/r/<code>` link, so negative months carry over. Self-referral from the same device is refused; the same IP is flagged in `fraud_flag`.
 - Known limits: wager totals are computed live from `game_round` (fine for the sandbox; a daily rollup table comes with hardening in Phase 7), and promotions are seeded by migration until the admin panel in Phase 6.

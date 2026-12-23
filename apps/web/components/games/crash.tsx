@@ -112,7 +112,7 @@ export function CrashGame() {
                 {st.bets.map((b) => (
                   <li key={b.id} className={cn('flex justify-between', b.id === mine?.id && 'text-accent')}>
                     <span>{b.id === mine?.id ? 'You' : b.player}</span>
-                    <span className="font-mono">{fmt(b.stake, b.decimals)} {b.displayCode} · {b.cashedOutAt ? <span className="text-positive">{b.cashedOutAt.toFixed(2)}×</span> : b.status === 'settled' ? <span className="text-negative">lost</span> : '…'}</span>
+                    <span className="tabular">{fmt(b.stake, b.decimals)} {b.displayCode} · {b.cashedOutAt ? <span className="text-positive">{b.cashedOutAt.toFixed(2)}×</span> : b.status === 'settled' ? <span className="text-negative">lost</span> : '…'}</span>
                   </li>
                 ))}
               </ul>

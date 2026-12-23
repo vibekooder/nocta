@@ -101,7 +101,7 @@ export function RaceGame() {
           const place = order ? order.indexOf(i) : -1;
           return (
             <div key={name} className={cn('relative h-13 border-b-2 border-dashed border-white/20 last:border-0 md:h-17', i % 2 && 'bg-black/10', pick === i && 'bg-accent/30')}>
-              <span className="absolute inset-y-0 left-3 flex items-center text-xs font-bold text-white/60 md:text-sm">{name}</span>
+              <span className="absolute inset-y-0 left-[26%] flex items-center text-xs font-bold text-white/55 md:left-3 md:text-sm md:text-white/60">{name}</span>
               <span className="absolute inset-y-0 right-[9%] w-3 bg-[repeating-linear-gradient(0deg,#fff,#fff_6px,#12153a_6px,#12153a_12px)] opacity-80" aria-hidden />
               <span key={q.last?.id} className="absolute inset-y-0 left-[13%] right-[13%]">
                 <span className="absolute inset-y-0 flex w-0 items-center justify-center" style={{ left: running ? '100%' : '0%', transition: running ? `left ${RACE_MS + Math.max(0, place) * GAP_MS}ms ${EASES[i]}` : 'none' }}>

@@ -95,6 +95,7 @@ export class WalletService {
       );
       return { currency, network, address: row!.address, confirmationsRequired: r.confirmations, minDeposit: r.min_deposit };
     }
+    await this.rg.assertKycToDeposit(userId);
     if (network !== 'ethereum-sepolia' || currency !== 'ETH' || !this.sepolia.enabled) {
       throw new BadRequestException({ message: 'Deposits on that network are not available', field: 'network' });
     }

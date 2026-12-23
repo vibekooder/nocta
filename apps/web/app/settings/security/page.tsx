@@ -125,6 +125,7 @@ function Sessions() {
     await api(`/v1/me/sessions/${id}`, { method: 'DELETE' }).catch(() => undefined);
     load();
   }
+  const [all, setAll] = useState(false);
   async function revokeOthers() {
     const r = await api<{ revoked: number }>('/v1/me/sessions/revoke-others', { method: 'POST' }).catch(() => ({ revoked: 0 }));
     setNotice(`Signed out ${r.revoked} other session${r.revoked === 1 ? '' : 's'}.`);
@@ -140,7 +141,7 @@ function Sessions() {
         </div>
         {notice && <div className="mt-3"><FormNotice>{notice}</FormNotice></div>}
         <ul className="mt-3 divide-y divide-subtle">
-          {sessions.map((s) => (
+          {(all ? sessions : sessions.slice(0, 5)).map((s) => (
             <li key={s.id} className="flex items-center justify-between gap-4 py-3 text-sm">
               <div>
                 <div className="flex items-center gap-2">{s.device}{s.current && <Badge tone="accent">This device</Badge>}</div>
@@ -150,6 +151,7 @@ function Sessions() {
             </li>
           ))}
         </ul>
+        {!all && sessions.length > 5 && <Button size="sm" variant="ghost" className="mt-1" onClick={() => setAll(true)}>Show all {sessions.length}</Button>}
       </Card>
       <Card className="p-6">
         <h2 className="card-title">Known devices</h2>

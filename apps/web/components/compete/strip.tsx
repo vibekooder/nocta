@@ -25,8 +25,8 @@ const lead = (r: RaceView) => (r.leaders[0] ? `${r.leaders[0].player} leads with
 
 /** Races and the raffle on the home page. Takes no room when none is running. */
 export function CompeteStrip() {
-  const { view, mine } = useCompete();
-  if (!view) return null;
+  const { view, mine, failed } = useCompete();
+  if (!view) return failed ? null : <div className="h-[408px] animate-pulse rounded-card bg-raised lg:h-[206px]" aria-hidden />;
   const daily = view.races.find((r) => r.kind === 'daily'); const weekly = view.races.find((r) => r.kind === 'weekly');
   const open = view.challenges.filter((c) => c.status === 'open');
   if (!daily && !weekly && !view.raffle) return null;

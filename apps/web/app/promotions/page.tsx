@@ -144,7 +144,7 @@ export default function PromotionsPage() {
                   <li key={g.id} className="py-3 text-sm">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <span className="flex items-center gap-2">{g.name}<Badge tone={STATUS_TONE[g.status]}>{g.status}</Badge></span>
-                      <span className="font-mono tabular">{fmt(g.amount, g.decimals)} {g.displayCode}</span>
+                      <span className="font-semibold tabular">{fmt(g.amount, g.decimals)} {g.displayCode}</span>
                     </div>
                     <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-overlay"><div className="h-full bg-accent" style={{ width: `${Math.min(100, pct)}%` }} /></div>
                     <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-3">

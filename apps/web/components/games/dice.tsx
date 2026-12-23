@@ -30,8 +30,8 @@ export function DiceGame() {
           <StakeInputs auto="full" bet={bet} disabled={bet.busy} />
           <Segmented label="Roll" value={direction} onChange={setDirection} options={[{ value: 'under', label: 'Under' }, { value: 'over', label: 'Over' }]} />
           <div className="grid grid-cols-2 gap-3 rounded-input bg-canvas/50 p-3 text-sm font-semibold">
-            <div><div className="text-xs text-ink-3">Win chance</div><div className="font-mono">{chance.toFixed(2)}%</div></div>
-            <div><div className="text-xs text-ink-3">Payout</div><div className="font-mono">{mult.toFixed(2)}×</div></div>
+            <div><div className="text-xs text-ink-3">Win chance</div><div className="tabular">{chance.toFixed(2)}%</div></div>
+            <div><div className="text-xs text-ink-3">Payout</div><div className="tabular">{mult.toFixed(2)}×</div></div>
           </div>
           <BetError error={bet.error} />
           <PlaceButton bet={bet} label="Roll dice" settled={!last || done} onClick={play} />

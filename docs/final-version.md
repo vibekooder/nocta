@@ -10,11 +10,11 @@ Raika is final when a player can do all of this on a phone and on a computer, on
 
 ## Order of work
 
-- [ ] Round 1, play feel: auto bet, hotkeys, phone control layout
-- [ ] Round 2, games: Blackjack split and insurance, Crash over the live stream
-- [ ] Round 3, retention: daily and weekly races, challenges, weekly raffle
-- [ ] Round 4, polish: dashboard amounts, headings, empty states, all 36 games on a phone
-- [ ] Round 5, trust: performance, the open ZAP warning, KYC tier on deposit, full test pass
+- [x] Round 1, play feel: auto bet, hotkeys, phone control layout
+- [x] Round 2, games: Blackjack split and insurance, Crash over the live stream
+- [x] Round 3, retention: daily and weekly races, challenges, weekly raffle
+- [x] Round 4, polish: dashboard amounts, headings, empty states, all 36 games on a phone
+- [x] Round 5, trust: performance, the open ZAP warning, KYC tier for deposits from outside, full test pass
 
 ## Not part of it
 

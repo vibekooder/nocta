@@ -32,7 +32,7 @@ function LastRace({ race }: { race: RaceView }) {
 }
 
 export function RacesView() {
-  const { me } = useSession();
+  const { me, loading } = useSession();
   const { view, mine, failed } = useCompete();
   return (
     <div className="mx-auto max-w-5xl">
@@ -42,7 +42,7 @@ export function RacesView() {
       </div>
       <p className="mt-2 max-w-2xl text-sm text-ink-2">Every settled bet counts in every game. Places go by the total wagered, in US dollar equivalents, and prizes land in your tUSDT balance by themselves.</p>
       {mine?.onBreak && <p className="mt-4 rounded-card bg-raised px-5 py-4 text-sm">You are taking a break, so you cannot add to these totals. Prizes from bets you placed earlier are still paid.</p>}
-      {!me && <p className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-card bg-raised px-5 py-4 text-sm text-ink-2">Sign in to see your own place and tickets.<Link href="/login?next=/races" className={buttonClasses({ size: 'sm' })}>Sign in</Link></p>}
+      {!me && !loading && <p className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-card bg-raised px-5 py-4 text-sm text-ink-2">Sign in to see your own place and tickets.<Link href="/login?next=/races" className={buttonClasses({ size: 'sm' })}>Sign in</Link></p>}
 
       {!view ? (failed ? <p className="mt-6 text-sm text-negative" role="alert">Could not load the races. Trying again shortly.</p>
         : <div className="mt-6 grid gap-4 md:grid-cols-2" aria-label="Loading"><div className="h-[620px] animate-pulse rounded-card bg-raised" /><div className="h-[620px] animate-pulse rounded-card bg-raised max-md:hidden" /></div>) : (

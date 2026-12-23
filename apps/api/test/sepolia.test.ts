@@ -183,6 +183,21 @@ describe('Sepolia watch-only deposits', () => {
     await db.query("DELETE FROM jurisdiction_rule WHERE country_code = 'FR'");
   });
 
+  it('asks for the identity level the country needs, but not for faucet funds', async () => {
+    const p = await player('needkyc');
+    await db.query('UPDATE app_user SET kyc_tier = 0 WHERE id = $1', [p.id]);
+    await db.query("INSERT INTO jurisdiction_rule (country_code, allowed, kyc_tier_to_deposit) VALUES ('CA', true, 1) ON CONFLICT (country_code) DO UPDATE SET kyc_tier_to_deposit = 1");
+    try {
+      const ask = () => post(p.agent, '/v1/wallet/deposit-address', { currency: 'ETH', network: 'ethereum-sepolia' });
+      expect((await ask().expect(403)).body.code).toBe('kyc_required');
+      await post(p.agent, '/v1/wallet/sandbox-deposit', { currency: 'USDT', network: 'simulated', amount: '5' }).expect(201);
+      await db.query('UPDATE app_user SET kyc_tier = 1 WHERE id = $1', [p.id]);
+      expect((await ask()).status).toBeLessThan(300);
+    } finally {
+      await db.query("DELETE FROM jurisdiction_rule WHERE country_code = 'CA'");
+    }
+  });
+
   it('refuses to watch a node on the wrong chain, and the ledger still reconciles', async () => {
     const wrong = new FakeChain();
     wrong.chainId = 1n;

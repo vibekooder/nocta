@@ -37,7 +37,7 @@ function Profile({ me }: { me: Me }) {
         <div><dt className="text-ink-3">Email</dt><dd className="mt-0.5 truncate">{me.email}</dd></div>
         <div><dt className="text-ink-3">Date of birth</dt><dd className="mt-0.5">{me.dateOfBirth}</dd></div>
         <div><dt className="text-ink-3">Country</dt><dd className="mt-0.5">{country}</dd></div>
-        <div><dt className="text-ink-3">Member since</dt><dd className="mt-0.5">{formatDate(me.createdAt)}</dd></div>
+        <div><dt className="text-ink-3">Member since</dt><dd className="mt-0.5">{new Date(me.createdAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}</dd></div>
       </dl>
       <form onSubmit={save} className="mt-6 flex max-w-md flex-col gap-3" noValidate>
         <Input label="Public username" value={username} onChange={(e) => setUsername(e.target.value)} error={err}
