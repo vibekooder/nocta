@@ -7,12 +7,15 @@ import { DbService, type Queryable } from '../db/db.service.js';
 import { LedgerService } from '../ledger/ledger.service.js';
 import { RedisService } from '../redis/redis.service.js';
 import { RgService } from '../rg/rg.service.js';
+import { isEvmAddress, toChecksumAddress } from '../chain/evm.js';
+import { PaymentControlService } from '../payments/payment-control.service.js';
+import { SignerClient } from '../payments/signer.client.js';
 import { SepoliaWatcherService } from '../chain/sepolia-watcher.service.js';
 
 interface Route {
   currency_code: string; network_code: string; decimals: number; display_code: string; network_name: string;
   family: string; confirmations: number; min_deposit: string; min_withdrawal: string; max_withdrawal: string;
-  withdrawal_fee: string; review_threshold: string; sandbox_max_deposit: string; withdrawals_enabled: boolean;
+  token_address: string | null; withdrawal_fee: string; review_threshold: string; sandbox_max_deposit: string; withdrawals_enabled: boolean;
 }
 
 const FAUCET_PER_HOUR = 10;
@@ -32,13 +35,15 @@ export class WalletService {
     private readonly redis: RedisService,
     private readonly rg: RgService,
     private readonly sepolia: SepoliaWatcherService,
+    private readonly control: PaymentControlService,
+    private readonly signer: SignerClient,
   ) {}
 
   private async route(currency: string, network: string, c: Queryable = this.db.pool): Promise<Route> {
     const r = await this.db.one<Route>(
       `SELECT cn.currency_code, cn.network_code, c.decimals, c.display_code, n.name AS network_name, n.family, n.confirmations,
               cn.min_deposit::text, cn.min_withdrawal::text, cn.max_withdrawal::text, cn.withdrawal_fee::text,
-              cn.review_threshold::text, cn.sandbox_max_deposit::text, cn.withdrawals_enabled
+              cn.review_threshold::text, cn.sandbox_max_deposit::text, cn.withdrawals_enabled, cn.token_address
          FROM currency_network cn JOIN currency c ON c.code = cn.currency_code JOIN network n ON n.code = cn.network_code
         WHERE cn.currency_code = $1 AND cn.network_code = $2 AND cn.enabled AND c.enabled`, [currency, network], c,
     );
@@ -55,7 +60,7 @@ export class WalletService {
     const routes = await this.db.query<Route>(
       `SELECT cn.currency_code, cn.network_code, c.decimals, c.display_code, n.name AS network_name, n.family, n.confirmations,
               cn.min_deposit::text, cn.min_withdrawal::text, cn.max_withdrawal::text, cn.withdrawal_fee::text,
-              cn.review_threshold::text, cn.sandbox_max_deposit::text, cn.withdrawals_enabled
+              cn.review_threshold::text, cn.sandbox_max_deposit::text, cn.withdrawals_enabled, cn.token_address
          FROM currency_network cn JOIN currency c ON c.code = cn.currency_code JOIN network n ON n.code = cn.network_code
         WHERE cn.enabled AND c.enabled ORDER BY c.code, n.family <> 'simulated', n.code`,
     );
@@ -63,13 +68,15 @@ export class WalletService {
       `SELECT a.currency_code AS currency, a.kind, b.balance::text AS balance
          FROM ledger_account a JOIN account_balance b ON b.account_id = a.id WHERE a.owner_user_id = $1`, [userId],
     );
-    const byCurrency = new Map<string, { code: string; displayCode: string; decimals: number; available: string; locked: string; bonus: string; networks: unknown[] }>();
+    const outside = await this.outsideFunds(userId);
+    const byCurrency = new Map<string, { code: string; displayCode: string; decimals: number; available: string; locked: string; bonus: string; outside: string; networks: unknown[] }>();
     for (const r of routes) {
       const cur = byCurrency.get(r.currency_code) ?? {
         code: r.currency_code, displayCode: r.display_code, decimals: r.decimals,
         available: balances.find((b) => b.currency === r.currency_code && b.kind === 'user_available')?.balance ?? '0',
         locked: balances.find((b) => b.currency === r.currency_code && b.kind === 'user_locked')?.balance ?? '0',
         bonus: balances.find((b) => b.currency === r.currency_code && b.kind === 'user_bonus')?.balance ?? '0',
+        outside: (outside.get(r.currency_code) ?? 0n).toString(),
         networks: [],
       };
       cur.networks.push({
@@ -83,10 +90,25 @@ export class WalletService {
     return { mode: 'sandbox', currencies: [...byCurrency.values()] };
   }
 
-  async depositAddress(userId: string, currency: string, network: string) {
+  /**
+   * How much of each currency the player may send to a real test network: what they deposited there,
+   * minus what they already withdrew there. Faucet funds are made up, so they can never leave as
+   * real testnet coins. Without the faucet this rule has no purpose and goes away with it.
+   */
+  private async outsideFunds(userId: string, c: Queryable = this.db.pool) {
+    const rows = await this.db.query<{ currency_code: string; net: string }>(
+      `SELECT currency_code, sum(amount)::text AS net FROM (
+         SELECT currency_code, amount FROM chain_deposit WHERE user_id = $1 AND network_code <> 'simulated' AND status = 'credited'
+         UNION ALL
+         SELECT currency_code, -(amount + fee) FROM withdrawal_request
+          WHERE user_id = $1 AND network_code <> 'simulated' AND status NOT IN ('rejected', 'cancelled', 'failed')) m GROUP BY currency_code`, [userId], c);
+    return new Map(rows.map((r) => [r.currency_code, BigInt(r.net) > 0n ? BigInt(r.net) : 0n]));
+  }
+
+  async depositAddress(userId: string, currency: string, network: string, location?: string | null) {
     const r = await this.route(currency, network);
-    await this.rg.assertJurisdiction(userId);
     if (r.family === 'simulated') {
+      await this.rg.assertJurisdiction(userId);
       const address = simulatedAddress(`${userId}:${currency}:${network}`);
       const row = await this.db.one<{ address: string }>(
         `INSERT INTO deposit_address (user_id, currency_code, network_code, address) VALUES ($1, $2, $3, $4)
@@ -95,10 +117,11 @@ export class WalletService {
       );
       return { currency, network, address: row!.address, confirmationsRequired: r.confirmations, minDeposit: r.min_deposit };
     }
-    await this.rg.assertKycToDeposit(userId);
-    if (network !== 'ethereum-sepolia' || currency !== 'ETH' || !this.sepolia.enabled) {
+    if (network !== 'ethereum-sepolia' || !this.sepolia.enabled) {
       throw new BadRequestException({ message: 'Deposits on that network are not available', field: 'network' });
     }
+    await this.rg.assertOutsideDeposit(userId, location);
+    await this.control.assertOpen(network, 'deposits');
     // Watch-only testnet address from the xpub. Serialised per user so two tabs get the same one.
     const address = await this.db.tx(async (c) => {
       await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`deposit-address:${userId}`]);
@@ -146,19 +169,19 @@ export class WalletService {
     return this.db.query(
       `SELECT d.id, d.currency_code AS currency, c.display_code AS "displayCode", c.decimals, d.network_code AS network,
               d.tx_hash AS "txHash", d.amount::text, d.confirmations, d.required_confirmations AS "requiredConfirmations",
-              d.status, d.detected_at AS "detectedAt", d.credited_at AS "creditedAt"
+              d.status, d.hold_reasons AS "holdReasons", d.detected_at AS "detectedAt", d.credited_at AS "creditedAt"
          FROM chain_deposit d JOIN currency c ON c.code = d.currency_code
         WHERE d.user_id = $1 ORDER BY d.detected_at DESC LIMIT 50`, [userId],
     );
   }
 
   // ------------------------------------------------------------------ withdrawals
-  async requestWithdrawal(userId: string, input: WithdrawalInput) {
+  async requestWithdrawal(userId: string, input: WithdrawalInput, location?: string | null) {
     const user = await this.db.one<{
       email: string; status: string; kyc_tier: number; email_verified_at: Date | null; created_at: Date;
-      password_changed_at: Date | null; kyc_needed: number | null;
+      password_changed_at: Date | null; country_code: string; kyc_needed: number | null;
     }>(
-      `SELECT u.email, u.status, u.kyc_tier, u.email_verified_at, u.created_at, u.password_changed_at, j.kyc_tier_to_withdraw AS kyc_needed
+      `SELECT u.email, u.status, u.kyc_tier, u.email_verified_at, u.created_at, u.password_changed_at, u.country_code, j.kyc_tier_to_withdraw AS kyc_needed
          FROM app_user u LEFT JOIN jurisdiction_rule j ON j.country_code = u.country_code WHERE u.id = $1`, [userId],
     );
     if (!user) throw new NotFoundException();
@@ -170,15 +193,21 @@ export class WalletService {
     if (!r.withdrawals_enabled) {
       throw new BadRequestException({ message: `Withdrawals on ${r.network_name} are not available yet. Raika holds no signing keys for it.`, field: 'network' });
     }
-    if (r.family === 'simulated' && !SIM_ADDRESS.test(input.address)) {
+    const outside = r.family !== 'simulated';
+    if (!outside && !SIM_ADDRESS.test(input.address)) {
       throw new BadRequestException({ message: 'Enter a simulated-chain address (sim1 followed by 38 hex characters)', field: 'address' });
     }
-    const own = await this.db.one('SELECT 1 FROM deposit_address WHERE network_code = $1 AND address = $2', [input.network, input.address]);
+    const address = outside ? await this.evmDestination(input.address, r) : input.address;
+    if (outside) await this.control.assertOpen(input.network, 'withdrawals');
+    const own = await this.db.one('SELECT 1 FROM deposit_address WHERE network_code = $1 AND lower(address) = lower($2)', [input.network, address]);
     if (own) throw new BadRequestException({ message: 'You cannot withdraw to a Raika deposit address', field: 'address' });
     const amount = this.parse(input.amount, r.decimals);
     if (amount < BigInt(r.min_withdrawal)) throw new BadRequestException({ message: `Minimum withdrawal is ${fromMinor(r.min_withdrawal, r.decimals)} ${r.display_code}`, field: 'amount' });
     if (amount > BigInt(r.max_withdrawal)) throw new BadRequestException({ message: `Maximum withdrawal is ${fromMinor(r.max_withdrawal, r.decimals)} ${r.display_code}`, field: 'amount' });
 
+    if (outside && !(await this.auth.hasSecondFactor(userId))) {
+      throw new ForbiddenException({ message: 'Turn on two-factor authentication before you withdraw to an outside wallet.', code: '2fa_setup_required' });
+    }
     const second = await this.auth.confirmSecondFactor(userId, input.code);
     if (second.required && !second.ok) {
       throw new BadRequestException({ message: input.code ? 'That two-factor code is not valid.' : 'Enter your two-factor code to withdraw.', field: 'code', requires2fa: true });
@@ -192,28 +221,58 @@ export class WalletService {
       `SELECT 1 FROM security_event WHERE user_id = $1 AND kind IN ('password_reset', '2fa_disabled') AND created_at > now() - interval '24 hours'`, [userId],
     );
     if (recentSecurity) flags.push('recent_security_change');
-    const status = flags.length ? 'review' : 'approved';
+    if (location !== undefined && location !== user.country_code) flags.push('other_country');
 
-    const created = await this.db.tx(async (c) => {
+    const { created, status } = await this.db.tx(async (c) => {
+      if (outside) {
+        // One at a time per player: two requests must not both fit under the same allowance.
+        await c.query('SELECT 1 FROM app_user WHERE id = $1 FOR UPDATE', [userId]);
+        const left = (await this.outsideFunds(userId, c)).get(input.currency) ?? 0n;
+        if (amount + fee > left) {
+          throw new BadRequestException({
+            message: `Faucet funds can't leave the sandbox. With the fee, you can send up to ${fromMinor(left, r.decimals)} ${r.display_code} to ${r.network_name}, which is what you deposited from outside.`, field: 'amount' });
+        }
+        const known = await c.query("SELECT 1 FROM withdrawal_request WHERE user_id = $1 AND network_code = $2 AND to_address = $3 AND status = 'completed' LIMIT 1", [userId, input.network, address]);
+        if (!known.rowCount) flags.push('new_address');
+        const day = (await c.query<{ s: string }>(
+          `SELECT coalesce(sum(amount), 0)::text AS s FROM withdrawal_request WHERE user_id = $1 AND currency_code = $2 AND network_code <> 'simulated'
+              AND status NOT IN ('rejected', 'cancelled', 'failed') AND created_at > now() - interval '24 hours'`, [userId, input.currency])).rows[0]!;
+        if (!flags.includes('large_amount') && BigInt(day.s) + amount >= BigInt(r.review_threshold)) flags.push('daily_total');
+      }
+      const status = flags.length ? 'review' : 'approved';
       const available = await this.ledger.userAccount(c, userId, 'user_available', input.currency);
       const locked = await this.ledger.userAccount(c, userId, 'user_locked', input.currency);
       const lockTx = await this.ledger.post(c, {
         kind: 'withdrawal_lock', legs: [{ accountId: available, amount: -(amount + fee) }, { accountId: locked, amount: amount + fee }],
-        referenceType: 'withdrawal', memo: `Lock for withdrawal to ${input.address}`, createdBy: userId,
+        referenceType: 'withdrawal', memo: `Lock for withdrawal to ${address}`, createdBy: userId,
       });
       const { rows } = await c.query<{ id: string; created_at: Date }>(
         `INSERT INTO withdrawal_request (user_id, currency_code, network_code, to_address, amount, fee, status, risk_flags, required_confirmations, lock_transaction_id)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id, created_at`,
-        [userId, input.currency, input.network, input.address, amount.toString(), fee.toString(), status, flags, r.confirmations, lockTx],
+        [userId, input.currency, input.network, address, amount.toString(), fee.toString(), status, flags, r.confirmations, lockTx],
       );
-      return rows[0]!;
+      return { created: rows[0]!, status };
     });
     await this.mailer.send({
       userId, to: user.email, template: 'withdrawal_requested', subject: `Withdrawal of ${input.amount} ${r.display_code} requested`,
-      body: `A withdrawal of ${input.amount} ${r.display_code} to ${input.address} was requested${status === 'review' ? ' and is waiting for review' : ''}. If this wasn't you, cancel it and change your password now.`,
+      body: `A withdrawal of ${input.amount} ${r.display_code} to ${address} was requested${status === 'review' ? ' and is waiting for review' : ''}. If this wasn't you, cancel it and change your password now.`,
       actionPath: '/wallet?tab=history',
     });
     return { id: created.id, status, riskFlags: flags, amount: amount.toString(), fee: fee.toString(), createdAt: created.created_at };
+  }
+
+  /** A checked destination on an EVM network, in checksum form. */
+  private async evmDestination(input: string, r: Route) {
+    const bad = (message: string) => new BadRequestException({ message, field: 'address' });
+    if (!isEvmAddress(input)) throw bad('Enter an Ethereum address (0x followed by 40 characters)');
+    const address = toChecksumAddress(input);
+    // Mixed case carries a checksum. If it does not match, a character is wrong.
+    const body = input.slice(2);
+    if (body !== body.toLowerCase() && body !== body.toUpperCase() && input !== address) throw bad('That address has a typing mistake. Copy it again from your wallet.');
+    if (/^0x0+$/.test(input)) throw bad('That address belongs to nobody. Coins sent there are lost.');
+    if (r.token_address && address === toChecksumAddress(r.token_address)) throw bad(`That is the ${r.display_code} contract, not a wallet. Coins sent there are lost.`);
+    if (address === (await this.signer.address().catch(() => null))) throw bad('You cannot withdraw to a Raika wallet');
+    return address;
   }
 
   /** Releases the locked funds. Only possible before the withdrawal is broadcast. */

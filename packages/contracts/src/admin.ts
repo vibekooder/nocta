@@ -78,3 +78,6 @@ export const JurisdictionSchema = z.object({
 });
 
 export const REPORT_KINDS = ['daily-ggr', 'large-transactions', 'self-exclusions', 'rg-limits'] as const;
+
+export const DepositReleaseSchema = z.object({ note: reason });
+export const PaymentControlSchema = z.object({ depositsPaused: z.boolean(), withdrawalsPaused: z.boolean(), reason });

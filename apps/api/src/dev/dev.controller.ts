@@ -12,6 +12,12 @@ function assertLocal(req: Request) {
   if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(ip)) throw new ForbiddenException('Sandbox tools are only available on this machine');
 }
 
+/** The approve shortcut is for the pretend chain. Withdrawals that really leave need a staff member. */
+async function assertSimulated(db: DbService, id: string) {
+  const w = await db.one<{ network_code: string }>('SELECT network_code FROM withdrawal_request WHERE id = $1', [id]);
+  if (w && w.network_code !== 'simulated') throw new ForbiddenException('A staff member has to review this withdrawal');
+}
+
 const MAIL_SQL = `SELECT id, to_address AS "to", template, subject, body_text AS body, action_url AS "actionUrl", created_at AS "createdAt"
   FROM email_outbox WHERE ($1::text IS NULL OR to_address = $1) ORDER BY created_at DESC LIMIT 50`;
 
@@ -33,6 +39,7 @@ export class DevController {
   @ApiOperation({ summary: 'Approve a withdrawal waiting for review (stand-in for the Phase 6 admin console). Local only.' })
   async approve(@Req() req: Request, @Param('id', new ParseUUIDPipe()) id: string) {
     assertLocal(req);
+    await assertSimulated(this.db, id);
     await this.wallet.approveWithdrawal(id);
     return { ok: true };
   }
@@ -70,6 +77,7 @@ export class DevAccountController {
   async approve(@Req() req: AuthedRequest, @Param('id', new ParseUUIDPipe()) id: string) {
     const own = await this.db.one('SELECT 1 FROM withdrawal_request WHERE id = $1 AND user_id = $2', [id, req.user.id]);
     if (!own) throw new NotFoundException('Withdrawal not found');
+    await assertSimulated(this.db, id);
     await this.wallet.approveWithdrawal(id);
     return { ok: true };
   }

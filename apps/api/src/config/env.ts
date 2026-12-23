@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import { REAL_MONEY_MODE, realMoneyBlockers } from './real-money.js';
+
+/** An empty line in .env counts as not set. */
+const optional = <T extends z.ZodType>(schema: T) => z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? undefined : v), schema.optional());
 
 /**
  * Environment contract. PLATFORM_MODE accepts only "sandbox": there is deliberately no
@@ -22,9 +26,24 @@ export const EnvSchema = z.object({
    * Extended PUBLIC key (xpub at m/44'/60'/0'/0) for Sepolia deposit addresses. Unset = Sepolia
    * deposits stay off. A key that carries a private key is refused at start-up.
    */
-  SEPOLIA_XPUB: z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? undefined : v), z.string().trim().min(1).optional()),
+  SEPOLIA_XPUB: optional(z.string().trim().min(1)),
   /** How often the Sepolia watcher polls, in ms. 0 disables the timer (tests drive it by hand). */
   SEPOLIA_POLL_MS: z.coerce.number().int().min(0).default(15000),
+  /** Address of the testnet signer (apps/signer) on this machine. Unset = Sepolia withdrawals stay off. */
+  SIGNER_URL: optional(z.url().refine((u) => ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(u).hostname), 'SIGNER_URL must be on this machine')),
+  /** Shared with the signer; proves a signing request comes from this API. */
+  SIGNER_SECRET: optional(z.string().min(32, 'SIGNER_SECRET must be at least 32 characters (openssl rand -hex 32)')),
+  /** How often withdrawals are sent and followed, in ms. 0 disables the timer (tests drive it by hand). */
+  PAYOUT_TICK_MS: z.coerce.number().int().min(0).default(15000),
+  /**
+   * Request header that carries the visitor's country (ISO code), for example cf-ipcountry. Set it only
+   * when the edge in front of the site always overwrites that header; a visitor could forge it otherwise.
+   */
+  GEO_COUNTRY_HEADER: optional(z.string().regex(/^[a-z0-9-]+$/, 'GEO_COUNTRY_HEADER must be a lower-case header name')),
+  /** Needed for real money, which this build refuses. See config/real-money.ts. */
+  LICENCE_ISSUER: optional(z.string().min(2)),
+  LICENCE_NUMBER: optional(z.string().min(2)),
+  PAYMENT_PROVIDER_CONTRACT: optional(z.string().min(5)),
   /** 32-byte hex key used to encrypt 2FA secrets at rest (AES-256-GCM). */
   APP_ENCRYPTION_KEY: z.string().regex(/^[0-9a-f]{64}$/i, 'APP_ENCRYPTION_KEY must be 64 hex characters (generate with: openssl rand -hex 32)'),
   /** Public URL of the web app, used in email links. */
@@ -60,11 +79,18 @@ export type Env = z.infer<typeof EnvSchema>;
 const MAINNET_RPC_PATTERNS = [/mainnet/i, /eth\.llamarpc/i, /cloudflare-eth/i, /polygon-rpc\.com/i, /api\.mainnet-beta\.solana/i];
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
+  if (source.PLATFORM_MODE === REAL_MONEY_MODE) {
+    const rest = EnvSchema.partial().safeParse({ ...source, PLATFORM_MODE: 'sandbox' });
+    const blockers = realMoneyBlockers(rest.success ? rest.data : {});
+    throw new Error(`Real-money mode refuses to start. PLATFORM_MODE must be "sandbox".\n${blockers.map((b) => `  - ${b.message}`).join('\n')}`);
+  }
   const parsed = EnvSchema.safeParse(source);
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `  ${i.path.join('.')}: ${i.message}`).join('\n');
     throw new Error(`Invalid environment:\n${issues}`);
   }
+  if (Boolean(parsed.data.SIGNER_URL) !== Boolean(parsed.data.SIGNER_SECRET)) throw new Error('Invalid environment:\n  Set SIGNER_URL and SIGNER_SECRET together, or neither.');
+  if (parsed.data.SIGNER_URL && !parsed.data.SEPOLIA_XPUB) throw new Error('Invalid environment:\n  SIGNER_URL needs SEPOLIA_XPUB: withdrawals on Sepolia are limited to what arrived there.');
   for (const [key, value] of Object.entries(parsed.data)) {
     if (key.endsWith('_RPC') && typeof value === 'string' && MAINNET_RPC_PATTERNS.some((p) => p.test(value))) {
       throw new Error(`${key} points at a mainnet endpoint. Only testnets are allowed in sandbox mode.`);

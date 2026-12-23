@@ -6,7 +6,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
 import { AppModule } from './app.module.js';
 import type { Env } from './config/env.js';
-import type { EvmRpc } from './chain/sepolia-watcher.service.js';
+import type { EvmRpc } from './chain/evm-rpc.js';
 
 /** `overrides.evmRpc` lets tests run the Sepolia watcher against a fake chain. */
 export async function createApp(env: Env, overrides: { evmRpc?: EvmRpc } = {}) {
