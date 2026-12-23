@@ -141,7 +141,7 @@ export function SlotOutcome({ bet, slot }: { bet: BetState; slot: SlotRun }) {
 }
 
 /** Stake, speed, spin and, where the slot offers it, buying the free spins behind a second tap. */
-export function SlotControls({ bet, slot, onSpin, onBuy, price, bonus, buyLabel = 'Buy free spins' }: { bet: BetState; slot: SlotRun; onSpin: () => void; onBuy?: () => void; price?: number; bonus?: string; buyLabel?: string }) {
+export function SlotControls({ bet, slot, onSpin, onBuy, price, bonus, buyLabel = 'Buy free spins' }: { bet: BetState; slot: SlotRun; onSpin: () => unknown; onBuy?: () => void; price?: number; bonus?: string; buyLabel?: string }) {
   const [asking, setAsking] = useState(false);
   const cost = bet.stake !== null && price ? bet.stake * BigInt(price) : null;
   const shared = bet.cat?.limits.find((l) => l.currency === bet.currency);
@@ -150,13 +150,13 @@ export function SlotControls({ bet, slot, onSpin, onBuy, price, bonus, buyLabel 
   const label = cost !== null && bet.limit ? `${fmt(cost, bet.limit.decimals)} ${bet.limit.displayCode}` : '–';
   return (
     <div className="flex flex-col gap-4">
-      <StakeInputs bet={bet} disabled={locked} />
+      <StakeInputs auto="flat" bet={bet} disabled={locked} />
       <label className="flex h-11 cursor-pointer items-center justify-between rounded-input bg-canvas/50 px-3 text-sm font-semibold text-ink-2">Fast spins
         <input type="checkbox" checked={slot.turbo} onChange={(e) => slot.setTurbo(e.target.checked)} className="size-5 accent-accent" />
       </label>
       <BetError error={bet.error} />
       {/* On a phone the button sits right under the board. */}
-      <div className="max-lg:order-first"><PlaceButton bet={bet} label="Spin" disabled={locked} onClick={() => { setAsking(false); onSpin(); }} /></div>
+      <div className="max-lg:order-first"><PlaceButton bet={bet} label="Spin" disabled={locked} flat settled={!locked} onClick={() => { setAsking(false); return onSpin(); }} /></div>
       {onBuy && (asking ? (
         <div className="rounded-input bg-canvas/60 p-3 text-sm">
           <p className="text-ink-2">{bonus} cost <b className="text-ink">{label}</b>, {price} times your bet. Buy them?</p>
@@ -166,7 +166,7 @@ export function SlotControls({ bet, slot, onSpin, onBuy, price, bonus, buyLabel 
           </div>
         </div>
       ) : (
-        <Button type="button" variant="secondary" size="lg" disabled={locked || blocked || !bet.limit} onClick={() => setAsking(true)} className="w-full">{buyLabel} · {label}</Button>
+        <Button type="button" variant="secondary" size="lg" disabled={locked || blocked || !bet.limit || bet.mode === 'auto'} onClick={() => setAsking(true)} className="w-full">{buyLabel} · {label}</Button>
       ))}
     </div>
   );

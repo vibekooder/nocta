@@ -77,6 +77,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     sound.coin(4); navigator.vibrate?.(18); setMenu(false);
     router.push(`/casino/${others[Math.floor(Math.random() * others.length)]!.slug}`);
   };
+  // On a game page the dock stays flat, so the coin does not cover the bet button.
+  const inGame = pathname.startsWith('/casino/');
   const dock = 'flex h-[60px] flex-col items-center justify-center gap-1 text-[11px] font-semibold';
 
   return (
@@ -128,7 +130,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 px-4 pb-32 pt-4 md:px-8 md:pb-12 md:pt-6"><div key={pathname} className="animate-page">{children}</div></main>
+        <main className={cn('flex-1 px-4 pb-32 md:px-8 md:pb-12 md:pt-6', inGame ? 'pt-2' : 'pt-4')}><div key={pathname} className="animate-page">{children}</div></main>
         <RealityCheck />
       </div>
 
@@ -155,8 +157,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         <button type="button" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-controls="phone-menu" className={cn(dock, menu ? 'text-ink [&_svg]:text-accent' : 'text-ink-2')}>{menu ? <X size={20} /> : <Menu size={20} />}Menu</button>
         <Link href="/casino" onClick={() => setMenu(false)} aria-current={pathname === '/casino' ? 'page' : undefined} className={cn(dock, !menu && pathname.startsWith('/casino') ? 'text-ink [&_svg]:text-accent' : 'text-ink-2')}><LayoutGrid size={20} />Casino</Link>
         <button type="button" onClick={lucky} aria-label="Open a random game" className="group relative flex h-[60px] flex-col items-center justify-end pb-[9px] text-[11px] font-extrabold text-[#ffd66e]">
-          <span className="absolute -top-7 size-[70px] rounded-full bg-accent/50 blur-lg" aria-hidden />
-          <Art name="heads" eager className="absolute -top-8 size-[72px] drop-shadow-[0_8px_10px_rgb(0_0_0/0.6)] transition-transform duration-150 group-active:scale-90" />
+          {!inGame && <span className="absolute -top-7 size-[70px] rounded-full bg-accent/50 blur-lg" aria-hidden />}
+          <Art name="heads" eager className={cn('absolute', inGame ? 'top-px size-10' : '-top-8 size-[72px]', 'drop-shadow-[0_8px_10px_rgb(0_0_0/0.6)] transition-transform duration-150 group-active:scale-90')} />
           Lucky
         </button>
         <button type="button" onClick={() => { setMenu(false); chat.toggle(); }} aria-label={chat.unread ? 'Live chat, new messages' : 'Live chat'} className={cn(dock, 'relative text-ink-2')}>

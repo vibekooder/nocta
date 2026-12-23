@@ -25,10 +25,10 @@ export function CoinflipGame() {
     <GamePage bet={bet} title="Coinflip" blurb={`Call heads or tails. A correct call pays ${(2 * (1 - edge)).toFixed(2)}×.`}
       controls={
         <div className="flex flex-col gap-4">
-          <StakeInputs bet={bet} disabled={bet.busy} />
+          <StakeInputs auto="full" bet={bet} disabled={bet.busy} />
           <Segmented label="Your call" value={side} onChange={setSide} options={[{ value: 'heads', label: 'Heads' }, { value: 'tails', label: 'Tails' }]} />
           <BetError error={bet.error} />
-          <PlaceButton bet={bet} label="Flip coin" onClick={play} />
+          <PlaceButton bet={bet} label="Flip coin" settled={!last || done} onClick={play} />
         </div>
       }>
       <div className="grid place-items-center gap-6 [perspective:1100px]" aria-live="polite">

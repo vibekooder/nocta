@@ -39,12 +39,12 @@ export function WheelGame() {
     <GamePage bet={bet} title="Wheel" blurb="Choose the risk and how many segments the wheel has, then spin. The segment under the pointer sets your multiplier."
       controls={
         <div className="flex flex-col gap-4">
-          <StakeInputs bet={bet} disabled={locked} />
+          <StakeInputs auto="full" bet={bet} disabled={locked} />
           <Segmented label="Risk" value={risk} disabled={locked} onChange={(r) => { setRisk(r); setLast(null); }} options={[{ value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' }]} />
           <Segmented label="Segments" value={String(segments)} disabled={locked} onChange={(v) => { setSegments(Number(v)); setLast(null); }} options={WHEEL_SEGMENTS.map((s) => ({ value: String(s), label: String(s) }))} />
           <BetError error={bet.error} />
           {/* On a phone the button sits right under the board. */}
-          <div className="max-lg:order-first"><PlaceButton bet={bet} label="Spin" disabled={locked} onClick={play} /></div>
+          <div className="max-lg:order-first"><PlaceButton bet={bet} label="Spin" settled={!locked} disabled={locked} onClick={play} /></div>
         </div>
       }>
       <div className="relative mx-auto aspect-square w-full max-w-[400px]">
