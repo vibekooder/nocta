@@ -7,7 +7,8 @@ A premium, provably fair crypto casino platform, built **sandbox-only**. Demo fu
 | Path | What it is |
 | --- | --- |
 | `apps/web` | Next.js 16 player app: accounts and security settings, sandbox wallet, 36 playable games (ten of them slots) with auto bet and hotkeys, races, challenges and a weekly raffle, bet history, seed management and verifier, responsible-gambling limits and reality checks, VIP and rewards, promotions, affiliate dashboard, help centre (`/help`) and support tickets (`/support`) |
-| `apps/admin` | Next.js staff console on port 3002: overview, players (status, notes, KYC tier, balance adjustments), withdrawal review, risk flags, promotions, games and bet limits, support tickets, help articles, audit log with chain check, staff roles, adjustment approvals, reconciliation, regulator reports, jurisdiction rules, go-live readiness |
+| `apps/admin` | Next.js staff console on port 3002: overview, players (status, notes, KYC tier, balance adjustments), withdrawal review, risk flags, promotions, games and bet limits, support tickets, help articles, audit log with chain check, staff roles, adjustment approvals, payments (pause switches, held deposits, hot wallet), reconciliation, regulator reports, jurisdiction rules, go-live readiness |
+| `apps/signer` | Testnet signer: a separate process that holds the Sepolia hot-wallet key and enforces its own limits |
 | `apps/api` | NestJS 12 API: auth, wallet and ledger, game engine (`/v1/games`), seeds, shared Crash room, responsible gambling (`/v1/rg`), VIP rewards, bonuses and affiliates (`/v1/rewards`, `/v1/bonuses`, `/v1/affiliate`), support (`/v1/help`, `/v1/support`) and the admin API (`/v1/admin`). Every endpoint is documented at `/docs` |
 | `packages/fair` | Provably fair maths for all games, shared by server and the public verifier |
 | `packages/db` | PostgreSQL schema as plain SQL migrations, migration runner, ledger invariant tests |
@@ -107,7 +108,7 @@ Real money stays off. Phase 8 builds what a launch needs around the money, and t
 - **Go-live gates** (console: Go-live readiness): licence, jurisdictions, AML programme, KYC vendor, custody, RNG certification, pentest, key review, safer gambling and legal sign-off, each with an owner and evidence.
 - **Jurisdiction rules** (console: Jurisdictions): block a country, set its minimum age and KYC tiers. Players in a blocked country cannot play or deposit, but can still withdraw.
 - **Regulator reports** (console: Reports): daily GGR, large transactions, self-exclusions and RG limits as CSV.
-- **Sepolia testnet deposits, watch-only:** set `SEPOLIA_XPUB` to an extended public key (`m/44'/60'/0'/0`) and players get a Sepolia ETH address. The watcher credits a transfer after 12 confirmations if its receipt still sits in the same block. The server never holds a private key, so Sepolia withdrawals stay off.
+- **Sepolia testnet deposits and withdrawals:** ETH and test USDC, with a separate signer for withdrawals. Setup, limits and the provider recommendation are in `docs/payments.md`.
 
 ## Brand
 

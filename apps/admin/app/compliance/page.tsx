@@ -10,7 +10,7 @@ import { check } from '@/lib/form';
 
 interface Gate { code: string; title: string; description: string; owner: string; status: string; evidence: string | null; updatedAt: string | null; updatedBy: string | null }
 interface Testnet { network: string; enabled: boolean; lastBlock: string | null; lastScanAt: string | null; lastError: string | null }
-interface Readiness { mode: string; realMoney: boolean; met: number; total: number; gates: Gate[]; testnets: Testnet[] }
+interface Readiness { mode: string; realMoney: boolean; met: number; total: number; gates: Gate[]; blockers: { code: string; message: string }[]; testnets: Testnet[] }
 const LABEL: Record<string, string> = { not_started: 'Not started', in_progress: 'In progress', met: 'Met' };
 const TONE: Record<string, 'neutral' | 'accent' | 'positive'> = { not_started: 'neutral', in_progress: 'accent', met: 'positive' };
 
@@ -66,13 +66,18 @@ export default function Compliance() {
         <Lock className="text-sandbox" size={22} />
         <div className="min-w-0 flex-1">
           <div className="font-medium">This build is sandbox-only: {data.met} of {data.total} gates met.</div>
-          <p className="text-sm text-ink-2">Real-money mode does not exist in this code. The API refuses to start in any mode but sandbox, and mainnet networks cannot be stored. Going live needs a separate, reviewed release after every gate below is met.</p>
+          <p className="text-sm text-ink-2">Real-money mode is locked in this code. The API refuses to start in any mode but sandbox, and mainnet networks cannot be stored. Going live needs a separate, reviewed release after every gate below is met.</p>
         </div>
         <div className="h-2 w-48 overflow-hidden rounded-full bg-overlay"><div className="h-full bg-positive" style={{ width: `${(data.met / data.total) * 100}%` }} /></div>
       </Card>
       <Card className="mb-6 p-5">
+        <h2 className="text-sm font-medium">What stops real money now</h2>
+        <p className="mt-1 text-xs text-ink-2">Real-money mode refuses to start while any of these is open.</p>
+        <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-ink-2">{data.blockers.filter((b) => !b.code.startsWith('gate_')).map((b) => <li key={b.code}>{b.message}</li>)}</ul>
+      </Card>
+      <Card className="mb-6 p-5">
         <h2 className="text-sm font-medium">Testnet deposit watchers</h2>
-        <p className="mt-1 text-xs text-ink-2">Watch-only: the server holds an extended public key, so it can see deposits but cannot send. Testnet coins have no value.</p>
+        <p className="mt-1 text-xs text-ink-2">The API holds an extended public key, so it can see deposits but not move them. Withdrawals are signed by a separate testnet signer. Testnet coins have no value.</p>
         <ul className="mt-3 divide-y divide-subtle text-sm">
           {data.testnets.map((t) => (
             <li key={t.network} className="flex flex-wrap items-center justify-between gap-3 py-2">

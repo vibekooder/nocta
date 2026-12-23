@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } f
 import { AuditService } from '../admin/audit.service.js';
 import { ENV, type Env } from '../config/env.js';
 import { DbService } from '../db/db.service.js';
+import { ChainAuditService } from '../payments/chain-audit.service.js';
 import { RedisService } from '../redis/redis.service.js';
 
 export interface ReconciliationIssue { check: string; detail: Record<string, unknown> }
@@ -20,7 +21,7 @@ export class ReconciliationService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger('Reconciliation');
   private timer?: NodeJS.Timeout;
 
-  constructor(private readonly db: DbService, private readonly redis: RedisService, private readonly audit: AuditService, @Inject(ENV) private readonly env: Env) {}
+  constructor(private readonly db: DbService, private readonly redis: RedisService, private readonly audit: AuditService, private readonly chain: ChainAuditService, @Inject(ENV) private readonly env: Env) {}
 
   onModuleInit() {
     if (this.env.RECONCILE_EVERY_MS > 0) {
@@ -82,7 +83,7 @@ export class ReconciliationService implements OnModuleInit, OnModuleDestroy {
              FROM ledger_account a JOIN account_balance b ON b.account_id = a.id WHERE a.kind = 'user_locked'),
          open AS (
            SELECT user_id, currency_code AS currency, sum(amount + fee) AS total
-             FROM withdrawal_request WHERE status IN ('pending', 'review', 'approved', 'broadcast') GROUP BY user_id, currency_code)
+             FROM withdrawal_request WHERE status IN ('pending', 'review', 'approved', 'sending', 'broadcast') GROUP BY user_id, currency_code)
          SELECT coalesce(l.user_id, o.user_id) AS "userId", coalesce(l.currency, o.currency) AS currency,
                 coalesce(l.balance, 0)::text AS locked, coalesce(o.total, 0)::text AS "openWithdrawals"
            FROM locked l FULL JOIN open o ON o.user_id = l.user_id AND o.currency = l.currency
@@ -92,10 +93,25 @@ export class ReconciliationService implements OnModuleInit, OnModuleDestroy {
         `SELECT d.id AS "depositId", count(t.id)::int AS postings
            FROM chain_deposit d LEFT JOIN ledger_transaction t ON t.reference_type = 'chain_deposit' AND t.reference_id = d.id
           WHERE d.status = 'credited' GROUP BY d.id HAVING count(t.id) <> 1`)).rows);
+      // 8. A withdrawal closed on a real test network has one payout with the same result, and the other way round.
+      add('withdrawal_matches_payout', (await c.query(
+        `SELECT w.id AS "withdrawalId", w.status, p.status AS payout
+           FROM withdrawal_request w LEFT JOIN chain_payout p ON p.withdrawal_id = w.id
+          WHERE w.network_code <> 'simulated' AND (
+                (w.status IN ('completed', 'failed', 'sending', 'broadcast') AND p.id IS NULL)
+             OR (w.status = 'completed') <> (coalesce(p.status, '') = 'confirmed')
+             OR (w.status = 'failed') <> (coalesce(p.status, '') = 'failed'))`)).rows);
+      // 9. Payouts do not hang. Six hours is far beyond any normal delay on Sepolia.
+      add('payout_not_stuck', (await c.query(
+        `SELECT id AS "payoutId", status, last_error AS "lastError" FROM chain_payout
+          WHERE status IN ('created', 'signed', 'submitted') AND created_at < now() - interval '6 hours'`)).rows);
       const n = (await c.query<{ accounts: number; transactions: number }>(
         'SELECT (SELECT count(*)::int FROM ledger_account) AS accounts, (SELECT count(*)::int FROM ledger_transaction) AS transactions')).rows[0]!;
       return n;
     });
+
+    // Outside the snapshot: compare recent deposits and withdrawals with the chain itself.
+    issues.push(...await this.chain.run());
 
     const finishedAt = new Date();
     const ok = issues.length === 0;

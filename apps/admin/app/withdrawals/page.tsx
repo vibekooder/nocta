@@ -7,7 +7,7 @@ import { Fragment, useState } from 'react';
 import { Filter, Loading, Notice, PageHeader, Table, can, td, useStaff } from '@/components/shell';
 import { api, errorText, fmt, useApi, when } from '@/lib/api';
 import { check } from '@/lib/form';
-import { WITHDRAWAL_TONE } from '@/lib/labels';
+import { FLAG_LABEL, WITHDRAWAL_TONE } from '@/lib/labels';
 
 interface W {
   id: string; userId: string; email: string; displayCode: string; decimals: number; network: string; toAddress: string; amount: string; fee: string;
@@ -21,7 +21,7 @@ function Decide({ w, staffId, done }: { w: W; staffId: string; done: (m: { ok: b
   const own = w.userId === staffId;
   async function approve() {
     setBusy('a');
-    try { await api(`/v1/admin/withdrawals/${w.id}/approve`, { body: note.trim() ? { note: note.trim() } : {} }); done({ ok: true, text: 'Approved. The simulated chain will broadcast and confirm it.' }); }
+    try { await api(`/v1/admin/withdrawals/${w.id}/approve`, { body: note.trim() ? { note: note.trim() } : {} }); done({ ok: true, text: w.network === 'simulated' ? 'Approved. The simulated chain will send and confirm it.' : 'Approved. It goes out on the test network with the next pass. Follow it on the Payments page.' }); }
     catch (e) { done({ ok: false, text: errorText(e) }); }
     finally { setBusy(null); }
   }
@@ -52,8 +52,8 @@ export default function Withdrawals() {
 
   return (
     <>
-      <PageHeader title="Withdrawals" sub="Withdrawals over the auto-approve threshold, or with risk flags, wait here for a second pair of eyes. Simulated chain only." >
-        <Filter value={status} onChange={setStatus} options={[['review', 'In review'], ['pending', 'Pending'], ['completed', 'Completed'], ['rejected', 'Rejected'], ['', 'All']]} />
+      <PageHeader title="Withdrawals" sub="Withdrawals over the auto-approve threshold, or with risk flags, wait here for a second pair of eyes.">
+        <Filter value={status} onChange={setStatus} options={[['review', 'In review'], ['approved', 'Approved'], ['broadcast', 'Sent'], ['completed', 'Completed'], ['rejected', 'Rejected'], ['failed', 'Failed'], ['', 'All']]} />
       </PageHeader>
       <Notice msg={msg} />
       {!data ? <Loading error={error} /> : (
@@ -63,8 +63,8 @@ export default function Withdrawals() {
               <tr>
                 <td className={td}><Link href={`/players/${w.userId}`} className="hover:text-accent">{w.email}</Link></td>
                 <td className={`${td} font-mono`}>{fmt(w.amount, w.decimals)} {w.displayCode}<div className="text-xs text-ink-3">fee {fmt(w.fee, w.decimals)}</div></td>
-                <td className={`${td} max-w-60`}><div className="truncate font-mono text-xs" title={w.toAddress}>{w.toAddress}</div><div className="text-xs text-ink-3">{w.network}</div></td>
-                <td className={td}>{w.riskFlags?.length ? w.riskFlags.map((f) => <Badge key={f} tone="negative" className="mr-1">{f}</Badge>) : <span className="text-ink-3">—</span>}</td>
+                <td className={`${td} max-w-60`}><div className="truncate font-mono text-xs" title={w.toAddress}>{w.toAddress}</div><div className="text-xs text-ink-3">{w.network}</div>{w.txHash && w.network === 'ethereum-sepolia' && <a href={`https://eth-sepolia.blockscout.com/tx/${w.txHash}`} target="_blank" rel="noopener noreferrer" className="text-xs text-accent hover:underline">View transaction</a>}</td>
+                <td className={td}>{w.riskFlags?.length ? w.riskFlags.map((f) => <Badge key={f} tone="negative" className="mr-1">{FLAG_LABEL[f] ?? f}</Badge>) : <span className="text-ink-3">—</span>}</td>
                 <td className={td}><Badge tone={WITHDRAWAL_TONE[w.status] ?? 'neutral'}>{w.status}</Badge>{w.reviewedBy && <div className="mt-1 text-xs text-ink-3">by {w.reviewedBy}</div>}</td>
                 <td className={`${td} text-ink-2`}>{when(w.createdAt)}</td>
               </tr>

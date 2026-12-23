@@ -7,53 +7,16 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/bootstrap.js';
 import { deriveEvmAddress, parseXpub, toChecksumAddress } from '../src/chain/evm.js';
-import { SepoliaWatcherService, type EvmRpc } from '../src/chain/sepolia-watcher.service.js';
+import { SepoliaWatcherService } from '../src/chain/sepolia-watcher.service.js';
 import { loadEnv } from '../src/config/env.js';
 import { ReconciliationService } from '../src/ops/reconciliation.service.js';
 import { TEST_DATABASE_URL } from './db-url.js';
+import { FakeChain } from './fake-chain.js';
 
 // Well-known public test mnemonic (Hardhat/Anvil). Never holds real funds.
 const root = HDKey.fromMasterSeed(mnemonicToSeedSync('test test test test test test test test test test test junk'));
 const XPUB = root.derive("m/44'/60'/0'/0").publicExtendedKey;
 const ETH = (s: string) => BigInt(Math.round(Number(s) * 1e6)) * 10n ** 12n;
-
-/** A tiny in-memory chain that answers the four RPC calls the watcher makes. */
-class FakeChain implements EvmRpc {
-  chainId = 11155111n;
-  head = 1000;
-  blocks = new Map<number, { hash: string; txs: { hash: string; to: string | null; value: bigint }[] }>();
-  receipts = new Map<string, { status: string; blockHash: string; blockNumber: string } | null>();
-  private seq = 0;
-  hashOf(n: number) { return this.blocks.get(n)?.hash ?? `0x${n.toString(16).padStart(64, '0')}`; }
-  /** Mines a block at head+1 carrying the given transfers; returns their tx hashes. */
-  mine(txs: { to: string | null; value: bigint }[] = []) {
-    const n = ++this.head;
-    const hash = `0x${(++this.seq).toString(16).padStart(8, '0')}${'ab'.repeat(28)}`;
-    const withHashes = txs.map((t) => ({ ...t, hash: `0x${(++this.seq).toString(16).padStart(64, 'c')}` }));
-    this.blocks.set(n, { hash, txs: withHashes });
-    for (const t of withHashes) this.receipts.set(t.hash, { status: '0x1', blockHash: hash, blockNumber: `0x${n.toString(16)}` });
-    return withHashes.map((t) => t.hash);
-  }
-  mineEmpty(k: number) { for (let i = 0; i < k; i++) this.mine(); }
-  async call<T>(method: string, params: unknown[]): Promise<T> {
-    const r = (() => {
-      switch (method) {
-        case 'eth_chainId': return `0x${this.chainId.toString(16)}`;
-        case 'eth_blockNumber': return `0x${this.head.toString(16)}`;
-        case 'eth_getBlockByNumber': {
-          const n = Number(BigInt(params[0] as string));
-          if (n > this.head) return null;
-          const b = this.blocks.get(n);
-          return { number: `0x${n.toString(16)}`, hash: this.hashOf(n),
-            transactions: (b?.txs ?? []).map((t) => ({ hash: t.hash, to: t.to, value: `0x${t.value.toString(16)}` })) };
-        }
-        case 'eth_getTransactionReceipt': return this.receipts.get(params[0] as string) ?? null;
-        default: throw new Error(`unexpected ${method}`);
-      }
-    })();
-    return r as T;
-  }
-}
 
 const base = {
   PLATFORM_MODE: 'sandbox', COMPETE_TICK_MS: '0', DATABASE_URL: TEST_DATABASE_URL, CRASH_TICK_MS: '0', BONUS_SWEEP_MS: '0', SIM_BLOCK_MS: '0',
@@ -86,13 +49,14 @@ const deposit = async (tx: string) =>
 
 beforeAll(async () => {
   await db.query("DELETE FROM chain_cursor WHERE network_code = 'ethereum-sepolia'");
+  await db.query("INSERT INTO jurisdiction_rule (country_code, allowed) VALUES ('CA', true) ON CONFLICT (country_code) DO UPDATE SET allowed = true, kyc_tier_to_deposit = 1");
   app = await createApp(env, { evmRpc: chain });
   app.useLogger(false);
   await app.init();
   watcher = app.get(SepoliaWatcherService);
   await watcher.poll(); // first poll pins the cursor at the current head
 });
-afterAll(async () => { await app.close(); await db.end(); });
+afterAll(async () => { await db.query("DELETE FROM jurisdiction_rule WHERE country_code = 'CA'"); await app.close(); await db.end(); });
 
 describe('EVM addresses', () => {
   it('derives the standard addresses from an xpub and refuses private keys', () => {
@@ -106,7 +70,7 @@ describe('EVM addresses', () => {
   });
 });
 
-describe('Sepolia watch-only deposits', () => {
+describe('Sepolia deposits', () => {
   it('lists Sepolia for deposits only, after the simulated network', async () => {
     const p = await player('list');
     const eth = (await p.agent.get('/v1/wallet').expect(200)).body.currencies.find((c: { code: string }) => c.code === 'ETH');
@@ -148,7 +112,7 @@ describe('Sepolia watch-only deposits', () => {
     await Promise.all([watcher.poll(), watcher.poll(), watcher.poll()]);
     expect(await ethAvailable(p.agent)).toBe(before + ETH('0.05'));
     const memo = (await db.query("SELECT t.memo FROM ledger_transaction t JOIN chain_deposit d ON d.ledger_transaction_id = t.id WHERE d.tx_hash = $1", [tx])).rows[0];
-    expect(memo.memo).toBe('Sepolia testnet deposit');
+    expect(memo.memo).toBe('Ethereum Sepolia deposit');
   });
 
   it('drops a deposit whose transaction was reorganised out, and ignores dust', async () => {
@@ -158,8 +122,13 @@ describe('Sepolia watch-only deposits', () => {
     const [tx, dust] = chain.mine([{ to: address, value: ETH('0.02') }, { to: address, value: 1n }]);
     await watcher.poll();
     expect(await deposit(dust!)).toMatchObject({ status: 'below_minimum' });
-    chain.receipts.set(tx!, null); // the transaction vanished from the canonical chain
+    // A node that has not caught up answers without a receipt. That must not drop a real deposit.
+    const receipt = chain.receipts.get(tx!)!;
+    chain.receipts.delete(tx!);
     chain.mineEmpty(12);
+    expect(await watcher.poll()).toMatchObject({ dropped: 0, credited: 0 });
+    // Now the block itself is replaced, without the transaction.
+    chain.replaceBlock(Number(BigInt(receipt.blockNumber)));
     expect((await watcher.poll()).dropped).toBe(1);
     expect(await deposit(tx!)).toMatchObject({ status: 'dropped' });
     chain.mineEmpty(2);
@@ -167,7 +136,7 @@ describe('Sepolia watch-only deposits', () => {
     expect(await ethAvailable(p.agent)).toBe(before);
   });
 
-  it('never sends: no faucet and no withdrawals on Sepolia', async () => {
+  it('without a signer there are no withdrawals on Sepolia, and never a faucet', async () => {
     const p = await player('nosend');
     await post(p.agent, '/v1/wallet/sandbox-deposit', { currency: 'ETH', network: 'ethereum-sepolia', amount: '0.1' }).expect(400);
     const w = await post(p.agent, '/v1/wallet/withdrawals', { currency: 'ETH', network: 'ethereum-sepolia', amount: '0.01', address: '0x000000000000000000000000000000000000dEaD' }).expect(400);
@@ -186,16 +155,11 @@ describe('Sepolia watch-only deposits', () => {
   it('asks for the identity level the country needs, but not for faucet funds', async () => {
     const p = await player('needkyc');
     await db.query('UPDATE app_user SET kyc_tier = 0 WHERE id = $1', [p.id]);
-    await db.query("INSERT INTO jurisdiction_rule (country_code, allowed, kyc_tier_to_deposit) VALUES ('CA', true, 1) ON CONFLICT (country_code) DO UPDATE SET kyc_tier_to_deposit = 1");
-    try {
-      const ask = () => post(p.agent, '/v1/wallet/deposit-address', { currency: 'ETH', network: 'ethereum-sepolia' });
-      expect((await ask().expect(403)).body.code).toBe('kyc_required');
-      await post(p.agent, '/v1/wallet/sandbox-deposit', { currency: 'USDT', network: 'simulated', amount: '5' }).expect(201);
-      await db.query('UPDATE app_user SET kyc_tier = 1 WHERE id = $1', [p.id]);
-      expect((await ask()).status).toBeLessThan(300);
-    } finally {
-      await db.query("DELETE FROM jurisdiction_rule WHERE country_code = 'CA'");
-    }
+    const ask = () => post(p.agent, '/v1/wallet/deposit-address', { currency: 'ETH', network: 'ethereum-sepolia' });
+    expect((await ask().expect(403)).body.code).toBe('kyc_required');
+    await post(p.agent, '/v1/wallet/sandbox-deposit', { currency: 'USDT', network: 'simulated', amount: '5' }).expect(201);
+    await db.query('UPDATE app_user SET kyc_tier = 1 WHERE id = $1', [p.id]);
+    expect((await ask()).status).toBeLessThan(300);
   });
 
   it('refuses to watch a node on the wrong chain, and the ledger still reconciles', async () => {

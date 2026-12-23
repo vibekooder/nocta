@@ -10,21 +10,27 @@ import { FormError, FormNotice } from '@/components/auth-card';
 import { RequireAuth } from '@/components/require-auth';
 import { api, ApiError, type FieldErrors, type Me } from '@/lib/api';
 import { check, formatDate } from '@/lib/form';
-import { fmt, newIdempotencyKey, type CurrencyInfo, type WalletOverview, KIND_LABEL } from '@/lib/wallet';
+import { explorerTx, fmt, newIdempotencyKey, type CurrencyInfo, type NetworkInfo, type WalletOverview, KIND_LABEL } from '@/lib/wallet';
 
 type Tab = 'deposit' | 'withdraw' | 'history';
 const TABS: { id: Tab; label: string }[] = [{ id: 'deposit', label: 'Deposit' }, { id: 'withdraw', label: 'Withdraw' }, { id: 'history', label: 'History' }];
 const notifyWallet = () => window.dispatchEvent(new Event('nocta:wallet'));
 
 interface Deposit { id: string; network: string; displayCode: string; decimals: number; amount: string; confirmations: number; requiredConfirmations: number; status: string; txHash: string; detectedAt: string }
-interface Withdrawal { id: string; displayCode: string; decimals: number; amount: string; fee: string; status: string; toAddress: string; txHash: string | null; confirmations: number; requiredConfirmations: number; riskFlags: string[]; createdAt: string }
+interface Withdrawal { id: string; network: string; displayCode: string; decimals: number; amount: string; fee: string; status: string; toAddress: string; txHash: string | null; confirmations: number; requiredConfirmations: number; riskFlags: string[]; createdAt: string }
 interface LedgerTx { id: string; kind: string; memo: string | null; displayCode: string; decimals: number; availableChange: string | null; lockedChange: string | null; createdAt: string }
 
 const STATUS_TONE: Record<string, 'neutral' | 'info' | 'positive' | 'negative' | 'accent'> = {
-  detected: 'info', confirming: 'info', credited: 'positive', below_minimum: 'negative', dropped: 'negative',
-  pending: 'info', review: 'accent', approved: 'info', broadcast: 'info', completed: 'positive', rejected: 'negative', cancelled: 'neutral',
+  detected: 'info', confirming: 'info', credited: 'positive', held: 'accent', below_minimum: 'negative', dropped: 'negative',
+  pending: 'info', review: 'accent', approved: 'info', sending: 'info', broadcast: 'info', completed: 'positive', rejected: 'negative', failed: 'negative', cancelled: 'neutral',
 };
-const STATUS_LABEL: Record<string, string> = { credited: 'Credited', confirming: 'Confirming', detected: 'Detected', pending: 'Pending', approved: 'Approved', completed: 'Completed', rejected: 'Rejected', cancelled: 'Cancelled', failed: 'Failed', below_minimum: 'Below minimum', dropped: 'Dropped (reorg)', review: 'In review', broadcast: 'Sent, confirming' };
+const STATUS_LABEL: Record<string, string> = { credited: 'Credited', confirming: 'Confirming', detected: 'Detected', pending: 'Pending', approved: 'Approved', completed: 'Completed', rejected: 'Rejected', cancelled: 'Cancelled', failed: 'Failed, funds returned', held: 'Being checked', sending: 'Sending', below_minimum: 'Below minimum', dropped: 'Dropped (reorg)', review: 'In review', broadcast: 'Sent, confirming' };
+
+function TxHash({ network, hash }: { network: string; hash: string }) {
+  const url = explorerTx(network, hash);
+  const cls = 'block truncate font-mono text-[11px] text-ink-3';
+  return url ? <a href={url} target="_blank" rel="noopener noreferrer" className={cn(cls, 'hover:text-accent')}>{hash}</a> : <div className={cls}>{hash}</div>;
+}
 
 function useWallet() {
   const [w, setW] = useState<WalletOverview | null>(null);
@@ -54,11 +60,26 @@ function CurrencyPicker({ w, value, onChange }: { w: WalletOverview; value: stri
   );
 }
 
+function NetworkPicker({ networks, value, onChange, className }: { networks: NetworkInfo[]; value: string; onChange: (code: string) => void; className?: string }) {
+  return (
+    <div className={cn('flex flex-wrap gap-2', className)} role="radiogroup" aria-label="Network">
+      {networks.map((x) => (
+        <button key={x.code} type="button" role="radio" aria-checked={x.code === value} onClick={() => onChange(x.code)}
+          className={cn('rounded-full border px-3 py-1 text-xs transition-colors',
+            x.code === value ? 'border-accent bg-accent/10 text-ink' : 'border-subtle text-ink-2 hover:border-strong')}>
+          {x.name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function DepositTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
   const [netCode, setNetCode] = useState(cur.networks[0]!.code);
   const net = cur.networks.find((x) => x.code === netCode) ?? cur.networks[0]!;
   const [address, setAddress] = useState<string | null>(null);
   const [addressError, setAddressError] = useState<string | null>(null);
+  const [needsKyc, setNeedsKyc] = useState(false);
   const [copied, setCopied] = useState(false);
   const [amount, setAmount] = useState('');
   const [fieldError, setFieldError] = useState<string>();
@@ -68,9 +89,9 @@ function DepositTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
 
   const loadDeposits = useCallback(() => api<Deposit[]>('/v1/wallet/deposits').then(setDeposits).catch(() => undefined), []);
   useEffect(() => {
-    setAddress(null); setAddressError(null);
+    setAddress(null); setAddressError(null); setNeedsKyc(false);
     api<{ address: string }>('/v1/wallet/deposit-address', { body: { currency: cur.code, network: net.code } })
-      .then((r) => setAddress(r.address)).catch((e) => setAddressError(e instanceof ApiError ? e.message : 'Could not load the address'));
+      .then((r) => setAddress(r.address)).catch((e) => { setAddressError(e instanceof ApiError ? e.message : 'Could not load the address'); setNeedsKyc(e instanceof ApiError && e.code === 'kyc_required'); });
   }, [cur.code, net.code]);
   useEffect(() => {
     void loadDeposits();
@@ -102,17 +123,7 @@ function DepositTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
     <div className="grid gap-4 lg:grid-cols-2">
       <Card className="p-5">
         <h2 className="card-title">Your {cur.displayCode} deposit address</h2>
-        {cur.networks.length > 1 && (
-          <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Network">
-            {cur.networks.map((x) => (
-              <button key={x.code} type="button" role="radio" aria-checked={x.code === net.code} onClick={() => setNetCode(x.code)}
-                className={cn('rounded-full border px-3 py-1 text-xs transition-colors',
-                  x.code === net.code ? 'border-accent bg-accent/10 text-ink' : 'border-subtle text-ink-2 hover:border-strong')}>
-                {x.name}
-              </button>
-            ))}
-          </div>
-        )}
+        {cur.networks.length > 1 && <NetworkPicker className="mt-3" networks={cur.networks} value={net.code} onChange={setNetCode} />}
         <p className="mt-2 text-xs text-ink-2">Network: {net.name}. Credited after {net.confirmations} confirmations. Minimum {fmt(net.minDeposit, cur.decimals)} {cur.displayCode}; smaller deposits are not credited.</p>
         <div className="mt-4 flex items-center gap-2 rounded-input border border-subtle bg-overlay p-2 pl-3">
           <code className="min-w-0 flex-1 break-all font-mono text-sm">{address ?? (addressError ? '—' : '…')}</code>
@@ -123,10 +134,11 @@ function DepositTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
           </button>
         </div>
         <FormError message={addressError} />
+        {needsKyc && <Link href="/settings/verification" className={buttonClasses({ size: 'sm', className: 'mt-3' })}>Verify identity</Link>}
         {net.testnet && (
           <p className="mt-3 rounded-input border border-accent/40 bg-accent/5 p-3 text-xs text-ink-2">
-            Send only <strong className="text-ink">{net.name} test {cur.displayCode}</strong>, from a testnet faucet. Mainnet coins sent here are lost.
-            Testnet coins have no value, and withdrawals on this network are not available yet.
+            Send only <strong className="text-ink">{net.name} test {cur.code}</strong>, from a testnet faucet. Mainnet coins sent here are lost.
+            Testnet coins have no value.{!net.withdrawals && ' Withdrawals on this network are switched off right now.'}
           </p>
         )}
       </Card>
@@ -135,8 +147,8 @@ function DepositTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
         <Card className="p-5">
           <div className="flex items-center justify-between"><h2 className="card-title">How testnet deposits work</h2><Badge tone="sandbox">Testnet</Badge></div>
           <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm text-ink-2">
-            <li>Get free {net.name} {cur.displayCode} from a public faucet.</li>
-            <li>Send it to the address on the left from your own wallet.</li>
+            <li>Get free {net.name} {cur.code} from a public faucet.</li>
+            <li>Send it to your deposit address from your own wallet. Transfers made by a smart contract are not picked up automatically.</li>
             <li>It shows below within a minute and is credited after {net.confirmations} confirmations (about {Math.ceil(net.confirmations * 12 / 60)} minutes).</li>
           </ol>
         </Card>
@@ -164,10 +176,8 @@ function DepositTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
               <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm">
                 <div className="min-w-0">
                   <div className="font-semibold tabular">+{fmt(d.amount, d.decimals)} {d.displayCode}</div>
-                  {d.network === 'ethereum-sepolia' ? (
-                    <a href={`https://eth-sepolia.blockscout.com/tx/${d.txHash}`} target="_blank" rel="noopener noreferrer"
-                      className="block truncate font-mono text-[11px] text-ink-3 hover:text-accent">{d.txHash}</a>
-                  ) : <div className="truncate font-mono text-[11px] text-ink-3">{d.txHash}</div>}
+                  <TxHash network={d.network} hash={d.txHash} />
+                  {d.status === 'held' && <p className="mt-0.5 text-xs text-ink-2">Your deposit arrived. Our team checks it before it joins your balance.</p>}
                 </div>
                 <div className="flex items-center gap-3">
                   {(d.status === 'detected' || d.status === 'confirming') && (
@@ -190,7 +200,9 @@ function DepositTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
 }
 
 function WithdrawTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
-  const net = cur.networks.find((x) => x.withdrawals) ?? cur.networks[0]!;
+  const routes = cur.networks.filter((x) => x.withdrawals);
+  const [netCode, setNetCode] = useState(routes[0]?.code ?? '');
+  const net = routes.find((x) => x.code === netCode) ?? routes[0] ?? cur.networks[0]!;
   const [form, setForm] = useState({ address: '', amount: '', code: '' });
   const [idemKey, setIdemKey] = useState(newIdempotencyKey);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -199,7 +211,10 @@ function WithdrawTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
   const [busy, setBusy] = useState(false);
   const fee = BigInt(net.withdrawalFee);
   const available = BigInt(cur.available);
-  const max = available > fee ? (available - fee < BigInt(net.maxWithdrawal) ? available - fee : BigInt(net.maxWithdrawal)) : 0n;
+  // Faucet funds only exist here, so only coins that came from outside can go back out.
+  const outside = BigInt(cur.outside);
+  const spendable = net.testnet && outside < available ? outside : available;
+  const max = spendable > fee ? (spendable - fee < BigInt(net.maxWithdrawal) ? spendable - fee : BigInt(net.maxWithdrawal)) : 0n;
   const amountMinor = useMemo(() => { try { return toMinor(form.amount.trim() || '0', cur.decimals); } catch { return null; } }, [form.amount, cur.decimals]);
   const edit = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => { setForm({ ...form, [k]: e.target.value }); if (k !== 'code') setIdemKey(newIdempotencyKey()); };
 
@@ -220,6 +235,7 @@ function WithdrawTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
     const errs: FieldErrors = r.errors ?? {};
     if (!errs.amount && amountMinor !== null) {
       if (amountMinor < BigInt(net.minWithdrawal)) errs.amount = `Minimum is ${fmt(net.minWithdrawal, cur.decimals)} ${cur.displayCode}`;
+      else if (net.testnet && amountMinor + fee > outside) errs.amount = `With the fee, you can send up to ${fmt(outside, cur.decimals)} ${cur.displayCode} to this network`;
       else if (amountMinor + fee > available) errs.amount = 'Amount plus fee is more than your available balance';
     }
     if (me.twoFactorEnabled && !form.code.trim()) errs.code = 'Enter your two-factor code';
@@ -230,7 +246,8 @@ function WithdrawTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
       const res = await api<{ status: string }>('/v1/wallet/withdrawals', { body: r.data, idempotencyKey: idemKey });
       setDone(res.status === 'review'
         ? 'Withdrawal requested. It is waiting for a review before it is sent; your funds are locked until then.'
-        : 'Withdrawal approved. It will be sent and confirmed in a few seconds.');
+        : net.testnet ? 'Withdrawal approved. It goes out within a minute and is final after a few minutes of confirmations.'
+          : 'Withdrawal approved. It will be sent and confirmed in a few seconds.');
       setForm({ address: '', amount: '', code: '' }); setIdemKey(newIdempotencyKey()); notifyWallet();
     } catch (err) {
       if (err instanceof ApiError && Object.keys(err.fields).length) setErrors(err.fields);
@@ -243,23 +260,32 @@ function WithdrawTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
       <form onSubmit={submit} className="flex max-w-xl flex-col gap-4" noValidate>
         <FormError message={error} />
         {done && <FormNotice>{done}</FormNotice>}
+        {routes.length > 1 && (
+          <NetworkPicker networks={routes} value={net.code} onChange={(code) => { setNetCode(code); setForm({ ...form, address: '' }); setErrors({}); setError(null); setIdemKey(newIdempotencyKey()); }} />
+        )}
+        {net.testnet && !me.twoFactorEnabled && (
+          <p className="rounded-input border border-accent/40 bg-accent/5 p-3 text-sm text-ink-2">
+            Withdrawals to an outside wallet need two-factor authentication. <Link href="/settings/security" className="text-accent hover:underline">Turn it on</Link>
+          </p>
+        )}
         <div>
-          <Input label={`Destination address (${net.name})`} value={form.address} onChange={edit('address')} error={errors.address} spellCheck={false} placeholder="sim1…" />
-          <button type="button" className="mt-1.5 text-xs text-ink-2 hover:text-ink"
+          <Input label={`Destination address (${net.name})`} value={form.address} onChange={edit('address')} error={errors.address} spellCheck={false} placeholder={net.testnet ? '0x…' : 'sim1…'} />
+          {!net.testnet && <button type="button" className="mt-1.5 text-xs text-ink-2 hover:text-ink"
             onClick={() => { const a = new Uint8Array(19); crypto.getRandomValues(a); setForm({ ...form, address: 'sim1' + Array.from(a, (b) => b.toString(16).padStart(2, '0')).join('') }); }}>
             Use a random test address
-          </button>
+          </button>}
+          {net.testnet && <p className="mt-1.5 text-xs text-ink-3">Check it twice. A sent withdrawal can&apos;t be called back. The first one to a new address is reviewed by our team.</p>}
         </div>
         <Input label={`Amount (${cur.displayCode})`} inputMode="decimal" value={form.amount} onChange={edit('amount')} error={errors.amount} mono
           trailing={<button type="button" onClick={() => setForm({ ...form, amount: fmt(max, cur.decimals).replace(/,/g, '') })} className="ml-2 text-xs font-medium text-accent hover:text-accent-strong">Max</button>} />
         <dl className="grid grid-cols-3 gap-3 rounded-input border border-subtle bg-overlay/50 p-3 text-xs">
-          <div><dt className="text-ink-3">Available</dt><dd className="mt-0.5 text-sm font-semibold tabular">{fmt(cur.available, cur.decimals)}</dd></div>
+          <div><dt className="text-ink-3">{net.testnet ? 'Can be sent' : 'Available'}</dt><dd className="mt-0.5 text-sm font-semibold tabular">{fmt(spendable, cur.decimals)}</dd></div>
           <div><dt className="text-ink-3">Network fee</dt><dd className="mt-0.5 text-sm font-semibold tabular">{fmt(net.withdrawalFee, cur.decimals)}</dd></div>
           <div><dt className="text-ink-3">Total deducted</dt><dd className="mt-0.5 text-sm font-semibold tabular">{amountMinor !== null && amountMinor > 0n ? fmt(amountMinor + fee, cur.decimals) : '–'}</dd></div>
         </dl>
         <p className="-mt-2 text-xs text-ink-3">Min {fmt(net.minWithdrawal, cur.decimals)}, max {fmt(net.maxWithdrawal, cur.decimals)} {cur.displayCode} per withdrawal.</p>
         {me.twoFactorEnabled && <Input label="Two-factor code" inputMode="numeric" autoComplete="one-time-code" value={form.code} onChange={edit('code')} error={errors.code} mono />}
-        <Button type="submit" size="lg" loading={busy} className="self-start">Withdraw {cur.displayCode}</Button>
+        <Button type="submit" size="lg" loading={busy} disabled={net.testnet && !me.twoFactorEnabled} className="self-start">Withdraw {cur.displayCode}</Button>
       </form>
     </Card>
   );
@@ -295,6 +321,7 @@ function HistoryTab() {
                 <div className="min-w-0">
                   <div className="font-semibold tabular">−{fmt(w.amount, w.decimals)} {w.displayCode} <span className="text-xs text-ink-3">+ {fmt(w.fee, w.decimals)} fee</span></div>
                   <div className="truncate font-mono text-[11px] text-ink-3">to {w.toAddress} · {formatDate(w.createdAt)}</div>
+                  {w.txHash && explorerTx(w.network, w.txHash) && <TxHash network={w.network} hash={w.txHash} />}
                 </div>
                 <div className="flex items-center gap-2">
                   {w.status === 'broadcast' && <span className="text-xs text-ink-2">{w.confirmations}/{w.requiredConfirmations}</span>}
@@ -359,7 +386,7 @@ function WalletView({ me }: { me: Me }) {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="page-title">Wallet</h1>
-          <p className="mt-1 text-sm text-ink-2">Sandbox test currencies on a simulated chain. Balances come from the ledger.</p>
+          <p className="mt-1 text-sm text-ink-2">Test currencies only, on a simulated chain and public test networks. Balances come from the ledger.</p>
         </div>
         <Badge tone="sandbox">No real value</Badge>
       </div>

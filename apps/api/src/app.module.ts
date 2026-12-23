@@ -48,7 +48,14 @@ import { HelpController, SupportController } from './support/support.controller.
 import { ComplianceController } from './compliance/compliance.controller.js';
 import { ComplianceService } from './compliance/compliance.service.js';
 import { SupportService } from './support/support.service.js';
-import { EVM_RPC, HttpEvmRpc, SepoliaWatcherService, type EvmRpc } from './chain/sepolia-watcher.service.js';
+import { EVM_RPC, HttpEvmRpc, type EvmRpc } from './chain/evm-rpc.js';
+import { SepoliaWatcherService } from './chain/sepolia-watcher.service.js';
+import { ChainAuditService } from './payments/chain-audit.service.js';
+import { DepositService } from './payments/deposit.service.js';
+import { PaymentControlService } from './payments/payment-control.service.js';
+import { PaymentsAdminController } from './payments/payments.controller.js';
+import { PayoutService } from './payments/payout.service.js';
+import { SignerClient } from './payments/signer.client.js';
 
 @Module({})
 export class AppModule {
@@ -56,7 +63,7 @@ export class AppModule {
     return {
       module: AppModule,
       controllers: [HealthController, CurrenciesController, FairController, AuthController, MeController, WalletController, RgController, GamesPublicController, GamesController, RewardsPublicController, RewardsController, env.SANDBOX_TOOLS === 'account' ? DevAccountController : DevController,
-        AdminAuthController, AdminController, HelpController, SupportController, ComplianceController, LiveController, ChatController, ChatAdminController, CompeteController, CompeteAdminController],
+        AdminAuthController, AdminController, HelpController, SupportController, ComplianceController, LiveController, ChatController, ChatAdminController, CompeteController, CompeteAdminController, PaymentsAdminController],
       providers: [
         { provide: ENV, useValue: env },
         DbService,
@@ -70,6 +77,11 @@ export class AppModule {
         ChainSimulatorService,
         { provide: EVM_RPC, useValue: overrides.evmRpc ?? new HttpEvmRpc(env.EVM_SEPOLIA_RPC) },
         SepoliaWatcherService,
+        DepositService,
+        PaymentControlService,
+        SignerClient,
+        PayoutService,
+        ChainAuditService,
         RgService,
         SeedsService,
         GameEngine,

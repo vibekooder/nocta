@@ -2,7 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import type { Queryable } from '../db/db.service.js';
 
 export type UserAccountKind = 'user_available' | 'user_locked' | 'user_bonus';
-export type HouseAccountKind = 'house_bankroll' | 'house_fees' | 'promotions_expense' | 'affiliate_payable' | 'sandbox_faucet' | 'chain_clearing';
+export type HouseAccountKind = 'house_bankroll' | 'house_fees' | 'promotions_expense' | 'affiliate_payable' | 'sandbox_faucet' | 'chain_clearing' | 'network_costs';
 
 export interface Leg { accountId: string; amount: bigint }
 export interface Posting {

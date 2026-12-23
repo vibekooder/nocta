@@ -166,13 +166,52 @@ export class RgService {
     }
   }
 
-  /** Identity level the player's country asks for before funds can arrive from outside. A country without a rule asks for none, and the faucet's test funds never do. */
-  async assertKycToDeposit(userId: string) {
-    const r = await this.db.one<{ have: number; need: number | null }>(
-      'SELECT u.kyc_tier AS have, j.kyc_tier_to_deposit AS need FROM app_user u LEFT JOIN jurisdiction_rule j ON j.country_code = u.country_code WHERE u.id = $1', [userId]);
-    if (r?.need && r.have < r.need) {
+  /**
+   * Everything that must be true before money may arrive from outside. Stricter than the faucet: a
+   * country needs a rule that allows it (no rule means no), and its identity level must be met.
+   * `location` is the country the network edge saw, when that is set up; undefined when it is not.
+   */
+  async assertOutsideDeposit(userId: string, location?: string | null) {
+    const r = await this.db.one<{ status: string; verified: boolean; have: number; allowed: boolean | null; need: number | null }>(
+      `SELECT u.status, u.email_verified_at IS NOT NULL AS verified, u.kyc_tier AS have, j.allowed, j.kyc_tier_to_deposit AS need
+         FROM app_user u LEFT JOIN jurisdiction_rule j ON j.country_code = u.country_code WHERE u.id = $1`, [userId]);
+    if (r?.status !== 'active') throw new ForbiddenException('Deposits are not available on this account.');
+    if (!r.verified) throw new ForbiddenException('Verify your email before depositing.');
+    if (r.allowed !== true) throw new ForbiddenException({ message: 'Deposits from outside are not available in your country.', code: 'jurisdiction_blocked' });
+    if (location !== undefined) {
+      const here = location ? await this.db.one<{ allowed: boolean }>('SELECT allowed FROM jurisdiction_rule WHERE country_code = $1', [location]) : undefined;
+      if (!here?.allowed) throw new ForbiddenException({ message: 'Deposits from outside are not available where you are right now.', code: 'location_blocked' });
+    }
+    const ex = await this.exclusion(userId);
+    if (ex) throw new RgBlocked(this.breakMessage(ex.ends_at), 'rg_excluded');
+    if (r.have < r.need!) {
       throw new ForbiddenException({ message: `Verify your identity (level ${r.need}) before you deposit. You can do it in Settings, under Verification.`, code: 'kyc_required' });
     }
+  }
+
+  /**
+   * An address stays valid after a player loses the right to deposit, so a confirmed deposit is
+   * checked again before it becomes balance. Returns why it has to wait for staff; empty means credit it.
+   */
+  async depositHoldReasons(c: Queryable, userId: string, currency: string, network: string): Promise<string[]> {
+    const r = (await this.db.one<{ status: string; have: number; allowed: boolean | null; need: number | null; paused: boolean }>(
+      `SELECT u.status, u.kyc_tier AS have, j.allowed, j.kyc_tier_to_deposit AS need,
+              coalesce((SELECT deposits_paused FROM payment_control WHERE network_code = $2), true) AS paused
+         FROM app_user u LEFT JOIN jurisdiction_rule j ON j.country_code = u.country_code WHERE u.id = $1`, [userId, network], c))!;
+    const reasons: string[] = [];
+    if (r.paused) reasons.push('deposits_paused');
+    if (r.status !== 'active') reasons.push('account_not_active');
+    if (r.allowed !== true) reasons.push('country_not_allowed');
+    else if (r.have < r.need!) reasons.push('identity_not_verified');
+    if (await this.exclusion(userId, c)) reasons.push('on_a_break');
+    for (const l of (await this.activeLimits(userId, c)).filter((x) => x.kind === 'deposit' && x.currency_code === currency && x.amount !== null)) {
+      // The deposit being checked is already in the table, so it is part of the sum.
+      const used = await this.db.one<{ s: string }>(
+        `SELECT coalesce(sum(amount), 0)::text AS s FROM chain_deposit WHERE user_id = $1 AND currency_code = $2
+            AND status NOT IN ('below_minimum', 'dropped') AND detected_at > now() - $3::interval`, [userId, currency, WINDOW[l.period]], c);
+      if (BigInt(used!.s) > BigInt(l.amount!)) { reasons.push('over_deposit_limit'); break; }
+    }
+    return reasons;
   }
 
   async assertCanDeposit(userId: string, currency: string, amount: bigint) {

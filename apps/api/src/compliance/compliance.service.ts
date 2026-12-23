@@ -1,6 +1,8 @@
 import { fromMinor } from '@nocta/contracts';
+import { ENV, type Env } from '../config/env.js';
+import { realMoneyBlockers } from '../config/real-money.js';
 import { SepoliaWatcherService } from '../chain/sepolia-watcher.service.js';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { AuditService } from '../admin/audit.service.js';
 import { DbService } from '../db/db.service.js';
 
@@ -24,16 +26,16 @@ const DAY = 86_400_000;
  */
 @Injectable()
 export class ComplianceService {
-  constructor(private readonly db: DbService, private readonly audit: AuditService, private readonly sepolia: SepoliaWatcherService) {}
+  constructor(private readonly db: DbService, private readonly audit: AuditService, private readonly sepolia: SepoliaWatcherService, @Inject(ENV) private readonly env: Env) {}
 
   async readiness() {
-    const gates = await this.db.query(
+    const gates = await this.db.query<{ code: string; title: string; status: string }>(
       `SELECT g.code, g.title, g.description, g.owner, g.status, g.evidence, g.updated_at AS "updatedAt", u.email AS "updatedBy"
          FROM compliance_gate g LEFT JOIN app_user u ON u.id = g.updated_by ORDER BY g.sort`);
     const met = gates.filter((g) => g.status === 'met').length;
     // Even with every gate met this build stays a sandbox: PLATFORM_MODE only accepts "sandbox"
     // and mainnet networks cannot be stored. Going live needs a separate, reviewed release.
-    return { mode: 'sandbox', realMoney: false, met, total: gates.length, gates, testnets: [await this.sepolia.status()] };
+    return { mode: 'sandbox', realMoney: false, met, total: gates.length, gates, blockers: realMoneyBlockers(this.env, gates), testnets: [await this.sepolia.status()] };
   }
 
   async setGate(actor: Actor, code: string, status: string, evidence?: string) {
