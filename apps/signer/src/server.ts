@@ -51,7 +51,8 @@ export function createSigner(config: SignerConfig, log: (line: string) => void =
     const ts = String(req.headers['x-signer-timestamp'] ?? '');
     const mac = String(req.headers['x-signer-mac'] ?? '');
     if (!/^\d{13}$/.test(ts) || !/^[0-9a-f]{64}$/.test(mac) || Math.abs(Date.now() - Number(ts)) > MAX_SKEW_MS) return false;
-    return timingSafeEqual(Buffer.from(mac, 'hex'), Buffer.from(requestMac(config.secret, ts, req.method ?? '', req.url ?? '', body), 'hex'));
+    const expected = requestMac(config.secret, ts, req.method ?? '', req.url ?? '', body);
+    return timingSafeEqual(Buffer.from(mac, 'hex'), Buffer.from(expected, 'hex'));
   };
 
   return createServer((req, res) => {
