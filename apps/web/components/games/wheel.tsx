@@ -39,12 +39,12 @@ export function WheelGame() {
     <GamePage bet={bet} title="Wheel" blurb="Choose the risk and how many segments the wheel has, then spin. The segment under the pointer sets your multiplier."
       controls={
         <div className="flex flex-col gap-4">
-          <StakeInputs bet={bet} disabled={locked} />
+          <StakeInputs auto="full" bet={bet} disabled={locked} />
           <Segmented label="Risk" value={risk} disabled={locked} onChange={(r) => { setRisk(r); setLast(null); }} options={[{ value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' }]} />
           <Segmented label="Segments" value={String(segments)} disabled={locked} onChange={(v) => { setSegments(Number(v)); setLast(null); }} options={WHEEL_SEGMENTS.map((s) => ({ value: String(s), label: String(s) }))} />
           <BetError error={bet.error} />
           {/* On a phone the button sits right under the board. */}
-          <div className="max-lg:order-first"><PlaceButton bet={bet} label="Spin" disabled={locked} onClick={play} /></div>
+          <div className="max-lg:order-first"><PlaceButton bet={bet} label="Spin" settled={!locked} disabled={locked} onClick={play} /></div>
         </div>
       }>
       <div className="relative mx-auto aspect-square w-full max-w-[400px]">
@@ -62,7 +62,7 @@ export function WheelGame() {
       </div>
       <div className="mt-5 flex min-h-10 items-center justify-center gap-2" aria-live="polite">
         {last && done ? <Outcome runKey={last.id} tone={BigInt(last.payout) > 0n ? 'win' : 'lose'}>{BigInt(last.payout) > 0n ? `You won ${last.multiplier?.toFixed(2)}×` : 'No win this time'}</Outcome>
-          : values.map((m) => <span key={m} className="flex items-center gap-2 rounded-full bg-black/35 px-3 py-1.5 text-sm font-semibold tabular"><span className="size-3 rounded-full" style={{ background: colour(m) }} />{m}×<span className="text-ink-3">{table.filter((x) => x === m).length} of {segments}</span></span>)}
+          : values.map((m) => <span key={m} className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-black/35 px-2.5 py-1.5 text-xs font-semibold tabular sm:gap-2 sm:px-3 sm:text-sm"><span className="size-3 rounded-full" style={{ background: colour(m) }} />{m}×<span className="text-ink-3">{table.filter((x) => x === m).length} of {segments}</span></span>)}
       </div>
     </GamePage>
   );

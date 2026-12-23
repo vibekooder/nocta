@@ -2,7 +2,7 @@
 
 import {
   abyss, ember, storm, catwalk, kenoDraw, ladder, LADDER_LEVELS, LADDER_GAMES, ladderReveal, haul, poker, POKER_HANDS, quick, QUICK_GAMES, quickOptions, temple, triple, ways, type QuickGame, market, wheel, WHEEL_SEGMENTS, yarn, type LadderLevel,
-  baccarat, blackjack, coinflip, crashPoint, diceRoll, floats, hashServerSeed, limboResult, minesLayout, plinko, pocketColor, roulettePocket,
+  baccarat, blackjack, BLACKJACK_ACTIONS, coinflip, crashPoint, diceRoll, floats, hashServerSeed, limboResult, minesLayout, plinko, pocketColor, roulettePocket,
   verifyChainLink, type BlackjackAction, type PlinkoRisk, type SeedInput,
 } from '@nocta/fair';
 import { Badge, Button, Card, Input, cn } from '@nocta/ui';
@@ -21,7 +21,7 @@ const MOVES: Partial<Record<Game, string>> = {
   poker: 'Cards you held, counted from 0 (e.g. 0,3)',
 };
 const EDGE = 0.01;
-const SELECT = 'h-10 rounded-input border border-subtle bg-overlay px-3 text-sm capitalize text-ink';
+const SELECT = 'field capitalize';
 const SUIT_SYMBOL = { spades: '♠', hearts: '♥', diamonds: '♦', clubs: '♣' } as const;
 
 function randomHex(bytes: number) {
@@ -75,7 +75,7 @@ export function Verifier() {
     if (!/^\d+$/.test(nonce) || !Number.isSafeInteger(Number(nonce))) e.nonce = 'Whole number, 0 or more.';
     if (game === 'mines' && !(/^\d+$/.test(mines) && +mines >= 1 && +mines <= 24)) e.mines = '1 to 24.';
     if (expectedHash && !/^[0-9a-f]{64}$/i.test(expectedHash)) e.expectedHash = 'Must be 64 hexadecimal characters.';
-    if (game === 'blackjack' && actions && !/^(hit|stand|double)(,(hit|stand|double))*$/.test(actions)) e.actions = 'Comma-separated hit, stand or double.';
+    if (game === 'blackjack' && actions && !actions.split(',').every((a) => (BLACKJACK_ACTIONS as readonly string[]).includes(a))) e.actions = `Comma-separated ${BLACKJACK_ACTIONS.join(', ')}.`;
     if (game === 'crash' && commitment && !/^[0-9a-f]{64}$/i.test(commitment)) e.commitment = 'Must be 64 hexadecimal characters.';
     return e;
   }, [serverSeed, clientSeed, nonce, game, mines, expectedHash, actions, commitment]);
@@ -148,9 +148,9 @@ export function Verifier() {
       }
       case 'blackjack': {
         try {
-          const r = blackjack(input, (actions ? actions.split(',') : []) as BlackjackAction[]);
+          const r = blackjack(input, (actions ? actions.split(',') : []) as BlackjackAction[], params.get('rules') === '1' ? 1 : 2);
           const show = (cs: { rank: string; suit: keyof typeof SUIT_SYMBOL }[]) => cs.map((c) => `${c.rank}${SUIT_SYMBOL[c.suit]}`).join(' ');
-          return { ...base, label: r.status === 'active' ? 'Hand still open' : 'Result', value: r.result ?? 'in play', extra: `You ${show(r.player)} (${r.playerTotal}) · Dealer ${show(r.dealer)} (${r.dealerTotal})` };
+          return { ...base, label: r.status === 'active' ? 'Hand still open' : 'Result', value: r.result ?? 'in play', extra: `You ${r.hands.map((h) => `${show(h.cards)} (${h.total})`).join(' and ')} · Dealer ${show(r.dealer)} (${r.dealerTotal})` };
         } catch (err) {
           return { ...base, label: 'Actions', value: 'invalid', extra: (err as Error).message };
         }
@@ -221,12 +221,12 @@ export function Verifier() {
           {game === 'plinko' && (
             <div className="grid grid-cols-2 gap-3">
               <label className="flex flex-col gap-1.5 text-xs font-medium text-ink-2">Rows
-                <select value={rows} onChange={(e) => setRows(e.target.value)} className="h-10 rounded-input border border-subtle bg-overlay px-3 text-sm text-ink">
+                <select value={rows} onChange={(e) => setRows(e.target.value)} className="field">
                   {[8, 9, 10, 11, 12, 13, 14, 15, 16].map((r) => <option key={r}>{r}</option>)}
                 </select>
               </label>
               <label className="flex flex-col gap-1.5 text-xs font-medium text-ink-2">Risk
-                <select value={risk} onChange={(e) => setRisk(e.target.value as PlinkoRisk)} className="h-10 rounded-input border border-subtle bg-overlay px-3 text-sm capitalize text-ink">
+                <select value={risk} onChange={(e) => setRisk(e.target.value as PlinkoRisk)} className="field capitalize">
                   {['low', 'medium', 'high'].map((r) => <option key={r}>{r}</option>)}
                 </select>
               </label>
@@ -239,7 +239,7 @@ export function Verifier() {
       </Card>
 
       <Card className="p-5" aria-live="polite">
-        <h2 className="text-xs font-medium uppercase tracking-wide text-ink-3">Outcome</h2>
+        <h2 className="text-sm font-semibold text-ink-2">Outcome</h2>
         {!result ? (
           <p className="mt-6 text-sm text-ink-2">Enter a revealed server seed, your client seed and the nonce to recompute the outcome.</p>
         ) : (

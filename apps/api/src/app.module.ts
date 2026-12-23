@@ -29,7 +29,10 @@ import { GamesService } from './games/games.service.js';
 import { ChatService } from './live/chat.service.js';
 import { FeedService } from './live/feed.service.js';
 import { ChatAdminController, ChatController, LiveController } from './live/live.controller.js';
+import { LiveBus } from './live/live-bus.service.js';
 import { LiveService } from './live/live.service.js';
+import { CompeteAdminController, CompeteController } from './compete/compete.controller.js';
+import { CompeteService } from './compete/compete.service.js';
 import { SeedsService } from './games/seeds.service.js';
 import { AffiliateService } from './rewards/affiliate.service.js';
 import { BonusService } from './rewards/bonus.service.js';
@@ -53,7 +56,7 @@ export class AppModule {
     return {
       module: AppModule,
       controllers: [HealthController, CurrenciesController, FairController, AuthController, MeController, WalletController, RgController, GamesPublicController, GamesController, RewardsPublicController, RewardsController, env.SANDBOX_TOOLS === 'account' ? DevAccountController : DevController,
-        AdminAuthController, AdminController, HelpController, SupportController, ComplianceController, LiveController, ChatController, ChatAdminController],
+        AdminAuthController, AdminController, HelpController, SupportController, ComplianceController, LiveController, ChatController, ChatAdminController, CompeteController, CompeteAdminController],
       providers: [
         { provide: ENV, useValue: env },
         DbService,
@@ -74,10 +77,12 @@ export class AppModule {
         CrashService,
         FeedService,
         ChatService,
+        LiveBus,
         LiveService,
         RewardsService,
         BonusService,
         AffiliateService,
+        CompeteService,
         AuditService,
         ReconciliationService,
         ComplianceService,

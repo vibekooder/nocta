@@ -30,7 +30,7 @@ function Join({ onJoined }: { onJoined: (s: Stats) => void }) {
   }
   return (
     <Card className="mt-6 p-6">
-      <h2 className="font-medium">Join the affiliate programme</h2>
+      <h2 className="card-title">Join the affiliate programme</h2>
       <p className="mt-1 max-w-2xl text-sm text-ink-2">
         Share your link. You earn 25% of the net gaming revenue from players who sign up through it: their losses minus their wins, rewards and completed bonuses. If that total goes negative it carries over, so commission is only paid on lifetime net revenue.
       </p>
@@ -83,7 +83,7 @@ function Dashboard({ s, reload }: { s: Stats; reload: () => void }) {
       </div>
       {msg && <p className={`mt-4 text-sm ${msg.ok ? 'text-positive' : 'text-negative'}`} role="status">{msg.text}</p>}
       <Card className="mt-4 p-5">
-        <h2 className="text-sm font-medium">Commission by currency</h2>
+        <h2 className="card-title">Commission by currency</h2>
         {rows.length === 0 ? <p className="mt-3 text-sm text-ink-2">No referred play yet. Commission appears here once players you referred place bets.</p> : (
           <div className="mt-3 overflow-x-auto">
             <table className="w-full min-w-[560px] text-sm">
@@ -121,7 +121,7 @@ export default function AffiliatePage() {
       {() => (
         <div className="mx-auto max-w-5xl">
           <div className="flex flex-wrap items-end justify-between gap-3">
-            <h1 className="font-display text-3xl font-black tracking-[-0.04em]">Affiliate</h1>
+            <h1 className="page-title">Affiliate</h1>
             <Badge tone="sandbox">Sandbox commission</Badge>
           </div>
           <AffiliateView />

@@ -1,5 +1,8 @@
 import { HOUSE_CATS, type FeedRow } from '@nocta/contracts';
-import { baccarat, catwalk, coinflip, dice, generateClientSeed, generateServerSeed, keno, KENO_NUMBERS, limbo, market, minesLayout, minesMultiplier, plinko, roulette, wheel, yarn, type SeedInput } from '@nocta/fair';
+import {
+  abyss, baccarat, blackjack, catwalk, coinflip, dice, ember, generateClientSeed, generateServerSeed, haul, keno, KENO_NUMBERS, ladder, LADDER_LEVELS, limbo, market, minesLayout, minesMultiplier, plinko,
+  poker, quick, quickOptions, roulette, storm, temple, triple, ways, wheel, yarn, type BlackjackAction, type LadderGame, type QuickGame, type SeedInput,
+} from '@nocta/fair';
 import { randomInt, randomUUID } from 'node:crypto';
 
 /**
@@ -19,6 +22,19 @@ const CURRENCIES = [
 ];
 const pick = <T,>(xs: readonly T[]): T => xs[randomInt(xs.length)]!;
 const RISKS = ['low', 'medium', 'high'] as const;
+
+/** Takes up to three steps of a climbing game, then cashes out. */
+const climb = (game: LadderGame) => (s: SeedInput) => {
+  const level = pick(LADDER_LEVELS.slice(0, 3));
+  const actions: string[] = [];
+  let st = ladder(s, game, level, actions, EDGE);
+  for (let left = randomInt(1, 4); left > 0 && st.status === 'active'; left--) {
+    actions.push(pick(Object.keys(st.next)));
+    st = ladder(s, game, level, actions, EDGE);
+  }
+  return st.multiplier * 100;
+};
+const oneTap = (game: QuickGame) => (s: SeedInput) => quick(s, game, pick(quickOptions(game)), EDGE).multiplier * 100;
 
 /** Each game returns its multiplier in hundredths. */
 const GAMES: { code: string; name: string; play: (s: SeedInput) => number }[] = [
@@ -43,6 +59,40 @@ const GAMES: { code: string; name: string; play: (s: SeedInput) => number }[] = 
   { code: 'market', name: 'Midnight Market', play: (s) => market(s).total },
   { code: 'yarn', name: 'Yarn Burst', play: (s) => yarn(s).total },
   { code: 'catwalk', name: 'Cat Walk', play: (s) => catwalk(s).total },
+  { code: 'storm', name: 'Stormclaw', play: (s) => storm(s).total },
+  { code: 'ember', name: 'Ember Wyrm', play: (s) => ember(s).total },
+  { code: 'abyss', name: 'Abyss Eight', play: (s) => abyss(s).total },
+  { code: 'temple', name: 'Cat Temple', play: (s) => temple(s).total },
+  { code: 'haul', name: 'Golden Haul', play: (s) => haul(s).total },
+  { code: 'ways', name: 'Rooftop Ways', play: (s) => ways(s).total },
+  { code: 'triple', name: 'Triple Paw', play: (s) => triple(s).total },
+  { code: 'hilo', name: 'Hilo', play: climb('hilo') },
+  { code: 'towers', name: 'Towers', play: climb('towers') },
+  { code: 'street', name: 'Street Cat', play: climb('street') },
+  { code: 'balloon', name: 'Balloon', play: climb('balloon') },
+  { code: 'alley', name: 'Snake Alley', play: climb('alley') },
+  { code: 'rps', name: 'Paw Paper Scissors', play: climb('rps') },
+  { code: 'cups', name: 'Fish Cups', play: climb('cups') },
+  { code: 'race', name: 'Cat Race', play: oneTap('race') },
+  { code: 'crates', name: 'Crates', play: oneTap('crates') },
+  { code: 'gems', name: 'Gems', play: oneTap('gems') },
+  { code: 'scratch', name: 'Lucky Scratch', play: oneTap('scratch') },
+  { code: 'versus', name: 'Cat vs Dog', play: oneTap('versus') },
+  { code: 'sicbo', name: 'Sic Bo', play: oneTap('sicbo') },
+  { code: 'bigsix', name: 'Big Six', play: oneTap('bigsix') },
+  { code: 'poker', name: 'Video Poker', play: (s) => {
+    const ranks = poker(s).cards.map((c) => c.index % 13);
+    return poker(s, ranks.flatMap((r, i) => (ranks.filter((x) => x === r).length > 1 || r === 0 || r > 9 ? [i] : []))).multiplier * 100;
+  } },
+  { code: 'blackjack', name: 'Blackjack', play: (s) => {
+    const actions: BlackjackAction[] = [];
+    let st = blackjack(s, actions);
+    while (st.status === 'active') {
+      actions.push(st.allowed.includes('decline') ? 'decline' : st.hands[st.turn]!.total < 17 ? 'hit' : 'stand');
+      st = blackjack(s, actions);
+    }
+    return (st.returned / st.staked) * 100;
+  } },
 ];
 
 export function botRound(): FeedRow {

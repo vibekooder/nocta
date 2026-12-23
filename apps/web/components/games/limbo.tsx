@@ -23,12 +23,12 @@ export function LimboGame() {
     <GamePage bet={bet} title="Limbo" blurb="Choose a target multiplier. If the result lands at or above it, you win your stake times the target."
       controls={
         <div className="flex flex-col gap-4">
-          <StakeInputs bet={bet} disabled={bet.busy} />
+          <StakeInputs auto="full" bet={bet} disabled={bet.busy} />
           <Input label="Target multiplier" inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value.trim())}
-            error={valid ? undefined : 'Enter 1.01 to 1,000,000 with at most 2 decimals'} className="font-mono" />
-          <div className="rounded-input bg-canvas/50 p-3 text-sm font-semibold"><div className="text-xs text-ink-3">Win chance</div><div className="font-mono">{valid ? ((100 * (1 - edge)) / t).toFixed(4) : '–'}%</div></div>
+            error={valid ? undefined : 'Enter 1.01 to 1,000,000 with at most 2 decimals'} mono />
+          <div className="rounded-input bg-canvas/50 p-3 text-sm font-semibold"><div className="text-xs text-ink-3">Win chance</div><div className="tabular">{valid ? ((100 * (1 - edge)) / t).toFixed(4) : '–'}%</div></div>
           <BetError error={bet.error} />
-          <PlaceButton bet={bet} disabled={!valid} onClick={play} />
+          <PlaceButton bet={bet} disabled={!valid} settled={!last || done} onClick={play} />
         </div>
       }>
       <Art name="rocket" eager className={cn('absolute left-1/2 top-1/2 -z-10 size-80 -translate-x-1/2 -translate-y-1/2 opacity-30 transition-transform duration-700 md:size-[460px]', last && !done && '-translate-y-[62%] translate-x-[-38%] opacity-60')} />

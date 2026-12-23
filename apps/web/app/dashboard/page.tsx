@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, Button, Card } from '@nocta/ui';
+import { Badge, Button, Card, buttonClasses } from '@nocta/ui';
 import { MailWarning, ShieldAlert, ShieldCheck, UserCheck, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -8,22 +8,15 @@ import { RequireAuth } from '@/components/require-auth';
 import { api, ApiError, type Me } from '@/lib/api';
 import { EVENT_LABEL } from '@/lib/events';
 import { formatDate } from '@/lib/form';
+import { fmt, KIND_LABEL } from '@/lib/wallet';
+import { EmptyState } from '@/components/empty-state';
 
 interface Dashboard {
   balances: { currency: string; displayCode: string; decimals: number; available: string; locked: string; bonus: string }[];
-  recentTransactions: { id: string; kind: string; currency: string; amount: string; createdAt: string }[];
+  recentTransactions: { id: string; kind: string; displayCode: string; decimals: number; amount: string; createdAt: string }[];
 }
 interface SecurityEvent { id: string; kind: string; ip: string | null; createdAt: string }
 
-
-function units(amount: string, decimals: number) {
-  const v = BigInt(amount);
-  const neg = v < 0n;
-  const abs = neg ? -v : v;
-  const base = 10n ** BigInt(decimals);
-  const frac = (abs % base).toString().padStart(decimals, '0').slice(0, 8).replace(/0+$/, '');
-  return `${neg ? '-' : ''}${(abs / base).toLocaleString()}${frac ? `.${frac}` : ''}`;
-}
 
 function DashboardView({ me }: { me: Me }) {
   const [data, setData] = useState<Dashboard | null>(null);
@@ -47,7 +40,7 @@ function DashboardView({ me }: { me: Me }) {
     <div className="mx-auto max-w-6xl">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-black tracking-[-0.04em]">Dashboard</h1>
+          <h1 className="page-title">Dashboard</h1>
           <p className="mt-1 text-sm text-ink-2">{me.username ?? me.email}</p>
         </div>
         <Badge tone="sandbox">Sandbox account</Badge>
@@ -69,21 +62,21 @@ function DashboardView({ me }: { me: Me }) {
       <section className="mt-6 grid gap-4 md:grid-cols-3">
         <Card className="p-5 md:col-span-2">
           <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-2 text-sm font-medium"><Wallet size={16} className="text-accent" /> Balances</h2>
+            <h2 className="card-title flex items-center gap-2"><Wallet size={16} className="text-accent" /> Balances</h2>
             <Link href="/wallet" className="text-xs text-ink-2 hover:text-ink">Open wallet</Link>
           </div>
           {data === null ? (
             <div className="mt-6 h-16 animate-pulse rounded-input bg-overlay" />
           ) : data.balances.length === 0 ? (
-            <p className="mt-6 text-sm text-ink-2">No balances yet. Use the sandbox faucet in your wallet to receive test funds. Every amount here comes from the ledger.</p>
+            <EmptyState art="chip" title="No funds yet" action={<Link href="/wallet?tab=deposit" className={buttonClasses({ size: 'sm' })}>Get test funds</Link>}>The faucet in your wallet gives you test funds to play with.</EmptyState>
           ) : (
             <table className="mt-4 w-full text-sm">
               <thead className="text-left text-xs text-ink-3"><tr><th className="py-2 font-medium">Currency</th><th className="font-medium">Available</th><th className="font-medium">Locked</th><th className="font-medium">Bonus</th></tr></thead>
-              <tbody className="font-mono tabular">
+              <tbody className="font-semibold tabular">
                 {data.balances.map((b) => (
                   <tr key={b.currency} className="border-t border-subtle">
-                    <td className="py-2 font-sans">{b.displayCode}</td>
-                    <td>{units(b.available, b.decimals)}</td><td>{units(b.locked, b.decimals)}</td><td>{units(b.bonus, b.decimals)}</td>
+                    <td className="py-2.5">{b.displayCode}</td>
+                    <td>{fmt(b.available, b.decimals)}</td><td>{fmt(b.locked, b.decimals)}</td><td>{fmt(b.bonus, b.decimals)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -92,7 +85,7 @@ function DashboardView({ me }: { me: Me }) {
         </Card>
 
         <Card className="flex flex-col gap-3 p-5">
-          <h2 className="text-sm font-medium">Account status</h2>
+          <h2 className="card-title">Account status</h2>
           <StatusRow ok={me.emailVerified} icon={MailWarning} label="Email" value={me.emailVerified ? 'Verified' : 'Not verified'} />
           <StatusRow ok={me.twoFactorEnabled} icon={me.twoFactorEnabled ? ShieldCheck : ShieldAlert} label="Two-factor" value={me.twoFactorEnabled ? 'On' : 'Off'} href="/settings/security" />
           <StatusRow ok={me.kycTier > 0} icon={UserCheck} label="Identity" value={me.kycTier > 0 ? `Level ${me.kycTier}` : 'Not verified'} href="/settings/verification" />
@@ -104,16 +97,21 @@ function DashboardView({ me }: { me: Me }) {
 
       <section className="mt-4 grid gap-4 md:grid-cols-2">
         <Card className="p-5">
-          <h2 className="text-sm font-medium">Recent transactions</h2>
+          <h2 className="card-title">Recent transactions</h2>
           {data && data.recentTransactions.length > 0 ? (
             <ul className="mt-3 divide-y divide-subtle text-sm">
-              {data.recentTransactions.map((t) => <li key={t.id} className="flex justify-between py-2"><span>{t.kind}</span><span className="font-mono">{t.amount} {t.currency}</span></li>)}
+              {data.recentTransactions.map((t) => (
+                <li key={`${t.id}${t.displayCode}`} className="flex items-center justify-between gap-4 py-2.5">
+                  <span>{KIND_LABEL[t.kind] ?? t.kind}<span className="block text-xs text-ink-3">{formatDate(t.createdAt)}</span></span>
+                  <span className={`text-right font-semibold tabular ${t.amount.startsWith('-') ? 'text-ink' : 'text-positive'}`}>{t.amount.startsWith('-') ? '' : '+'}{fmt(t.amount, t.decimals)} <span className="font-normal text-ink-3">{t.displayCode}</span></span>
+                </li>
+              ))}
             </ul>
-          ) : <p className="mt-3 text-sm text-ink-2">Nothing yet. Deposits, withdrawals and bets will be listed here.</p>}
+          ) : data && <EmptyState art="coin" title="No transactions yet" action={<Link href="/wallet?tab=deposit" className={buttonClasses({ size: 'sm' })}>Get test funds</Link>}>Deposits, bets and prizes are listed here.</EmptyState>}
         </Card>
         <Card className="p-5">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-medium">Security activity</h2>
+            <h2 className="card-title">Security activity</h2>
             <Link href="/settings/security" className="text-xs text-ink-2 hover:text-ink">View all</Link>
           </div>
           <ul className="mt-3 divide-y divide-subtle text-sm">

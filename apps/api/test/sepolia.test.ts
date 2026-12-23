@@ -56,7 +56,7 @@ class FakeChain implements EvmRpc {
 }
 
 const base = {
-  PLATFORM_MODE: 'sandbox', DATABASE_URL: TEST_DATABASE_URL, CRASH_TICK_MS: '0', BONUS_SWEEP_MS: '0', SIM_BLOCK_MS: '0',
+  PLATFORM_MODE: 'sandbox', COMPETE_TICK_MS: '0', DATABASE_URL: TEST_DATABASE_URL, CRASH_TICK_MS: '0', BONUS_SWEEP_MS: '0', SIM_BLOCK_MS: '0',
   RECONCILE_EVERY_MS: '0', SEPOLIA_POLL_MS: '0', REDIS_URL: process.env.REDIS_URL ?? 'redis://localhost:6379',
   RATE_LIMIT_PER_MINUTE: '100000', APP_ENCRYPTION_KEY: 'ab'.repeat(32), WEB_ORIGIN: 'http://localhost:3000', ADMIN_ORIGIN: 'http://localhost:3002',
 };
@@ -181,6 +181,21 @@ describe('Sepolia watch-only deposits', () => {
     const r = await post(p.agent, '/v1/wallet/deposit-address', { currency: 'ETH', network: 'ethereum-sepolia' }).expect(403);
     expect(r.body.code).toBe('jurisdiction_blocked');
     await db.query("DELETE FROM jurisdiction_rule WHERE country_code = 'FR'");
+  });
+
+  it('asks for the identity level the country needs, but not for faucet funds', async () => {
+    const p = await player('needkyc');
+    await db.query('UPDATE app_user SET kyc_tier = 0 WHERE id = $1', [p.id]);
+    await db.query("INSERT INTO jurisdiction_rule (country_code, allowed, kyc_tier_to_deposit) VALUES ('CA', true, 1) ON CONFLICT (country_code) DO UPDATE SET kyc_tier_to_deposit = 1");
+    try {
+      const ask = () => post(p.agent, '/v1/wallet/deposit-address', { currency: 'ETH', network: 'ethereum-sepolia' });
+      expect((await ask().expect(403)).body.code).toBe('kyc_required');
+      await post(p.agent, '/v1/wallet/sandbox-deposit', { currency: 'USDT', network: 'simulated', amount: '5' }).expect(201);
+      await db.query('UPDATE app_user SET kyc_tier = 1 WHERE id = $1', [p.id]);
+      expect((await ask()).status).toBeLessThan(300);
+    } finally {
+      await db.query("DELETE FROM jurisdiction_rule WHERE country_code = 'CA'");
+    }
   });
 
   it('refuses to watch a node on the wrong chain, and the ledger still reconciles', async () => {

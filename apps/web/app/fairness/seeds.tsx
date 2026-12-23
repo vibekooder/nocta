@@ -60,7 +60,7 @@ export function Seeds() {
 
   return (
     <Card id="seeds" className="p-5">
-      <h2 className="font-medium">Your seeds</h2>
+      <h2 className="card-title">Your seeds</h2>
       {!data ? <div className="mt-4 h-16 animate-pulse rounded-input bg-overlay" /> : (
         <div className="mt-4 grid gap-6 lg:grid-cols-2">
           <div className="flex flex-col gap-3 text-sm">
@@ -72,7 +72,7 @@ export function Seeds() {
             <form onSubmit={rotate} className="mt-2 flex flex-col gap-3" noValidate>
               <FormError message={error} />
               {notice && <FormNotice>{notice}</FormNotice>}
-              <Input label="New client seed" value={clientSeed} onChange={(e) => setClientSeed(e.target.value)} error={fieldError} className="font-mono" />
+              <Input label="New client seed" value={clientSeed} onChange={(e) => setClientSeed(e.target.value)} error={fieldError} mono />
               <Button type="submit" variant="secondary" loading={busy} className="self-start">Change seeds and reveal</Button>
             </form>
           </div>

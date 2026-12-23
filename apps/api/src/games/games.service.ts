@@ -6,7 +6,7 @@ import {
   haul, HAUL_BUY_PRICE, HAUL_MAX_WIN, poker, POKER_HANDS, POKER_MAX_WIN, quick, quickOptions, quickTop, temple, TEMPLE_BUY_PRICE, TEMPLE_MAX_WIN, triple, TRIPLE_MAX_WIN, ways, WAYS_BUY_PRICE, WAYS_MAX_WIN, type QuickGame,
   type KenoRisk, type LadderGame, type LadderLevel, type LadderState, type SeedInput, type WheelRisk,
   baccarat, BACCARAT_PAYOUT, blackjack, coinflip, dice, diceMultiplier, limbo, minesLayout, minesMultiplier, MINES_TILES,
-  plinko, plinkoTable, roulette, roulettePayout, type BaccaratSide, type BlackjackAction, type BlackjackState, type CoinSide, type PlinkoRisk,
+  plinko, plinkoTable, roulette, roulettePayout, type BaccaratSide, type BlackjackAction, type BlackjackRules, type BlackjackState, type CoinSide, type PlinkoRisk,
   type RouletteBet,
 } from '@nocta/fair';
 import type { Queryable } from '../db/db.service.js';
@@ -323,52 +323,64 @@ export class GamesService {
   }
 
   // ------------------------------------------------------------ blackjack
-  private bjView(round: RoundRow, s: BlackjackState) {
+  /** Rounds from before split and insurance have no `rules` and keep the rules they started with. */
+  private bjReplay(round: RoundRow, input: SeedInput, actions: BlackjackAction[]) {
+    return blackjack(input, actions, (round.params.rules as BlackjackRules | undefined) ?? 1);
+  }
+
+  private bjView(round: RoundRow, s: BlackjackState, actions: BlackjackAction[]) {
     return {
       id: round.id, game: 'blackjack', currency: round.currency_code, stake: round.stake, payout: round.payout, status: round.status, nonce: round.nonce,
-      player: s.player, dealer: s.dealer, playerTotal: s.playerTotal, playerSoft: s.playerSoft, dealerTotal: s.dealerTotal,
-      doubled: s.doubled, result: s.result, allowed: s.allowed, multiplier: round.multiplier === null ? null : Number(round.multiplier),
+      hands: s.hands, turn: s.turn, dealer: s.dealer, dealerTotal: s.dealerTotal, insured: s.insured, insuranceWon: s.insuranceReturn > 0,
+      result: s.result, allowed: s.allowed, step: actions.length, multiplier: round.multiplier === null ? null : Number(round.multiplier),
     };
   }
 
   private async bjSettleIfDone(c: Queryable, round: RoundRow, s: BlackjackState, actions: BlackjackAction[]) {
     if (s.status !== 'settled') {
-      const { rows } = await c.query<RoundRow>('UPDATE game_round SET state = $2 WHERE id = $1 RETURNING *', [round.id, { actions }]);
+      const { rows } = await c.query<RoundRow>('UPDATE game_round SET state = $2 WHERE id = $1 RETURNING *', [round.id, { ...round.state, actions }]);
       return rows[0]!;
     }
-    const payout = applyMultiplier(BigInt(round.stake), s.payoutFactor);
-    return this.engine.settle(c, round, payout, { player: s.player, dealer: s.dealer, playerTotal: s.playerTotal, dealerTotal: s.dealerTotal, result: s.result, doubled: s.doubled }, { actions });
+    const insurance = BigInt((round.state.insurance as string | undefined) ?? 0);
+    const base = (BigInt(round.stake) - insurance) / BigInt(s.staked);
+    const payout = applyMultiplier(base, s.returned) + insurance * BigInt(s.insuranceReturn);
+    return this.engine.settle(c, round, payout, { hands: s.hands, dealer: s.dealer, dealerTotal: s.dealerTotal, result: s.result, insured: s.insured }, { ...round.state, actions });
   }
 
   async blackjackStart(p: Player, b: Stake) {
     const { lim, stake } = await this.stake(b);
-    // A doubled blackjack-free win returns 4× the base stake; refuse stakes that could exceed the max payout.
-    this.engine.assertPotential(stake, 4, lim);
+    // Splitting and doubling both hands returns up to 8 times the first bet; refuse stakes that could exceed the max payout.
+    this.engine.assertPotential(stake, 8, lim);
     let view: ReturnType<GamesService['bjView']> | undefined;
-    const r = await this.engine.startRound(p, 'blackjack', b.currency, stake, {}, async (c, round, input) => {
-      const s = blackjack(input, []);
+    const r = await this.engine.startRound(p, 'blackjack', b.currency, stake, { rules: 2 }, async (c, round, input) => {
+      const s = this.bjReplay(round, input, []);
       const updated = await this.bjSettleIfDone(c, round, s, []);
-      view = this.bjView(updated, s);
+      view = this.bjView(updated, s, []);
       return updated;
     });
     return { ...view!, serverSeedHash: r.serverSeedHash, clientSeed: r.clientSeed, balance: await this.balanceAfter(p.id, b.currency) };
   }
 
-  async blackjackAction(p: Player, roundId: string, action: BlackjackAction) {
+  async blackjackAction(p: Player, roundId: string, action: BlackjackAction, step?: number) {
     return this.engine.withRound(p.id, roundId, 'blackjack', async (c, round, input) => {
-      const actions = [...((round.state.actions as BlackjackAction[]) ?? []), action];
+      const before = (round.state.actions as BlackjackAction[]) ?? [];
+      if (step !== undefined && step !== before.length) throw new ConflictException('That move was already made');
+      const actions = [...before, action];
+      const was = this.bjReplay(round, input, before);
       let s: BlackjackState;
-      try { s = blackjack(input, actions); } catch (e) { throw new BadRequestException((e as Error).message); }
+      try { s = this.bjReplay(round, input, actions); } catch (e) { throw new BadRequestException((e as Error).message); }
       await c.query('INSERT INTO round_action (round_id, action, payload) VALUES ($1, $2, $3)', [round.id, action, {}]);
-      if (action === 'double') {
-        const extra = BigInt(round.stake);
+      const base = (BigInt(round.stake) - BigInt((round.state.insurance as string | undefined) ?? 0)) / BigInt(was.staked);
+      const extra = action === 'insure' ? base / 2n : action === 'double' || action === 'split' ? base : 0n;
+      if (extra > 0n) {
         await this.rg.assertCanPlay(c, p.id, p.sessionId, round.currency_code, extra);
-        await this.engine.debitStake(c, p.id, round.currency_code, extra, round.id, 'blackjack double', 'blackjack');
-        const { rows } = await c.query<RoundRow>('UPDATE game_round SET stake = stake * 2 WHERE id = $1 RETURNING *', [round.id]);
+        await this.engine.debitStake(c, p.id, round.currency_code, extra, round.id, `blackjack ${action === 'insure' ? 'insurance' : action}`, 'blackjack');
+        const { rows } = await c.query<RoundRow>('UPDATE game_round SET stake = stake + $2, state = $3 WHERE id = $1 RETURNING *',
+          [round.id, extra.toString(), action === 'insure' ? { ...round.state, insurance: extra.toString() } : round.state]);
         round = rows[0]!;
       }
       const updated = await this.bjSettleIfDone(c, round, s, actions);
-      return { ...this.bjView(updated, s), balance: await this.engine.availableBalance(c, p.id, round.currency_code) };
+      return { ...this.bjView(updated, s, actions), balance: await this.engine.availableBalance(c, p.id, round.currency_code) };
     });
   }
 
@@ -376,8 +388,8 @@ export class GamesService {
     const r = await this.engine.active(userId, 'blackjack');
     if (!r) return null;
     const seed = await this.engine.seedInfo(r.seed_pair_id!);
-    const state = blackjack(await this.engine.inputFor(r), (r.state.actions as BlackjackAction[]) ?? []);
-    return { ...this.bjView(r, state), serverSeedHash: seed?.server_seed_hash, clientSeed: seed?.client_seed };
+    const actions = (r.state.actions as BlackjackAction[]) ?? [];
+    return { ...this.bjView(r, this.bjReplay(r, await this.engine.inputFor(r), actions), actions), serverSeedHash: seed?.server_seed_hash, clientSeed: seed?.client_seed };
   }
 
   private async balanceAfter(userId: string, currency: string) {

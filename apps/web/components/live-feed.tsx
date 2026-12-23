@@ -122,7 +122,7 @@ export function LiveBets() {
   return (
     <section>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2.5 font-display text-xl font-extrabold tracking-[-0.03em] md:text-2xl">
+        <h2 className="flex items-center gap-2.5 section-title md:text-2xl">
           <span className="relative flex size-2.5"><span className="absolute inline-flex size-full animate-ping rounded-full bg-positive opacity-60" /><span className="relative inline-flex size-2.5 rounded-full bg-positive" /></span>
           Live bets
           {online >= SHOW_ONLINE_FROM && <span className="font-sans text-sm font-semibold tracking-normal text-ink-2">{online} online</span>}

@@ -56,7 +56,7 @@ export class SeedsService {
     return this.db.tx(async (c) => {
       const cur = await this.lockActive(c, userId);
       const open = await c.query('SELECT 1 FROM game_round WHERE seed_pair_id = $1 AND status = $2 LIMIT 1', [cur.id, 'active']);
-      if (open.rowCount) throw new ConflictException('Finish your open Mines or Blackjack game before changing seeds.');
+      if (open.rowCount) throw new ConflictException('Finish the game you have open before changing seeds.');
       await c.query('UPDATE seed_pair SET revealed_at = now(), revealed_seed = $2 WHERE id = $1', [cur.id, cur.input.serverSeed]);
       const serverSeed = generateServerSeed();
       const nextClient = clientSeed ?? generateClientSeed();

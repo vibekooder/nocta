@@ -37,55 +37,96 @@ describe('roulette', () => {
 });
 
 describe('blackjack', () => {
+  const find = (ok: (n: number) => boolean) => { for (let n = 0; n < 20_000; n++) if (ok(n)) return n; throw new Error('no such hand'); };
+  const open = (n: number) => blackjack(at(n), []).status === 'active' && !blackjack(at(n), []).allowed.includes('insure');
+
   it('counts soft and hard totals', () => {
     expect(handTotal([card('A'), card('6')])).toEqual({ total: 17, soft: true });
     expect(handTotal([card('A'), card('6'), card('K')])).toEqual({ total: 17, soft: false });
     expect(handTotal([card('A'), card('A'), card('9')])).toEqual({ total: 21, soft: true });
   });
 
-  it('replays the same hand from the same seed and actions', () => {
-    for (let n = 0; n < 50; n++) {
-      const s = blackjack(at(n), []);
-      if (s.status === 'active') expect(blackjack(at(n), ['hit'])).toEqual(blackjack(at(n), ['hit']));
-    }
-  });
-
   it('hides the dealer hole card while the hand is active', () => {
-    const n = [...Array(100).keys()].find((i) => blackjack(at(i), []).status === 'active')!;
-    const s = blackjack(at(n), []);
+    const s = blackjack(at(find(open)), []);
     expect(s.dealer).toHaveLength(1);
-    expect(s.allowed).toEqual(['hit', 'stand', 'double']);
+    expect(s.allowed.slice(0, 3)).toEqual(['hit', 'stand', 'double']);
   });
 
   it('double draws exactly one card and ends the hand', () => {
-    const n = [...Array(100).keys()].find((i) => blackjack(at(i), []).status === 'active')!;
+    const n = find((i) => open(i) && !blackjack(at(i), []).allowed.includes('split'));
     const s = blackjack(at(n), ['double']);
-    expect(s.player).toHaveLength(3);
-    expect(s.doubled).toBe(true);
+    expect(s.hands[0]!.cards).toHaveLength(3);
+    expect(s.hands[0]!.doubled).toBe(true);
+    expect(s.staked).toBe(2);
     expect(s.status).toBe('settled');
     expect(() => blackjack(at(n), ['double', 'hit'])).toThrow(RangeError);
-    expect(() => blackjack(at(n), ['hit', 'double'])).toThrow(RangeError);
+    expect(() => blackjack(at(n), ['split'])).toThrow(RangeError);
+    expect(() => blackjack(at(n), ['insure'])).toThrow(RangeError);
   });
 
   it('settles naturals on the deal and refuses further actions', () => {
-    const n = [...Array(2000).keys()].find((i) => blackjack(at(i), []).result === 'blackjack')!;
-    expect(blackjack(at(n), []).payoutFactor).toBe(2.5);
+    const n = find((i) => blackjack(at(i), []).result === 'blackjack');
+    expect(blackjack(at(n), []).returned).toBe(2.5);
     expect(() => blackjack(at(n), ['hit'])).toThrow(RangeError);
   });
 
-  it('dealer stands on all 17s and the payout matches the comparison', () => {
-    for (let n = 0; n < 400; n++) {
+  it('offers insurance only on a dealer ace, and it pays only against a dealer blackjack', () => {
+    const offered = (i: number) => blackjack(at(i), []).allowed.includes('insure');
+    const good = find((i) => offered(i) && blackjack(at(i), ['insure']).status === 'settled');
+    const bad = find((i) => offered(i) && blackjack(at(i), ['insure']).status === 'active');
+    expect(blackjack(at(good), []).dealer).toEqual([expect.objectContaining({ rank: 'A' })]);
+    expect(blackjack(at(good), ['insure'])).toMatchObject({ insured: true, insuranceReturn: 3, returned: 0, result: 'lose' });
+    expect(blackjack(at(good), ['decline'])).toMatchObject({ insured: false, insuranceReturn: 0, result: 'lose' });
+    expect(blackjack(at(bad), ['insure', 'stand'])).toMatchObject({ insured: true, insuranceReturn: 0 });
+    expect(() => blackjack(at(good), ['hit'])).toThrow(RangeError);
+    expect(() => blackjack(at(bad), ['insure', 'insure'])).toThrow(RangeError);
+  });
+
+  it('splits a pair into two hands that play and settle on their own', () => {
+    const pair = find((i) => { const s = blackjack(at(i), []); return s.allowed.includes('split') && s.hands[0]!.cards[0]!.rank === '8' && blackjack(at(i), ['split']).status === 'active'; });
+    const s = blackjack(at(pair), ['split']);
+    expect(s.hands).toHaveLength(2);
+    expect(s.hands.every((h) => h.cards.length === 2 && h.cards[0]!.rank === '8')).toBe(true);
+    expect(s.allowed).not.toContain('split');
+    const end = blackjack(at(pair), ['split', 'stand', 'stand']);
+    expect(end.status).toBe('settled');
+    expect(end.staked).toBe(2);
+    expect(end.returned).toBe(end.hands.reduce((n, h) => n + (h.result === 'win' ? 2 : h.result === 'push' ? 1 : 0), 0));
+    const doubled = blackjack(at(pair), ['split', 'double', 'double']);
+    expect(doubled.staked).toBe(4);
+  });
+
+  it('split aces take one card each and never count as a blackjack', () => {
+    const n = find((i) => { const s = blackjack(at(i), []); return s.allowed.includes('split') && s.hands[0]!.cards[0]!.rank === 'A'; });
+    const s = blackjack(at(n), ['split']);
+    expect(s.status).toBe('settled');
+    expect(s.hands.map((h) => h.cards.length)).toEqual([2, 2]);
+    expect(s.hands.some((h) => h.result === 'blackjack')).toBe(false);
+  });
+
+  it('dealer stands on all 17s, stays put when the player is bust, and pays by comparison', () => {
+    for (let n = 0; n < 600; n++) {
       let s = blackjack(at(n), []);
       const acts: BlackjackAction[] = [];
-      while (s.status === 'active') { acts.push(s.playerTotal < 17 ? 'hit' : 'stand'); s = blackjack(at(n), acts); }
-      if (s.playerTotal > 21) { expect(s.result).toBe('lose'); continue; }
-      if (s.result === 'blackjack') continue;
-      const d = handTotal(s.dealer);
+      while (s.status === 'active') {
+        const h = s.hands[s.turn]!;
+        acts.push(s.allowed.includes('insure') ? 'decline' : s.allowed.includes('split') ? 'split' : h.total < 17 ? 'hit' : 'stand');
+        s = blackjack(at(n), acts);
+      }
+      if (s.result === 'blackjack' || (s.dealerTotal === 21 && s.dealer.length === 2)) continue;
+      if (s.hands.every((h) => h.total > 21)) { expect(s.dealer).toHaveLength(2); expect(s.returned).toBe(0); continue; }
       if (s.dealer.length > 2) expect(handTotal(s.dealer.slice(0, -1)).total).toBeLessThan(17);
-      expect(d.total).toBeGreaterThanOrEqual(17);
-      const expected = d.total > 21 || s.playerTotal > d.total ? 2 : s.playerTotal === d.total ? 1 : 0;
-      expect(s.payoutFactor).toBe(expected);
+      expect(s.dealerTotal).toBeGreaterThanOrEqual(17);
+      for (const h of s.hands) expect(h.result).toBe(h.total > 21 ? 'lose' : s.dealerTotal > 21 || h.total > s.dealerTotal ? 'win' : h.total === s.dealerTotal ? 'push' : 'lose');
     }
+  });
+
+  it('replays rounds from before split and insurance as they were', () => {
+    const n = find((i) => blackjack(at(i), []).allowed.includes('insure') && blackjack(at(i), ['decline']).status === 'active');
+    expect(blackjack(at(n), [], 1).allowed).toEqual(['hit', 'stand', 'double']);
+    expect(blackjack(at(n), ['stand'], 1).dealer).toEqual(blackjack(at(n), ['decline', 'stand']).dealer);
+    const pair = find((i) => blackjack(at(i), []).allowed.includes('split'));
+    expect(blackjack(at(pair), [], 1).allowed).not.toContain('split');
   });
 });
 

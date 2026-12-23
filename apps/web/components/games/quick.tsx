@@ -31,14 +31,14 @@ function useQuick(game: QuickGame, pick: string, ms: number) {
 }
 type Quick = ReturnType<typeof useQuick>;
 
-function QuickControls({ q, label, children, action }: { q: Quick; label: string; children?: ReactNode; action?: ReactNode }) {
+function QuickControls({ q, label, children, action, manual }: { q: Quick; label: string; /** The player reveals the result by hand, so there is nothing to repeat. */ manual?: boolean; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-col gap-4">
-      <StakeInputs bet={q.bet} disabled={q.locked} />
+      <StakeInputs auto={action === undefined && !manual ? 'full' : undefined} bet={q.bet} disabled={q.locked} />
       {children}
       <BetError error={q.bet.error} />
       {/* On a phone the button sits right under the board. */}
-      <div className="max-lg:order-first">{action ?? <PlaceButton bet={q.bet} label={label} disabled={q.locked} onClick={q.play} />}</div>
+      <div className="max-lg:order-first">{action ?? <PlaceButton bet={q.bet} label={label} disabled={q.locked} settled={manual ? undefined : !q.locked} onClick={q.play} />}</div>
     </div>
   );
 }
@@ -101,7 +101,7 @@ export function RaceGame() {
           const place = order ? order.indexOf(i) : -1;
           return (
             <div key={name} className={cn('relative h-13 border-b-2 border-dashed border-white/20 last:border-0 md:h-17', i % 2 && 'bg-black/10', pick === i && 'bg-accent/30')}>
-              <span className="absolute inset-y-0 left-3 flex items-center text-xs font-bold text-white/60 md:text-sm">{name}</span>
+              <span className="absolute inset-y-0 left-[26%] flex items-center text-xs font-bold text-white/55 md:left-3 md:text-sm md:text-white/60">{name}</span>
               <span className="absolute inset-y-0 right-[9%] w-3 bg-[repeating-linear-gradient(0deg,#fff,#fff_6px,#12153a_6px,#12153a_12px)] opacity-80" aria-hidden />
               <span key={q.last?.id} className="absolute inset-y-0 left-[13%] right-[13%]">
                 <span className="absolute inset-y-0 flex w-0 items-center justify-center" style={{ left: running ? '100%' : '0%', transition: running ? `left ${RACE_MS + Math.max(0, place) * GAP_MS}ms ${EASES[i]}` : 'none' }}>
@@ -221,7 +221,7 @@ export function ScratchGame() {
   const q: Quick = { bet, last, done, play, locked, clear: () => setLast(null) };
   return (
     <GamePage bet={bet} title="Lucky Scratch" blurb="Buy a card and scratch the nine fields. Three of the same symbol pay its prize."
-      controls={<QuickControls q={q} label="Buy a card" action={last && !done ? <Button type="button" size="lg" className="h-14 w-full text-base" onClick={all}>Scratch all</Button> : undefined} />}>
+      controls={<QuickControls manual q={q} label="Buy a card" action={last && !done ? <Button type="button" size="lg" className="h-14 w-full text-base" onClick={all}>Scratch all</Button> : undefined} />}>
       <div className="mx-auto w-full max-w-[430px] rounded-card bg-gradient-to-b from-[#ffb22e] to-[#f56a00] p-3 shadow-[0_24px_50px_-20px_rgb(0_0_0/0.9)] md:p-4">
         <p className="mb-3 text-center font-display text-lg font-black tracking-[-0.04em] text-[#3a1500] md:text-xl">Match three</p>
         <div className="grid grid-cols-3 gap-2">

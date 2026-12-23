@@ -16,7 +16,7 @@ import { TEST_DATABASE_URL } from './db-url.js';
 
 const KEY = 'ef'.repeat(32);
 const env = loadEnv({
-  PLATFORM_MODE: 'sandbox', DATABASE_URL: TEST_DATABASE_URL, CRASH_TICK_MS: '0', BONUS_SWEEP_MS: '0',
+  PLATFORM_MODE: 'sandbox', COMPETE_TICK_MS: '0', DATABASE_URL: TEST_DATABASE_URL, CRASH_TICK_MS: '0', BONUS_SWEEP_MS: '0',
   REDIS_URL: process.env.REDIS_URL ?? 'redis://localhost:6379', RATE_LIMIT_PER_MINUTE: '100000', APP_ENCRYPTION_KEY: KEY, SIM_BLOCK_MS: '0',
 });
 const db = new pg.Pool({ connectionString: env.DATABASE_URL });
@@ -221,28 +221,61 @@ describe('mines', () => {
 });
 
 describe('blackjack', () => {
-  it('plays a hand to the end, matching the replay, and charges a double', async () => {
-    const u = await user('bj', '200');
-    for (let hand = 0; hand < 6; hand++) {
+  it('plays hands to the end, matching the replay, and charges doubles, splits and insurance', async () => {
+    const u = await user('bj', '5000');
+    const seen = { double: 0, split: 0, insure: 0 };
+    for (let hand = 0; hand < 120 && !(hand >= 12 && seen.double && seen.split && seen.insure); hand++) {
       const seed = await serverSeed(u.id);
       const before = await usdt(u.agent);
       let s = (await post(u.agent, '/v1/games/blackjack/start', { currency: 'USDT', amount: '5' }).expect(201)).body;
       const actions: BlackjackAction[] = [];
       while (s.status === 'active') {
         expect(s.dealer).toHaveLength(1);
-        const a: BlackjackAction = s.allowed.includes('double') && hand % 2 === 0 ? 'double' : s.playerTotal < 17 ? 'hit' : 'stand';
+        const has = (a: BlackjackAction) => (s.allowed as string[]).includes(a);
+        const a: BlackjackAction = has('insure') ? 'insure' : has('split') ? 'split' : has('double') && hand % 2 === 0 ? 'double' : s.hands[s.turn].total < 17 ? 'hit' : 'stand';
+        if (a in seen) seen[a as keyof typeof seen]++;
         actions.push(a);
-        s = (await post(u.agent, `/v1/games/blackjack/${s.id}/action`, { action: a }, null).expect(200)).body;
+        s = (await post(u.agent, `/v1/games/blackjack/${s.id}/action`, { action: a, step: s.step }, null).expect(200)).body;
       }
       const e = blackjack(seed, actions);
       expect(s.result).toBe(e.result);
+      expect(s.hands).toEqual(e.hands);
       expect(s.dealer).toEqual(e.dealer);
-      const stake = USDT('5') * (e.doubled ? 2n : 1n);
+      const insurance = e.insured ? USDT('2.5') : 0n;
+      const stake = USDT('5') * BigInt(e.staked) + insurance;
       expect(s.stake).toBe(String(stake));
-      expect(BigInt(s.payout)).toBe(stake * BigInt(Math.round(e.payoutFactor * 100)) / 100n);
+      expect(BigInt(s.payout)).toBe(USDT('5') * BigInt(e.returned * 10) / 10n + insurance * BigInt(e.insuranceReturn));
       expect(await usdt(u.agent)).toBe(before - stake + BigInt(s.payout));
       await post(u.agent, `/v1/games/blackjack/${s.id}/action`, { action: 'hit' }, null).expect(409);
     }
+    expect(seen.double && seen.split && seen.insure).toBeTruthy();
+  });
+
+  it('refuses a repeated click and a split the balance cannot cover', async () => {
+    const u = await user('bjstep', '500');
+    let s = { status: 'settled' } as { status: string; id: string; step: number; allowed: string[] };
+    while (s.status !== 'active' || !s.allowed.includes('hit')) {
+      if (s.status === 'active') await post(u.agent, `/v1/games/blackjack/${s.id}/action`, { action: 'decline' }, null).expect(200);
+      if ((await u.agent.get('/v1/games/blackjack/active')).body.round) s = (await u.agent.get('/v1/games/blackjack/active')).body.round;
+      else s = (await post(u.agent, '/v1/games/blackjack/start', { currency: 'USDT', amount: '1' }).expect(201)).body;
+    }
+    await post(u.agent, `/v1/games/blackjack/${s.id}/action`, { action: 'stand', step: s.step + 1 }, null).expect(409);
+    const all = await post(u.agent, `/v1/games/blackjack/${s.id}/action`, { action: 'stand', step: s.step }, null).expect(200);
+    expect(all.body.status).toBe('settled');
+    // Moves the seed counter to a hand that starts with a pair, so the split can be tried with an empty balance.
+    const poor = await user('bjpoor', '5');
+    const seed = await serverSeed(poor.id);
+    let nonce = seed.nonce;
+    while (!blackjack({ ...seed, nonce }, []).allowed.includes('split')) nonce++;
+    await db.query('UPDATE seed_pair SET nonce = $2 WHERE user_id = $1 AND revealed_at IS NULL', [poor.id, nonce]);
+    const r = (await post(poor.agent, '/v1/games/blackjack/start', { currency: 'USDT', amount: '5' }).expect(201)).body;
+    expect(r.allowed).toContain('split');
+    const refused = await post(poor.agent, `/v1/games/blackjack/${r.id}/action`, { action: 'split' }, null);
+    expect(refused.status).toBeGreaterThanOrEqual(400);
+    expect(refused.status).toBeLessThan(500);
+    const kept = (await poor.agent.get('/v1/games/blackjack/active')).body.round;
+    expect(kept).toMatchObject({ stake: String(USDT('5')), step: 0 });
+    expect(kept.hands).toHaveLength(1);
   });
 });
 

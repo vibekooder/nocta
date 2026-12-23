@@ -1,7 +1,7 @@
 'use client';
 
 import { RaikaLogo, cn } from '@nocta/ui';
-import { BadgeCheck, CheckCheck, Coins, FileSpreadsheet, Flag, Globe, Scale, FileText, Gamepad2, Gift, Headset, LayoutDashboard, LogOut, MessageCircle, ScrollText, ShieldAlert, Users, UserCog } from 'lucide-react';
+import { BadgeCheck, CheckCheck, Coins, FileSpreadsheet, Flag, Globe, Scale, FileText, Gamepad2, Gift, Headset, LayoutDashboard, LogOut, MessageCircle, ScrollText, ShieldAlert, Trophy, Users, UserCog } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
@@ -21,6 +21,7 @@ export const NAV = [
   { href: '/reconciliation', label: 'Reconciliation', icon: Scale, perm: 'finance.read' },
   { href: '/risk', label: 'Risk flags', icon: ShieldAlert, perm: 'risk.manage' },
   { href: '/promotions', label: 'Promotions', icon: Gift, perm: 'promotions.manage' },
+  { href: '/competitions', label: 'Races & raffle', icon: Trophy, perm: 'promotions.manage' },
   { href: '/games', label: 'Games & limits', icon: Gamepad2, perm: 'games.configure' },
   { href: '/support', label: 'Support', icon: Headset, perm: 'support.manage' },
   { href: '/chat', label: 'Live chat', icon: MessageCircle, perm: 'support.manage' },

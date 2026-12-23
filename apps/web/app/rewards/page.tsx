@@ -4,6 +4,7 @@ import { Badge, Button, Card, StatTile } from '@nocta/ui';
 import { Art, type ArtName } from '@/components/game-art';
 import { useCallback, useEffect, useState } from 'react';
 import { useSession } from '@/components/session-provider';
+import { EmptyState } from '@/components/empty-state';
 import { VipCard } from '@/components/vip-card';
 import { RequireAuth } from '@/components/require-auth';
 import { api, ApiError } from '@/lib/api';
@@ -17,10 +18,10 @@ interface Rewards {
     currencies: { currency: string; displayCode: string; decimals: number; rakeback: string; cashback: string; netLoss: string }[];
     levelUps: { level: number; name: string; currency: string; amount: string }[];
   };
-  history: { id: string; kind: string; displayCode: string; decimals: number; amount: string; ratePct: number | null; tierLevel: number | null; createdAt: string }[];
+  history: { id: string; kind: string; displayCode: string; decimals: number; amount: string; ratePct: number | null; tierLevel: number | null; note: string | null; createdAt: string }[];
 }
 
-const KIND_LABEL: Record<string, string> = { rakeback: 'Rakeback', cashback: 'Cashback', level_up: 'Level-up reward' };
+const KIND_LABEL: Record<string, string> = { rakeback: 'Rakeback', cashback: 'Cashback', level_up: 'Level-up reward', race: 'Race prize', challenge: 'Challenge prize', raffle: 'Raffle prize' };
 const badge = (level: number) => `vip${level + 1}` as ArtName;
 const usd = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
 
@@ -78,7 +79,7 @@ function RewardsView() {
       </Card>
 
       <section className="mt-8">
-        <h2 className="font-display text-xl font-extrabold tracking-[-0.03em]">Five tiers</h2>
+        <h2 className="section-title">Five tiers</h2>
         <ol className="-mx-4 mt-4 grid snap-x scroll-pl-4 auto-cols-[62%] grid-flow-col gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:auto-cols-[34%] md:mx-0 md:auto-cols-auto md:grid-flow-row md:grid-cols-5 md:px-0">
           {vip.tiers.map((t) => {
             const mine = t.level === vip.tier.level;
@@ -105,22 +106,22 @@ function RewardsView() {
 
       <section className="mt-4">
         <Card className="p-5">
-          <h2 className="text-sm font-medium">Ready to claim</h2>
+          <h2 className="card-title">Ready to claim</h2>
           {rows.length === 0 && claimable.levelUps.length === 0 ? (
-            <p className="mt-3 text-sm text-ink-2">Nothing to claim yet. Rakeback builds up with every bet you place; cashback starts at Silver.</p>
+            <EmptyState art="chest" title="Nothing to claim yet">Rakeback builds up with every bet you place. Cashback starts at Silver.</EmptyState>
           ) : (
             <ul className="mt-3 divide-y divide-subtle text-sm">
               {claimable.levelUps.map((l) => (
                 <li key={`lu${l.level}`} className="flex items-center justify-between gap-3 py-2.5">
                   <span>Level-up: {l.name}</span>
-                  <span className="flex items-center gap-3"><span className="font-mono tabular">{fmt(l.amount, 6)} USDT</span>
+                  <span className="flex items-center gap-3"><span className="font-semibold tabular">{fmt(l.amount, 6)} USDT</span>
                     <Button size="sm" loading={busy === `lu${l.level}`} onClick={() => claim(`lu${l.level}`, { kind: 'level_up', level: l.level }, 'Level-up reward')}>Claim</Button></span>
                 </li>
               ))}
               {rows.flatMap((c) => (['rakeback', 'cashback'] as const).filter((k) => BigInt(c[k]) > 0n).map((k) => (
                 <li key={`${k}${c.currency}`} className="flex items-center justify-between gap-3 py-2.5">
                   <span>{KIND_LABEL[k]} <span className="text-ink-3">{c.displayCode}</span></span>
-                  <span className="flex items-center gap-3"><span className="font-mono tabular">{fmt(c[k], c.decimals)}</span>
+                  <span className="flex items-center gap-3"><span className="font-semibold tabular">{fmt(c[k], c.decimals)}</span>
                     <Button size="sm" loading={busy === `${k}${c.currency}`} onClick={() => claim(`${k}${c.currency}`, { kind: k, currency: c.currency }, KIND_LABEL[k]!)}>Claim</Button></span>
                 </li>
               )))}
@@ -131,13 +132,13 @@ function RewardsView() {
       </section>
 
       <Card className="mt-4 p-5">
-        <h2 className="text-sm font-medium">Claim history</h2>
-        {data.history.length === 0 ? <p className="mt-3 text-sm text-ink-2">No claims yet.</p> : (
+        <h2 className="card-title">Claim history</h2>
+        {data.history.length === 0 ? <EmptyState art="crown" title="No claims yet">Rakeback, race prizes and level-up rewards you receive are kept here.</EmptyState> : (
           <ul className="mt-3 divide-y divide-subtle text-sm">
             {data.history.map((h) => (
               <li key={h.id} className="flex justify-between gap-4 py-2">
-                <span>{KIND_LABEL[h.kind] ?? h.kind}{h.ratePct != null && <span className="text-ink-3"> at {h.ratePct}%</span>}</span>
-                <span className="flex gap-4"><span className="font-mono tabular">{fmt(h.amount, h.decimals)} {h.displayCode}</span><span className="text-ink-3">{formatDate(h.createdAt)}</span></span>
+                <span>{h.note ?? KIND_LABEL[h.kind] ?? h.kind}{h.ratePct != null && <span className="text-ink-3"> at {h.ratePct}%</span>}</span>
+                <span className="flex gap-4"><span className="font-semibold tabular">{fmt(h.amount, h.decimals)} {h.displayCode}</span><span className="text-ink-3">{formatDate(h.createdAt)}</span></span>
               </li>
             ))}
           </ul>
@@ -153,7 +154,7 @@ export default function RewardsPage() {
       {() => (
         <div className="mx-auto max-w-5xl">
           <div className="flex flex-wrap items-end justify-between gap-3">
-            <h1 className="font-display text-3xl font-black tracking-[-0.04em]">VIP & rewards</h1>
+            <h1 className="page-title">VIP & rewards</h1>
             <Badge tone="sandbox">Sandbox funds only</Badge>
           </div>
           <p className="mt-2 max-w-2xl text-sm text-ink-2">Your tier rises with the total you wager. Each tier returns a share of the house edge as rakeback, a share of weekly net losses as cashback, and a one-time reward when you reach it.</p>

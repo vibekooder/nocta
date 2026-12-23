@@ -23,10 +23,10 @@ export function PlayingCard({ card, hidden, className, style }: { card?: CardVie
   );
 }
 
-export function Hand({ label, cards, total, hideSecond }: { label: string; cards: CardView[]; total?: number | string; hideSecond?: boolean }) {
+export function Hand({ label, cards, total, hideSecond, small }: { /** Two hands side by side: cards overlap more so both fit on a phone. */ small?: boolean; label: string; cards: CardView[]; total?: number | string; hideSecond?: boolean }) {
   const n = cards.length + (hideSecond ? 1 : 0);
   // Later cards overlap the ones before them so long hands still fit on a phone.
-  const pull = (i: number): CSSProperties => ({ marginLeft: i === 0 ? 0 : n > 3 ? '-2.4rem' : '-1.1rem', animationDelay: `${i * 90}ms` });
+  const pull = (i: number): CSSProperties => ({ marginLeft: i === 0 ? 0 : small ? (n > 3 ? '-3.4rem' : '-2.6rem') : n > 3 ? '-2.4rem' : '-1.1rem', animationDelay: `${i * 90}ms` });
   return (
     <div className="flex flex-col items-center">
       <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-ink-2">{label}{total !== undefined && <span className="rounded-full bg-white px-2.5 py-0.5 font-bold tabular text-canvas">{total}</span>}</div>

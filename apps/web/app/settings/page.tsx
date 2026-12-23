@@ -32,12 +32,12 @@ function Profile({ me }: { me: Me }) {
 
   return (
     <Card className="p-6">
-      <h2 className="font-medium">Profile</h2>
+      <h2 className="card-title">Profile</h2>
       <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 text-sm md:grid-cols-4">
         <div><dt className="text-ink-3">Email</dt><dd className="mt-0.5 truncate">{me.email}</dd></div>
         <div><dt className="text-ink-3">Date of birth</dt><dd className="mt-0.5">{me.dateOfBirth}</dd></div>
         <div><dt className="text-ink-3">Country</dt><dd className="mt-0.5">{country}</dd></div>
-        <div><dt className="text-ink-3">Member since</dt><dd className="mt-0.5">{formatDate(me.createdAt)}</dd></div>
+        <div><dt className="text-ink-3">Member since</dt><dd className="mt-0.5">{new Date(me.createdAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}</dd></div>
       </dl>
       <form onSubmit={save} className="mt-6 flex max-w-md flex-col gap-3" noValidate>
         <Input label="Public username" value={username} onChange={(e) => setUsername(e.target.value)} error={err}
@@ -76,7 +76,7 @@ function Password() {
 
   return (
     <Card className="p-6">
-      <h2 className="font-medium">Password</h2>
+      <h2 className="card-title">Password</h2>
       <p className="mt-1 text-sm text-ink-2">Changing it signs out your other sessions and emails you a notice.</p>
       <form onSubmit={save} className="mt-4 flex max-w-md flex-col gap-3" noValidate>
         <FormError message={error} />
@@ -94,7 +94,7 @@ export default function SettingsPage() {
   return (
     <RequireAuth>{(me) => (
       <div className="mx-auto max-w-4xl">
-        <h1 className="mb-6 font-display text-3xl font-black tracking-[-0.04em]">Settings</h1>
+        <h1 className="mb-6 page-title">Settings</h1>
         <SettingsNav />
         <div className="flex flex-col gap-4"><Profile me={me} /><Password /></div>
       </div>

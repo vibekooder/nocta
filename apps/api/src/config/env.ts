@@ -39,6 +39,8 @@ export const EnvSchema = z.object({
   LIVE_BOTS: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
   /** How often expired bonuses are swept, in ms. 0 disables the timer (tests). */
   BONUS_SWEEP_MS: z.coerce.number().int().min(0).default(60000),
+  /** How often races, challenges and the raffle are opened, checked and paid, in ms. 0 disables the timer (tests drive it by hand). */
+  COMPETE_TICK_MS: z.coerce.number().int().min(0).default(10_000),
   /** Run the ledger reconciliation when the last run is older than this, in ms. 0 disables the schedule. */
   RECONCILE_EVERY_MS: z.coerce.number().int().min(0).default(86_400_000),
   /** Manual adjustments worth at least this many US dollars need a second staff member's approval. */

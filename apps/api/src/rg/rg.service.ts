@@ -166,6 +166,15 @@ export class RgService {
     }
   }
 
+  /** Identity level the player's country asks for before funds can arrive from outside. A country without a rule asks for none, and the faucet's test funds never do. */
+  async assertKycToDeposit(userId: string) {
+    const r = await this.db.one<{ have: number; need: number | null }>(
+      'SELECT u.kyc_tier AS have, j.kyc_tier_to_deposit AS need FROM app_user u LEFT JOIN jurisdiction_rule j ON j.country_code = u.country_code WHERE u.id = $1', [userId]);
+    if (r?.need && r.have < r.need) {
+      throw new ForbiddenException({ message: `Verify your identity (level ${r.need}) before you deposit. You can do it in Settings, under Verification.`, code: 'kyc_required' });
+    }
+  }
+
   async assertCanDeposit(userId: string, currency: string, amount: bigint) {
     await this.assertJurisdiction(userId);
     const ex = await this.exclusion(userId);

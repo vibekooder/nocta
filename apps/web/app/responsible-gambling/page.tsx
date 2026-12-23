@@ -16,7 +16,7 @@ const TOOLS = [
 export default function ResponsibleGamblingPage() {
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="font-display text-3xl font-black tracking-[-0.04em]">Responsible gambling</h1>
+      <h1 className="page-title">Responsible gambling</h1>
       <p className="mt-3 text-ink-2">
         Gambling should be entertainment, never a way to make money or escape problems. Raika is for adults 18 and over, or the legal age where you live if higher.
         These controls are enforced on our servers, so they cannot be bypassed from the browser.
@@ -28,13 +28,13 @@ export default function ResponsibleGamblingPage() {
       <div className="mt-8 grid gap-3">
         {TOOLS.map(([title, body]) => (
           <Card key={title} className="p-5">
-            <h2 className="font-medium">{title}</h2>
+            <h2 className="card-title">{title}</h2>
             <p className="mt-1 text-sm text-ink-2">{body}</p>
           </Card>
         ))}
       </div>
       <Card className="mt-8 p-5">
-        <h2 className="font-medium">Need to talk to someone?</h2>
+        <h2 className="card-title">Need to talk to someone?</h2>
         <p className="mt-1 text-sm text-ink-2">
           Free, confidential support is available from organisations such as GamCare (UK), the National Council on Problem Gambling (US) and Gambling Therapy (international, online).
         </p>

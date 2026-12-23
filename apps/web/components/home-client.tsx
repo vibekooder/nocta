@@ -37,7 +37,7 @@ export function HeroCopy({ children }: { children: ReactNode }) {
       <h1 className="text-chunk font-display text-[30px] [--chunk:#170a52] font-black leading-[1.02] tracking-[-0.045em] sm:text-[40px] lg:text-[32px] @min-[760px]:text-[40px]">
         Welcome back,<br /><span className="break-words text-gold">{me.username ?? me.email.split('@')[0]}</span>
       </h1>
-      {vip && (
+      {!vip ? <span className="mt-4 block h-[116px] max-w-sm animate-pulse rounded-card bg-black/45 md:mt-6 md:h-[124px]" aria-hidden /> : (
         <Link href="/rewards" className="mt-4 block max-w-sm rounded-card bg-black/45 p-3 backdrop-blur-sm md:mt-6 md:p-4 transition-colors hover:bg-black/40">
           <span className="flex items-center gap-3">
             <Art name={`vip${vip.tier.level + 1}` as ArtName} className="-my-2 size-14" eager />

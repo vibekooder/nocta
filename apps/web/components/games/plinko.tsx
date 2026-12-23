@@ -44,15 +44,15 @@ export function PlinkoGame() {
     <GamePage bet={bet} title="Plinko" blurb="Drop a ball through the pins. Each row sends it left or right; the bucket it lands in sets your multiplier."
       controls={
         <div className="flex flex-col gap-4">
-          <StakeInputs bet={bet} disabled={bet.busy} />
+          <StakeInputs auto="full" bet={bet} disabled={bet.busy} />
           <Segmented label="Risk" value={risk} onChange={setRisk} options={[{ value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' }]} />
           <label className="flex flex-col gap-1.5 text-xs font-medium text-ink-2">Rows
-            <select value={rows} onChange={(e) => setRows(Number(e.target.value))} className="h-12 rounded-input border border-subtle bg-canvas/70 px-3 text-sm font-semibold text-ink">
+            <select value={rows} onChange={(e) => setRows(Number(e.target.value))} className="field h-12 font-semibold">
               {[8, 9, 10, 11, 12, 13, 14, 15, 16].map((r) => <option key={r}>{r}</option>)}
             </select>
           </label>
           <BetError error={bet.error} />
-          <PlaceButton bet={bet} label="Drop ball" onClick={play} />
+          <PlaceButton bet={bet} label="Drop ball" settled={!shown || done} onClick={play} />
         </div>
       }>
       <svg viewBox={`0 0 ${W} ${H}`} className="mx-auto w-full max-w-[720px]" role="img" aria-label={shown && done ? `Ball path ${path!.join('')}, bucket ${bucket}` : 'Plinko board'}>

@@ -62,7 +62,7 @@ export function verifyHref(r: { game: string; serverSeed: string | null; clientS
   if (!r.serverSeed || r.nonce === null) return null;
   const q = new URLSearchParams({ game: r.game, serverSeed: r.serverSeed, clientSeed: r.clientSeed ?? '', nonce: String(r.nonce) });
   if (r.game === 'mines') q.set('mines', String(r.params.mines));
-  if (r.game === 'blackjack') q.set('actions', (r.actions ?? []).join(','));
+  if (r.game === 'blackjack') { q.set('actions', (r.actions ?? []).join(',')); q.set('rules', String(r.params.rules ?? 1)); }
   if (r.game === 'poker') q.set('actions', (r.actions ?? []).join(','));
   if (r.params.pick) q.set('pick', String(r.params.pick));
   if ((LADDER_GAMES as readonly string[]).includes(r.game)) { q.set('actions', (r.actions ?? []).join(',')); q.set('level', String(r.params.level)); }

@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 /**
  * Strict Content Security Policy with a fresh nonce per request. Next.js reads the nonce from the
  * request's CSP header and puts it on its own scripts, so no inline script runs without it.
- * Styles keep 'unsafe-inline' because React style attributes need it; they cannot run code.
+ * Style sheets follow the same rule. Only style attributes stay open, because React sets them; they cannot run code.
  */
 export function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
@@ -11,7 +11,7 @@ export function proxy(request: NextRequest) {
   const csp = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}'${dev ? " 'unsafe-eval'" : ''}`,
-    "style-src 'self' 'unsafe-inline'",
+    ...(dev ? ["style-src 'self' 'unsafe-inline'"] : [`style-src 'self' 'nonce-${nonce}'`, "style-src-attr 'unsafe-inline'"]),
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
     "connect-src 'self'",

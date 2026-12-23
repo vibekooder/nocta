@@ -4,6 +4,7 @@ import { PromoCodeSchema } from '@nocta/contracts';
 import { Badge, Button, Card, Input, buttonClasses } from '@nocta/ui';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import { EmptyState } from '@/components/empty-state';
 import { Art } from '@/components/game-art';
 import { useSession } from '@/components/session-provider';
 import { api, ApiError } from '@/lib/api';
@@ -75,7 +76,7 @@ export default function PromotionsPage() {
   return (
     <div className="mx-auto max-w-5xl">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="font-display text-3xl font-black tracking-[-0.04em]">Promotions</h1>
+        <h1 className="page-title">Promotions</h1>
         <Badge tone="sandbox">Sandbox bonuses, no real value</Badge>
       </div>
       <p className="mt-2 max-w-2xl text-sm text-ink-2">
@@ -133,8 +134,8 @@ export default function PromotionsPage() {
 
       {me && (
         <Card className="mt-4 p-5">
-          <h2 className="text-sm font-medium">Your bonuses</h2>
-          {grants.length === 0 ? <p className="mt-3 text-sm text-ink-2">No bonuses yet.</p> : (
+          <h2 className="card-title">Your bonuses</h2>
+          {grants.length === 0 ? <EmptyState art="gift" title="No bonuses yet">Activate a code above and its wagering progress shows here.</EmptyState> : (
             <ul className="mt-3 divide-y divide-subtle">
               {grants.map((g) => {
                 const req = BigInt(g.wageringRequired); const done = BigInt(g.wagered);
@@ -143,7 +144,7 @@ export default function PromotionsPage() {
                   <li key={g.id} className="py-3 text-sm">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <span className="flex items-center gap-2">{g.name}<Badge tone={STATUS_TONE[g.status]}>{g.status}</Badge></span>
-                      <span className="font-mono tabular">{fmt(g.amount, g.decimals)} {g.displayCode}</span>
+                      <span className="font-semibold tabular">{fmt(g.amount, g.decimals)} {g.displayCode}</span>
                     </div>
                     <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-overlay"><div className="h-full bg-accent" style={{ width: `${Math.min(100, pct)}%` }} /></div>
                     <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-3">

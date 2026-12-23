@@ -95,13 +95,13 @@ export function RouletteGame() {
     <GamePage bet={bet} title="Roulette" blurb="Single-zero European wheel. Set your chip value, place chips on the table, then spin. Straight up pays 36×, dozens and columns 3×, even-money bets 2×."
       controls={
         <div className="flex flex-col gap-4">
-          <StakeInputs bet={bet} disabled={bet.busy} />
+          <StakeInputs auto="flat" bet={bet} disabled={bet.busy} />
           <div className="flex items-center justify-between text-sm">
             <span className="text-ink-2">On the table <span className="font-mono text-ink">{fmt(total, decimals)}</span> in {chips.size} {chips.size === 1 ? 'spot' : 'spots'}</span>
             <Button size="sm" variant="ghost" disabled={!chips.size || bet.busy} onClick={() => setChips(new Map())}>Clear</Button>
           </div>
           <BetError error={bet.error} />
-          <PlaceButton bet={bet} label="Spin" disabled={chips.size === 0} onClick={spin} />
+          <PlaceButton bet={bet} label="Spin" flat settled={!last || done} disabled={chips.size === 0} onClick={spin} />
         </div>
       }>
       <div className="mb-6 flex flex-col items-center gap-4" aria-live="polite">

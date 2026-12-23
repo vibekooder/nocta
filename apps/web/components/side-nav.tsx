@@ -1,7 +1,7 @@
 'use client';
 
 import { cn } from '@nocta/ui';
-import { ChevronDown, CircleHelp, Clock3, Crown, Gift, Headset, Home, LayoutGrid, LifeBuoy, Radio, Share2, ShieldCheck, Sparkles, Star, UserRound, type LucideIcon } from 'lucide-react';
+import { ChevronDown, CircleHelp, Clock3, Crown, Gift, Headset, Home, LayoutGrid, LifeBuoy, Radio, Share2, ShieldCheck, Sparkles, Star, Trophy, UserRound, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import type { ReactNode } from 'react';
@@ -24,11 +24,12 @@ const CASINO: Item[] = [
   { href: '/casino/crash', label: 'Crash live room', icon: Radio },
 ];
 const REWARDS: Item[] = [
+  { href: '/races', label: 'Races & raffle', icon: Trophy },
   { href: '/rewards', label: 'VIP club', icon: Crown },
   { href: '/promotions', label: 'Promotions', icon: Gift },
   { href: '/affiliate', label: 'Affiliate', icon: Share2 },
 ];
-const ACCOUNT = ACCOUNT_NAV.filter((n) => !['/rewards', '/promotions', '/affiliate', '/support'].includes(n.href));
+const ACCOUNT = ACCOUNT_NAV.filter((n) => !['/races', '/rewards', '/promotions', '/affiliate', '/support'].includes(n.href));
 const HELP: Item[] = [
   { href: '/support', label: 'Support', icon: Headset },
   { href: '/help', label: 'Help centre', icon: CircleHelp },

@@ -6,10 +6,12 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   hint?: ReactNode;
   error?: string;
   trailing?: ReactNode;
+  /** Monospaced digits for amounts, codes and seeds. The label keeps the normal font. */
+  mono?: boolean;
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
-  { label, hint, error, trailing, className, id, ...rest }, ref,
+  { label, hint, error, trailing, mono, className, id, ...rest }, ref,
 ) {
   const autoId = useId();
   const inputId = id ?? autoId;
@@ -25,7 +27,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           id={inputId}
           aria-invalid={error ? true : undefined}
           aria-describedby={error || hint ? `${inputId}-msg` : undefined}
-          className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-3"
+          className={cn('min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-ink-3 md:text-sm', mono && 'font-mono')}
           {...rest}
         />
         {trailing}

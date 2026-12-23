@@ -98,7 +98,7 @@ export class MeService {
     );
   }
 
-  /** Dashboard figures, all from the ledger. Empty until the wallet arrives in Phase 3. */
+  /** Dashboard figures, all from the ledger.  */
   async dashboard(userId: string) {
     const balances = await this.db.query<{ currency: string; display_code: string; decimals: number; available: string; locked: string; bonus: string }>(
       `SELECT c.code AS currency, c.display_code, c.decimals,
@@ -112,12 +112,13 @@ export class MeService {
         GROUP BY c.code, c.display_code, c.decimals ORDER BY c.code`, [userId],
     );
     const transactions = await this.db.query(
-      `SELECT t.id, t.kind, e.currency_code AS currency, SUM(e.amount)::text AS amount, t.created_at AS "createdAt"
+      `SELECT t.id, t.kind, c.display_code AS "displayCode", c.decimals, SUM(e.amount)::text AS amount, t.created_at AS "createdAt"
          FROM ledger_entry e
          JOIN ledger_account a ON a.id = e.account_id AND a.owner_user_id = $1 AND a.kind = 'user_available'
          JOIN ledger_transaction t ON t.id = e.transaction_id
-        GROUP BY t.id, t.kind, e.currency_code, t.created_at
-        ORDER BY t.created_at DESC LIMIT 10`, [userId],
+         JOIN currency c ON c.code = e.currency_code
+        GROUP BY t.id, t.kind, c.display_code, c.decimals, t.created_at
+        ORDER BY t.created_at DESC LIMIT 8`, [userId],
     );
     return {
       balances: balances.map((b) => ({ currency: b.currency, displayCode: b.display_code, decimals: b.decimals, available: b.available, locked: b.locked, bonus: b.bonus })),

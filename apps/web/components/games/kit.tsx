@@ -2,14 +2,17 @@
 
 import { Button, Card, cn, buttonClasses } from '@nocta/ui';
 import Link from 'next/link';
-import { ChevronDown, Maximize2, Minimize2, ShieldCheck } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ChevronDown, Keyboard, Maximize2, Minimize2, ShieldCheck } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { parseAmount, useCatalogue, useWallet, verifyHref, walletChanged, type BetLimit, type HistoryRound } from '@/lib/games';
 import { GAMES } from '@/lib/nav';
 import { fmt, newIdempotencyKey } from '@/lib/wallet';
+import { useHotkeys, useHotkeysOn } from '@/lib/hotkeys';
 import { markPlayed } from '@/lib/my-games';
 import { SHELVES } from '@/lib/shelves';
+import { formatDate } from '@/lib/form';
+import { EmptyState } from '../empty-state';
 import { FavButton } from '../fav-button';
 import { Art, GameThumb, themeBackground, type ArtName } from '../game-art';
 import { GameRail } from '../game-rail';
@@ -19,6 +22,7 @@ import { useSession } from '../session-provider';
 import { SoundToggle } from '../sound-toggle';
 import { StageScene } from '../stage-fx';
 import { BigWin, celebrateWin, WinBurst } from '../win-burst';
+import { AutoFields, EMPTY_PLAN, planError, useAutoRun, type AutoPlan } from './auto';
 
 const CURRENCY_KEY = 'nocta:bet-currency';
 
@@ -32,6 +36,11 @@ export function useBet(game: string, { topMultiple }: { topMultiple?: number } =
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const [historyKey, setHistoryKey] = useState(0);
+  const [mode, setMode] = useState<'manual' | 'auto'>('manual');
+  const [plan, setPlan] = useState<AutoPlan>(EMPTY_PLAN);
+  const [autoRunning, setAutoRunning] = useState(false);
+  /** Stake and payout of the last settled bet this page placed; auto bet reads it. */
+  const lastRound = useRef<{ stake: string; payout: string } | null>(null);
 
   useEffect(() => {
     const saved = localStorage.getItem(CURRENCY_KEY);
@@ -72,6 +81,8 @@ export function useBet(game: string, { topMultiple }: { topMultiple?: number } =
     setError(null);
     try {
       const r = await fn(newIdempotencyKey());
+      const round = r as { status?: string; stake?: string; payout?: string } | null;
+      if (round?.status === 'settled' && round.stake && round.payout) lastRound.current = { stake: round.stake, payout: round.payout };
       if (!hold) release();
       return r;
     } catch (e) {
@@ -93,7 +104,7 @@ export function useBet(game: string, { topMultiple }: { topMultiple?: number } =
     setAmount(fmt(v, limit.decimals).replace(/,/g, ''));
   };
 
-  return { game, me, loading, cat, info, limit, wallet, currency, setCurrency, amount, setAmount, stake, stakeError, balance, error, setError, busy, run, release, adjust, historyKey, refreshHistory: () => setHistoryKey((k) => k + 1) };
+  return { game, me, loading, cat, info, limit, wallet, currency, setCurrency, amount, setAmount, stake, stakeError, balance, error, setError, busy, run, release, adjust, mode, setMode, plan, setPlan, autoRunning, setAutoRunning, lastRound, historyKey, refreshHistory: () => setHistoryKey((k) => k + 1) };
 }
 export type BetState = ReturnType<typeof useBet>;
 
@@ -124,8 +135,9 @@ function GameIntro({ game, title, ready }: { game: string; title: string; ready:
 }
 
 /** One frame for every game: controls docked to the stage, a tool bar under both, then details and more games. */
-export function GamePage({ bet, title, blurb, controls, children, note }: { bet: BetState; title: string; blurb: string; controls: ReactNode; children: ReactNode; note?: ReactNode }) {
+export function GamePage({ bet, title, blurb, controls, children, note, keys }: { bet: BetState; title: string; blurb: string; controls: ReactNode; children: ReactNode; note?: ReactNode; /** Extra hotkeys of this game, as key and what it does. */ keys?: [string, string][] }) {
   const [theatre, setTheatre] = useState(false);
+  const [hotkeys, setHotkeys] = useHotkeysOn();
   const home = SHELVES.find((s) => s.games.some((g) => g.slug === bet.game));
   useEffect(() => { markPlayed(bet.game); }, [bet.game]);
   const tool = 'grid size-10 shrink-0 place-items-center rounded-input text-ink-2 hover:bg-overlay hover:text-ink';
@@ -155,11 +167,18 @@ export function GamePage({ bet, title, blurb, controls, children, note }: { bet:
             <FavButton slug={bet.game} name={title} className={tool} />
             <SoundToggle className={tool} />
             <button type="button" onClick={() => setTheatre(!theatre)} aria-pressed={theatre} aria-label="Theatre mode" title="Theatre mode" className={cn(tool, 'max-lg:hidden')}>{theatre ? <Minimize2 size={18} /> : <Maximize2 size={18} />}</button>
+            <button type="button" onClick={() => setHotkeys(!hotkeys)} aria-pressed={hotkeys} aria-label="Hotkeys" title={hotkeys ? 'Hotkeys are on' : 'Turn hotkeys on'} className={cn(tool, 'max-lg:hidden', hotkeys && 'text-accent')}><Keyboard size={18} /></button>
           </div>
           <Link href="/" aria-label="Raika home" className="font-display text-base font-black tracking-[-0.05em] text-ink-2 hover:text-ink">raika<span className="text-accent">.wtf</span></Link>
           <Link href="/fairness#seeds" className="flex h-10 items-center justify-self-end gap-1.5 rounded-input px-2.5 text-[13px] font-semibold text-ink-2 hover:bg-overlay hover:text-ink"><ShieldCheck size={16} className="text-positive" />Fairness</Link>
         </div>
       </div>
+
+      {hotkeys && (
+        <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1 text-xs text-ink-3 max-lg:hidden">
+          {[['Space', 'main button'], ['Q', 'halve bet'], ['E', 'double bet'], ...(keys ?? [])].map(([k, does]) => <span key={k}><kbd className="rounded-md bg-overlay px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink">{k}</kbd> {does}</span>)}
+        </p>
+      )}
 
       <details open className="group/info mt-4 rounded-card bg-raised">
         <summary className="flex cursor-pointer list-none items-center gap-3.5 p-4 [&::-webkit-details-marker]:hidden md:px-5">
@@ -242,43 +261,103 @@ export function BetError({ error }: { error: ApiError | null }) {
   );
 }
 
-/** Currency and stake inputs, with the per-currency limits from the server. */
-export function StakeInputs({ bet, disabled }: { bet: BetState; disabled?: boolean }) {
+/**
+ * Currency and stake inputs, with the per-currency limits from the server. On a phone both share one row under
+ * the main button. `auto` adds the Manual and Auto tabs; "flat" is for games whose stake auto bet must not change.
+ */
+export function StakeInputs({ bet, disabled, auto }: { bet: BetState; disabled?: boolean; auto?: 'full' | 'flat' }) {
   const currencies = bet.cat?.limits ?? [];
+  const off = disabled || bet.autoRunning;
+  useHotkeys(off ? {} : { KeyQ: () => bet.adjust('half'), KeyE: () => bet.adjust('double') });
   return (
     <div className="flex flex-col gap-3">
-      <label className="flex flex-col gap-1.5 text-xs font-medium text-ink-2">Currency
-        <select value={bet.currency} disabled={disabled} onChange={(e) => bet.setCurrency(e.target.value)}
-          className="h-12 rounded-input border border-subtle bg-canvas/70 px-3 text-sm font-semibold text-ink disabled:opacity-60">
-          {currencies.map((l) => {
-            const c = bet.wallet?.currencies.find((x) => x.code === l.currency);
-            return <option key={l.currency} value={l.currency}>{l.displayCode}{c ? ` · ${fmt(c.available, c.decimals)}` : ''}</option>;
-          })}
-        </select>
-      </label>
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor="stake" className="text-xs font-medium text-ink-2">Bet amount{bet.limit ? ` (${bet.limit.displayCode})` : ''}</label>
-        <div className={cn('flex h-12 items-center gap-1 rounded-input border bg-canvas/70 pr-1', bet.stakeError ? 'border-negative/60' : 'border-subtle focus-within:border-accent')}>
-          <input id="stake" inputMode="decimal" value={bet.amount} disabled={disabled} onChange={(e) => bet.setAmount(e.target.value)}
-            aria-invalid={!!bet.stakeError}
-            className="h-full min-w-0 flex-1 bg-transparent px-3 text-base font-semibold text-ink tabular outline-none disabled:opacity-60" />
-          {([['half', '½', 'Halve bet'], ['double', '2×', 'Double bet'], ['max', 'Max', 'Maximum bet']] as const).map(([f, label, aria]) => (
-            <button key={f} type="button" aria-label={aria} disabled={disabled} onClick={() => bet.adjust(f)} className="h-9 min-w-9 rounded-[9px] bg-overlay px-2.5 text-[13px] font-semibold text-ink-2 hover:bg-hover hover:text-ink disabled:opacity-60">{label}</button>
-          ))}
+      {auto && (
+        <div className="max-lg:order-1"><Segmented hideLabel label="Bet mode" value={bet.mode} disabled={off} onChange={bet.setMode} options={[{ value: 'manual', label: 'Manual' }, { value: 'auto', label: 'Auto' }]} /></div>
+      )}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-1.5 lg:flex lg:flex-col lg:gap-3">
+        <div className="contents lg:order-2 lg:flex lg:flex-col lg:gap-1.5">
+          <label htmlFor="stake" className="text-xs font-medium text-ink-2 max-lg:sr-only">Bet amount{bet.limit ? ` (${bet.limit.displayCode})` : ''}</label>
+          <div className={cn('flex h-12 min-w-0 items-center gap-1 rounded-input border bg-canvas/70 pr-1', bet.stakeError ? 'border-negative/60' : 'border-subtle focus-within:border-accent')}>
+            <input id="stake" inputMode="decimal" value={bet.amount} disabled={off} onChange={(e) => bet.setAmount(e.target.value)}
+              aria-invalid={!!bet.stakeError}
+              className="h-full min-w-0 flex-1 bg-transparent px-3 text-base font-semibold text-ink tabular outline-none disabled:opacity-60" />
+            {([['half', '½', 'Halve bet'], ['double', '2×', 'Double bet'], ['max', 'Max', 'Maximum bet']] as const).map(([f, label, aria]) => (
+              <button key={f} type="button" aria-label={aria} disabled={off} onClick={() => bet.adjust(f)} className="h-9 min-w-9 rounded-[9px] bg-overlay px-2.5 text-[13px] font-semibold text-ink-2 hover:bg-hover hover:text-ink disabled:opacity-60">{label}</button>
+            ))}
+          </div>
+          {bet.stakeError ? <p className="text-xs text-negative max-lg:order-1 max-lg:col-span-2">{bet.stakeError}</p> : bet.limit && (
+            <p className="text-xs text-ink-3 max-lg:order-1 max-lg:col-span-2">Bets {fmt(bet.limit.minBet, bet.limit.decimals)} to {fmt(bet.limit.maxBet, bet.limit.decimals)}. Max win {fmt(bet.limit.maxPayout, bet.limit.decimals)} {bet.limit.displayCode}.</p>
+          )}
         </div>
-        {bet.stakeError ? <p className="text-xs text-negative">{bet.stakeError}</p> : bet.limit && (
-          <p className="text-xs text-ink-3">Bets {fmt(bet.limit.minBet, bet.limit.decimals)} to {fmt(bet.limit.maxBet, bet.limit.decimals)}. Max win {fmt(bet.limit.maxPayout, bet.limit.decimals)} {bet.limit.displayCode}.</p>
-        )}
+        <label className="relative flex flex-col gap-1.5 text-xs font-medium text-ink-2 lg:order-1"><span className="max-lg:sr-only">Currency</span>
+          {/* A phone shows only the code; the list that opens also carries the balances. */}
+          <span className="pointer-events-none flex h-12 items-center gap-1.5 rounded-input border border-subtle bg-canvas/70 px-3 text-sm font-semibold text-ink lg:hidden" aria-hidden>{bet.limit?.displayCode ?? bet.currency}<ChevronDown size={14} className="text-ink-3" /></span>
+          <select value={bet.currency} disabled={off} onChange={(e) => bet.setCurrency(e.target.value)}
+            className="field h-12 font-semibold disabled:opacity-60 max-lg:absolute max-lg:inset-0 max-lg:size-full max-lg:opacity-0 max-lg:disabled:opacity-0">
+            {currencies.map((l) => {
+              const c = bet.wallet?.currencies.find((x) => x.code === l.currency);
+              return <option key={l.currency} value={l.currency}>{l.displayCode}{c ? ` · ${fmt(c.available, c.decimals)}` : ''}</option>;
+            })}
+          </select>
+        </label>
       </div>
+      {auto && bet.mode === 'auto' && <div className="max-lg:order-2"><AutoFields bet={bet} flat={auto === 'flat'} /></div>}
     </div>
   );
 }
 
-export function PlaceButton({ bet, label = 'Place bet', disabled, onClick }: { bet: BetState; label?: string; disabled?: boolean; onClick: () => void }) {
+/** True while the element sits below what a phone shows above the dock. */
+function useBelowFold(ref: RefObject<HTMLElement | null>) {
+  const [below, setBelow] = useState(false);
+  useEffect(() => {
+    const io = new IntersectionObserver(([e]) => setBelow(!!e && !e.isIntersecting && e.boundingClientRect.top > 0), { rootMargin: '0px 0px -84px 0px', threshold: 0.9 });
+    io.observe(ref.current!);
+    return () => io.disconnect();
+  }, [ref]);
+  return below;
+}
+
+/**
+ * The main button. Games that can repeat pass `settled`, true once the last round has finished on screen;
+ * on the Auto tab the button then starts and stops a run.
+ */
+export function PlaceButton({ bet, label = 'Place bet', disabled, onClick, settled, flat }: { bet: BetState; label?: string; disabled?: boolean; onClick: () => unknown; settled?: boolean; flat?: boolean }) {
+  const auto = useAutoRun(bet, onClick, settled ?? false, flat);
+  const isAuto = settled !== undefined && bet.mode === 'auto';
+  const wrong = isAuto ? planError(bet) : null;
+  const blocked = bet.busy || disabled || !!bet.stakeError || !bet.limit || !!wrong;
+  const spot = useRef<HTMLDivElement>(null);
+  const below = useBelowFold(spot);
+  const press = () => {
+    sound.tap();
+    // On a phone, line the page up so the board and this button are on screen together.
+    if ((below || isAuto) && window.innerWidth < 1024) spot.current?.scrollIntoView({ block: 'end', behavior: reducedMotion() ? 'auto' : 'smooth' });
+    if (isAuto) auto.start(); else void onClick();
+  };
+  useHotkeys({ Space: auto.run ? auto.stop : blocked ? undefined : press });
+  const big = 'h-14 w-full text-base';
+  const net = auto.run?.net ?? 0n;
   return (
-    <Button type="button" size="lg" loading={bet.busy} disabled={disabled || !!bet.stakeError || !bet.limit} onClick={() => { sound.tap(); onClick(); }} className="h-14 w-full text-base max-lg:order-first">
-      {label}
-    </Button>
+    <div ref={spot} className="flex scroll-mb-[calc(76px+env(safe-area-inset-bottom))] flex-col gap-2 max-lg:order-first">
+      {below && !auto.run && (
+        <div className="fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom))] z-20 flex items-center gap-3 border-t border-white/8 bg-canvas px-4 py-2 md:hidden">
+          <span className="min-w-16 text-xs leading-tight text-ink-2">Bet<b className="block text-sm tabular text-ink">{bet.amount || '–'} {bet.limit?.displayCode}</b></span>
+          <Button type="button" size="lg" loading={bet.busy} disabled={blocked} onClick={press} className="h-13 flex-1 text-base">{isAuto ? 'Start auto' : label}</Button>
+        </div>
+      )}
+      {auto.run ? (
+        <Button type="button" size="lg" variant="secondary" disabled={auto.stopping} onClick={auto.stop} className={big}>
+          {auto.stopping ? 'Stopping after this round' : <>Stop auto <span className="tabular text-ink-2">{auto.run.left} left</span></>}
+        </Button>
+      ) : (
+        <Button type="button" size="lg" loading={bet.busy} disabled={blocked} onClick={press} className={big}>{isAuto ? 'Start auto' : label}</Button>
+      )}
+      {isAuto && (wrong || auto.run || auto.ended) && (
+        <p role="status" className={cn('text-center text-xs tabular', wrong ? 'text-negative' : 'text-ink-2')}>
+          {wrong ?? (auto.run ? <>Result so far <b className={net > 0n ? 'text-positive' : net < 0n ? 'text-negative' : 'text-ink'}>{net > 0n ? '+' : ''}{fmt(net, bet.limit?.decimals ?? 6)}</b></> : auto.ended)}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -295,58 +374,68 @@ function FairnessStrip({ refreshKey }: { refreshKey: number }) {
   );
 }
 
-export function RecentBets({ game, refreshKey }: { game?: string; refreshKey?: number }) {
+export function RecentBets({ game, refreshKey, title, paged }: { game?: string; refreshKey?: number; title?: string; paged?: boolean }) {
   const [rows, setRows] = useState<HistoryRound[] | null>(null);
+  const [more, setMore] = useState<'idle' | 'busy' | 'end'>('idle');
+  const load = useCallback((before?: string) => api<HistoryRound[]>(`/v1/games/history?${new URLSearchParams({ ...(game ? { game } : {}), ...(before ? { before } : {}) })}`), [game]);
   useEffect(() => {
-    api<HistoryRound[]>(`/v1/games/history?${game ? `game=${game}` : ''}`).then(setRows).catch(() => setRows([]));
-  }, [game, refreshKey]);
+    let live = true;
+    load().then((r) => { if (live) { setRows(r); setMore(r.length < PAGE ? 'end' : 'idle'); } }).catch(() => { if (live) setRows([]); });
+    return () => { live = false; };
+  }, [load, refreshKey]);
+  const next = () => {
+    const last = rows?.at(-1);
+    if (!last) return;
+    setMore('busy');
+    load(last.createdAt).then((r) => { setRows([...rows!, ...r]); setMore(r.length < PAGE ? 'end' : 'idle'); }).catch(() => setMore('idle'));
+  };
   return (
     <Card className="mt-4 p-5">
       <div className="flex items-center justify-between">
-        <h2 className="font-display text-base font-extrabold tracking-[-0.02em]">{game ? 'Your recent bets' : 'All bets'}</h2>
-        {game && <Link href="/bets" className="text-xs text-accent hover:underline">All bets</Link>}
+        <h2 className="card-title">{title ?? 'Your recent bets'}</h2>
+        {game && !paged && <Link href="/bets" className="text-xs text-accent hover:underline">All bets</Link>}
       </div>
       {!rows ? <div className="mt-4 h-10 animate-pulse rounded-input bg-overlay" /> : rows.length === 0 ? (
-        <p className="mt-3 text-sm text-ink-2">No bets yet.</p>
+        paged ? <EmptyState art="dice" title="No bets yet" action={<Link href="/casino" className={buttonClasses({ size: 'sm' })}>See the games</Link>}>Every round you play is kept here, with a way to check it.</EmptyState>
+          : <p className="mt-3 text-sm text-ink-2">No bets yet.</p>
       ) : (
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full min-w-[600px] text-sm">
-            <thead className="text-left text-xs text-ink-3">
-              <tr><th className="py-2 font-medium">Game</th><th className="font-medium">Bet</th><th className="font-medium">Multiplier</th><th className="font-medium">Result</th><th className="font-medium">Nonce</th><th className="text-right font-medium">Fairness</th></tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => {
-                const net = BigInt(r.payout) - BigInt(r.stake);
-                const href = verifyHref(r);
-                return (
-                  <tr key={r.id} className="border-t border-subtle">
-                    <td className="py-2.5"><span className="flex items-center gap-2.5 font-semibold "><GameThumb slug={r.game} className="size-7" />{GAMES.find((g) => g.slug === r.game)?.name ?? r.game}</span></td>
-                    <td className="font-mono tabular">{fmt(r.stake, r.decimals)} <span className="text-ink-3">{r.displayCode}</span></td>
-                    <td className="font-mono tabular">{r.status === 'active' ? '–' : `${(r.multiplier ?? 0).toFixed(2)}×`}</td>
-                    <td className={cn('font-mono tabular', r.status === 'active' ? 'text-ink-3' : net > 0n ? 'text-positive' : net < 0n ? 'text-negative' : 'text-ink-2')}>
-                      {r.status === 'active' ? 'In play' : `${net > 0n ? '+' : ''}${fmt(net, r.decimals)}`}
-                    </td>
-                    <td className="font-mono text-xs text-ink-3">{r.nonce ?? (r.game === 'crash' ? `#${String(r.params.roundIndex ?? '')}` : '–')}</td>
-                    <td className="text-right text-xs">
-                      {href ? <Link href={href} className="text-accent hover:underline">Verify</Link>
-                        : r.game === 'crash' ? <Link href="/casino/crash" className="text-ink-2 hover:text-ink">Round history</Link>
-                          : <span className="text-ink-3" title="Rotate your seed pair to reveal the server seed">After seed change</span>}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <ul className="mt-2 divide-y divide-subtle text-sm">
+          {rows.map((r) => {
+            const net = BigInt(r.payout) - BigInt(r.stake);
+            const href = verifyHref(r);
+            return (
+              <li key={r.id} className="grid grid-cols-[1fr_auto] items-center gap-x-4 py-2.5 md:grid-cols-[minmax(0,1.6fr)_1fr_0.6fr_1fr_120px]">
+                <span className="flex min-w-0 items-center gap-2.5 max-md:row-span-2">
+                  <GameThumb slug={r.game} className="size-9 md:size-8" />
+                  <span className="min-w-0"><span className="block truncate font-semibold">{GAMES.find((g) => g.slug === r.game)?.name ?? r.game}</span><span className="block text-xs text-ink-3">{formatDate(r.createdAt)}</span></span>
+                </span>
+                <span className="tabular max-md:hidden">{fmt(r.stake, r.decimals)} <span className="text-ink-3">{r.displayCode}</span></span>
+                <span className="text-ink-2 tabular max-md:hidden">{r.status === 'active' ? '' : `${(r.multiplier ?? 0).toFixed(2)}×`}</span>
+                <span className={cn('text-right font-semibold tabular md:text-left', r.status === 'active' ? 'text-ink-3' : net > 0n ? 'text-positive' : net < 0n ? 'text-ink-2' : 'text-ink-2')}>
+                  {r.status === 'active' ? 'In play' : `${net > 0n ? '+' : ''}${fmt(net, r.decimals)}`}
+                  <span className="font-normal text-ink-3 md:hidden"> {r.displayCode}{r.status === 'settled' && `, ${(r.multiplier ?? 0).toFixed(2)}×`}</span>
+                </span>
+                <span className="text-right text-xs">
+                  {href ? <Link href={href} className="font-semibold text-accent hover:underline">Verify</Link>
+                    : r.game === 'crash' ? <Link href="/casino/crash" className="text-ink-2 hover:text-ink">Round #{String(r.params.roundIndex ?? '')}</Link>
+                      : <Link href="/fairness" className="text-ink-3 hover:text-ink-2" title="Change your seeds to reveal the server seed of this round">After seed change</Link>}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
       )}
+      {paged && rows && rows.length > 0 && more !== 'end' && <Button variant="secondary" className="mt-4 w-full" loading={more === 'busy'} onClick={next}>Show more</Button>}
     </Card>
   );
 }
+/** Rounds the API returns at a time. */
+const PAGE = 50;
 
-export function Segmented<T extends string>({ value, options, onChange, disabled, label }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; disabled?: boolean; label: string }) {
+export function Segmented<T extends string>({ value, options, onChange, disabled, label, hideLabel }: { hideLabel?: boolean; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; disabled?: boolean; label: string }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-xs font-medium text-ink-2">{label}</span>
+      {!hideLabel && <span className="text-xs font-medium text-ink-2">{label}</span>}
       <div className="grid gap-1 rounded-input bg-canvas/70 p-1" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }} role="radiogroup" aria-label={label}>
         {options.map((o) => (
           <button key={o.value} type="button" role="radio" aria-checked={value === o.value} disabled={disabled} onClick={() => onChange(o.value)}

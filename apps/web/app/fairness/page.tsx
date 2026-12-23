@@ -16,7 +16,7 @@ const STEPS = [
 export default function FairnessPage() {
   return (
     <div className="mx-auto max-w-6xl">
-      <h1 className="font-display text-3xl font-black tracking-[-0.04em]">Provably fair</h1>
+      <h1 className="page-title">Provably fair</h1>
       <p className="mt-2 max-w-2xl text-sm text-ink-2">
         Every Raika outcome is computed on our servers from inputs we commit to in advance. This verifier runs the same open-source code in your browser, so you never have to trust us.
       </p>
@@ -30,7 +30,7 @@ export default function FairnessPage() {
         ))}
       </ol>
       <div className="mt-8"><Seeds /></div>
-      <h2 id="verify" className="mt-10 font-display text-xl font-semibold tracking-tight">Verify an outcome</h2>
+      <h2 id="verify" className="section-title mt-10">Verify an outcome</h2>
       <div className="mt-4"><Suspense><Verifier /></Suspense></div>
     </div>
   );

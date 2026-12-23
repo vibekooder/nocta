@@ -10,7 +10,7 @@ import { FormError, FormNotice } from '@/components/auth-card';
 import { RequireAuth } from '@/components/require-auth';
 import { api, ApiError, type FieldErrors, type Me } from '@/lib/api';
 import { check, formatDate } from '@/lib/form';
-import { fmt, newIdempotencyKey, type CurrencyInfo, type WalletOverview } from '@/lib/wallet';
+import { fmt, newIdempotencyKey, type CurrencyInfo, type WalletOverview, KIND_LABEL } from '@/lib/wallet';
 
 type Tab = 'deposit' | 'withdraw' | 'history';
 const TABS: { id: Tab; label: string }[] = [{ id: 'deposit', label: 'Deposit' }, { id: 'withdraw', label: 'Withdraw' }, { id: 'history', label: 'History' }];
@@ -24,8 +24,7 @@ const STATUS_TONE: Record<string, 'neutral' | 'info' | 'positive' | 'negative' |
   detected: 'info', confirming: 'info', credited: 'positive', below_minimum: 'negative', dropped: 'negative',
   pending: 'info', review: 'accent', approved: 'info', broadcast: 'info', completed: 'positive', rejected: 'negative', cancelled: 'neutral',
 };
-const STATUS_LABEL: Record<string, string> = { below_minimum: 'Below minimum', dropped: 'Dropped (reorg)', review: 'In review', broadcast: 'Sent, confirming' };
-const KIND_LABEL: Record<string, string> = { deposit: 'Deposit', withdrawal_lock: 'Withdrawal requested', withdrawal_release: 'Withdrawal cancelled', withdrawal_complete: 'Withdrawal sent' };
+const STATUS_LABEL: Record<string, string> = { credited: 'Credited', confirming: 'Confirming', detected: 'Detected', pending: 'Pending', approved: 'Approved', completed: 'Completed', rejected: 'Rejected', cancelled: 'Cancelled', failed: 'Failed', below_minimum: 'Below minimum', dropped: 'Dropped (reorg)', review: 'In review', broadcast: 'Sent, confirming' };
 
 function useWallet() {
   const [w, setW] = useState<WalletOverview | null>(null);
@@ -46,9 +45,9 @@ function CurrencyPicker({ w, value, onChange }: { w: WalletOverview; value: stri
           className={cn('rounded-card border px-3 py-2.5 text-left transition-colors',
             value === c.code ? 'border-accent bg-accent/5' : 'border-subtle bg-raised hover:border-strong')}>
           <div className="text-xs text-ink-2">{c.displayCode}</div>
-          <div className="mt-0.5 truncate font-mono text-sm tabular">{fmt(c.available, c.decimals)}</div>
-          {BigInt(c.locked) > 0n && <div className="truncate font-mono text-[11px] text-ink-3">{fmt(c.locked, c.decimals)} locked</div>}
-          {BigInt(c.bonus) > 0n && <div className="truncate font-mono text-[11px] text-accent">{fmt(c.bonus, c.decimals)} bonus</div>}
+          <div className="mt-0.5 truncate text-sm font-semibold tabular">{fmt(c.available, c.decimals)}</div>
+          {BigInt(c.locked) > 0n && <div className="truncate text-[11px] text-ink-3 tabular">{fmt(c.locked, c.decimals)} locked</div>}
+          {BigInt(c.bonus) > 0n && <div className="truncate text-[11px] text-accent tabular">{fmt(c.bonus, c.decimals)} bonus</div>}
         </button>
       ))}
     </div>
@@ -102,7 +101,7 @@ function DepositTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Card className="p-5">
-        <h2 className="text-sm font-medium">Your {cur.displayCode} deposit address</h2>
+        <h2 className="card-title">Your {cur.displayCode} deposit address</h2>
         {cur.networks.length > 1 && (
           <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Network">
             {cur.networks.map((x) => (
@@ -134,7 +133,7 @@ function DepositTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
 
       {net.testnet ? (
         <Card className="p-5">
-          <div className="flex items-center justify-between"><h2 className="text-sm font-medium">How testnet deposits work</h2><Badge tone="sandbox">Testnet</Badge></div>
+          <div className="flex items-center justify-between"><h2 className="card-title">How testnet deposits work</h2><Badge tone="sandbox">Testnet</Badge></div>
           <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm text-ink-2">
             <li>Get free {net.name} {cur.displayCode} from a public faucet.</li>
             <li>Send it to the address on the left from your own wallet.</li>
@@ -143,14 +142,14 @@ function DepositTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
         </Card>
       ) : (
       <Card className="p-5">
-        <div className="flex items-center justify-between"><h2 className="text-sm font-medium">Sandbox faucet</h2><Badge tone="sandbox">Test funds</Badge></div>
+        <div className="flex items-center justify-between"><h2 className="card-title">Sandbox faucet</h2><Badge tone="sandbox">Test funds</Badge></div>
         <p className="mt-1 text-xs text-ink-2">Simulates someone sending {cur.displayCode} to your address. Up to {fmt(net.maxSandboxDeposit, cur.decimals)} at a time, 10 per hour.</p>
         {!me.emailVerified ? (
           <p className="mt-4 text-sm">Verify your email first. <Link href="/dashboard" className="text-accent hover:underline">Resend the link</Link></p>
         ) : (
           <form onSubmit={faucet} className="mt-4 flex flex-col gap-3" noValidate>
             <FormError message={error} />
-            <Input label={`Amount (${cur.displayCode})`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} error={fieldError} className="font-mono" />
+            <Input label={`Amount (${cur.displayCode})`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} error={fieldError} mono />
             <Button type="submit" loading={busy} className="self-start">Send test deposit</Button>
           </form>
         )}
@@ -158,13 +157,13 @@ function DepositTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
       )}
 
       <Card className="p-5 lg:col-span-2">
-        <h2 className="text-sm font-medium">Recent deposits</h2>
+        <h2 className="card-title">Recent deposits</h2>
         {deposits.length === 0 ? <p className="mt-3 text-sm text-ink-2">No deposits yet.</p> : (
           <ul className="mt-2 divide-y divide-subtle">
             {deposits.slice(0, 8).map((d) => (
               <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm">
                 <div className="min-w-0">
-                  <div className="font-mono tabular">+{fmt(d.amount, d.decimals)} {d.displayCode}</div>
+                  <div className="font-semibold tabular">+{fmt(d.amount, d.decimals)} {d.displayCode}</div>
                   {d.network === 'ethereum-sepolia' ? (
                     <a href={`https://eth-sepolia.blockscout.com/tx/${d.txHash}`} target="_blank" rel="noopener noreferrer"
                       className="block truncate font-mono text-[11px] text-ink-3 hover:text-accent">{d.txHash}</a>
@@ -207,7 +206,7 @@ function WithdrawTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
   if (me.kycTier < 1) {
     return (
       <Card className="p-6">
-        <h2 className="font-medium">Verify your identity to withdraw</h2>
+        <h2 className="card-title">Verify your identity to withdraw</h2>
         <p className="mt-1 text-sm text-ink-2">Withdrawals need identity verification level 1. In the sandbox it takes a few seconds.</p>
         <Link href="/settings/verification" className={buttonClasses({ className: 'mt-4' })}>Verify identity</Link>
       </Card>
@@ -251,15 +250,15 @@ function WithdrawTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
             Use a random test address
           </button>
         </div>
-        <Input label={`Amount (${cur.displayCode})`} inputMode="decimal" value={form.amount} onChange={edit('amount')} error={errors.amount} className="font-mono"
+        <Input label={`Amount (${cur.displayCode})`} inputMode="decimal" value={form.amount} onChange={edit('amount')} error={errors.amount} mono
           trailing={<button type="button" onClick={() => setForm({ ...form, amount: fmt(max, cur.decimals).replace(/,/g, '') })} className="ml-2 text-xs font-medium text-accent hover:text-accent-strong">Max</button>} />
         <dl className="grid grid-cols-3 gap-3 rounded-input border border-subtle bg-overlay/50 p-3 text-xs">
-          <div><dt className="text-ink-3">Available</dt><dd className="mt-0.5 font-mono text-sm">{fmt(cur.available, cur.decimals)}</dd></div>
-          <div><dt className="text-ink-3">Network fee</dt><dd className="mt-0.5 font-mono text-sm">{fmt(net.withdrawalFee, cur.decimals)}</dd></div>
-          <div><dt className="text-ink-3">Total deducted</dt><dd className="mt-0.5 font-mono text-sm">{amountMinor !== null && amountMinor > 0n ? fmt(amountMinor + fee, cur.decimals) : '–'}</dd></div>
+          <div><dt className="text-ink-3">Available</dt><dd className="mt-0.5 text-sm font-semibold tabular">{fmt(cur.available, cur.decimals)}</dd></div>
+          <div><dt className="text-ink-3">Network fee</dt><dd className="mt-0.5 text-sm font-semibold tabular">{fmt(net.withdrawalFee, cur.decimals)}</dd></div>
+          <div><dt className="text-ink-3">Total deducted</dt><dd className="mt-0.5 text-sm font-semibold tabular">{amountMinor !== null && amountMinor > 0n ? fmt(amountMinor + fee, cur.decimals) : '–'}</dd></div>
         </dl>
         <p className="-mt-2 text-xs text-ink-3">Min {fmt(net.minWithdrawal, cur.decimals)}, max {fmt(net.maxWithdrawal, cur.decimals)} {cur.displayCode} per withdrawal.</p>
-        {me.twoFactorEnabled && <Input label="Two-factor code" inputMode="numeric" autoComplete="one-time-code" value={form.code} onChange={edit('code')} error={errors.code} className="font-mono" />}
+        {me.twoFactorEnabled && <Input label="Two-factor code" inputMode="numeric" autoComplete="one-time-code" value={form.code} onChange={edit('code')} error={errors.code} mono />}
         <Button type="submit" size="lg" loading={busy} className="self-start">Withdraw {cur.displayCode}</Button>
       </form>
     </Card>
@@ -287,14 +286,14 @@ function HistoryTab() {
   return (
     <div className="flex flex-col gap-4">
       <Card className="p-5">
-        <h2 className="text-sm font-medium">Withdrawals</h2>
+        <h2 className="card-title">Withdrawals</h2>
         <FormError message={error} />
         {withdrawals.length === 0 ? <p className="mt-3 text-sm text-ink-2">No withdrawals yet.</p> : (
           <ul className="mt-2 divide-y divide-subtle">
             {withdrawals.map((w) => (
               <li key={w.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm">
                 <div className="min-w-0">
-                  <div className="font-mono tabular">−{fmt(w.amount, w.decimals)} {w.displayCode} <span className="text-xs text-ink-3">+ {fmt(w.fee, w.decimals)} fee</span></div>
+                  <div className="font-semibold tabular">−{fmt(w.amount, w.decimals)} {w.displayCode} <span className="text-xs text-ink-3">+ {fmt(w.fee, w.decimals)} fee</span></div>
                   <div className="truncate font-mono text-[11px] text-ink-3">to {w.toAddress} · {formatDate(w.createdAt)}</div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -308,12 +307,12 @@ function HistoryTab() {
         )}
       </Card>
       <Card className="p-5">
-        <h2 className="text-sm font-medium">Deposits</h2>
+        <h2 className="card-title">Deposits</h2>
         {deposits.length === 0 ? <p className="mt-3 text-sm text-ink-2">No deposits yet.</p> : (
           <ul className="mt-2 divide-y divide-subtle">
             {deposits.map((d) => (
               <li key={d.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                <span className="font-mono tabular">+{fmt(d.amount, d.decimals)} {d.displayCode}</span>
+                <span className="font-semibold tabular">+{fmt(d.amount, d.decimals)} {d.displayCode}</span>
                 <span className="flex items-center gap-2 text-xs text-ink-3">{formatDate(d.detectedAt)}<Badge tone={STATUS_TONE[d.status]}>{STATUS_LABEL[d.status] ?? d.status}</Badge></span>
               </li>
             ))}
@@ -321,34 +320,30 @@ function HistoryTab() {
         )}
       </Card>
       <Card className="p-5">
-        <h2 className="text-sm font-medium">Ledger</h2>
+        <h2 className="card-title">Ledger</h2>
         <p className="mt-1 text-xs text-ink-3">Every movement of your balance, straight from the append-only ledger.</p>
         {txs.length === 0 ? <p className="mt-3 text-sm text-ink-2">No entries yet.</p> : (
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full min-w-[520px] text-sm">
-              <thead className="text-left text-xs text-ink-3"><tr><th className="py-2 font-medium">Type</th><th className="font-medium">Available</th><th className="font-medium">Locked</th><th className="text-right font-medium">Time</th></tr></thead>
-              <tbody>
-                {txs.map((t) => (
-                  <tr key={`${t.id}-${t.displayCode}`} className="border-t border-subtle">
-                    <td className="py-2">{KIND_LABEL[t.kind] ?? t.kind}</td>
-                    <Change v={t.availableChange} d={t.decimals} c={t.displayCode} />
-                    <Change v={t.lockedChange} d={t.decimals} c={t.displayCode} />
-                    <td className="text-right text-xs text-ink-3">{formatDate(t.createdAt)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ul className="mt-2 divide-y divide-subtle text-sm">
+            {txs.map((t) => (
+              <li key={`${t.id}-${t.displayCode}`} className="flex items-center justify-between gap-4 py-2.5">
+                <span>{KIND_LABEL[t.kind] ?? t.kind}<span className="block text-xs text-ink-3">{formatDate(t.createdAt)}</span></span>
+                <span className="text-right">
+                  <Change v={t.availableChange} d={t.decimals} c={t.displayCode} />
+                  <Change v={t.lockedChange} d={t.decimals} c={t.displayCode} locked />
+                </span>
+              </li>
+            ))}
+          </ul>
         )}
       </Card>
     </div>
   );
 }
 
-function Change({ v, d, c }: { v: string | null; d: number; c: string }) {
-  if (!v || v === '0') return <td className="text-ink-3">–</td>;
+function Change({ v, d, c, locked }: { v: string | null; d: number; c: string; locked?: boolean }) {
+  if (!v || v === '0') return null;
   const neg = v.startsWith('-');
-  return <td className={cn('font-mono tabular', neg ? 'text-negative' : 'text-positive')}>{neg ? '−' : '+'}{fmt(neg ? v.slice(1) : v, d)} {c}</td>;
+  return <span className={cn('block tabular', locked ? 'text-xs text-ink-3' : 'font-semibold', !locked && !neg && 'text-positive')}>{neg ? '−' : '+'}{fmt(neg ? v.slice(1) : v, d)} {c}{locked && ' locked'}</span>;
 }
 
 function WalletView({ me }: { me: Me }) {
@@ -363,7 +358,7 @@ function WalletView({ me }: { me: Me }) {
     <div className="mx-auto max-w-5xl">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-black tracking-[-0.04em]">Wallet</h1>
+          <h1 className="page-title">Wallet</h1>
           <p className="mt-1 text-sm text-ink-2">Sandbox test currencies on a simulated chain. Balances come from the ledger.</p>
         </div>
         <Badge tone="sandbox">No real value</Badge>

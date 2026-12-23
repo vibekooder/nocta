@@ -206,7 +206,7 @@ export class GamesController {
 
   @Post('blackjack/:id/action') @HttpCode(200)
   bjAction(@Req() req: AuthedRequest, @Param('id', new ParseUUIDPipe()) id: string, @Body(new ZodPipe(BlackjackActionSchema)) b: In<typeof BlackjackActionSchema>) {
-    return this.games.blackjackAction(player(req), id, b.action);
+    return this.games.blackjackAction(player(req), id, b.action, b.step);
   }
 
   // ---------------- crash
@@ -235,6 +235,10 @@ export class GamesController {
       before: before && !Number.isNaN(Date.parse(before)) ? before : undefined,
     });
   }
+
+  @Get('stats')
+  @ApiOperation({ summary: 'Your settled rounds, wagered total, net result and best multiplier, overall and per game (US dollar equivalents).' })
+  stats(@Req() req: AuthedRequest) { return this.engine.stats(req.user.id); }
 
   @Get('seeds')
   @ApiOperation({ summary: 'Your active seed pair (server seed hash, client seed, next nonce) and revealed past pairs.' })

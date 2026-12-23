@@ -1,24 +1,17 @@
 'use client';
 
-import { crashMultiplierAt, crashTimeFor } from '@nocta/fair';
+import { crashTimeFor } from '@nocta/fair';
 import { Button, Card, Input, cn } from '@nocta/ui';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
-import { walletChanged, type Round } from '@/lib/games';
+import { type Round } from '@/lib/games';
+import { crashMultiplier, useCrashRoom } from '@/lib/crash-room';
+import { useHotkeys } from '@/lib/hotkeys';
 import { fmt } from '@/lib/wallet';
 import { Art } from '../game-art';
 import { BetError, GamePage, Outcome, StakeInputs, useBet } from './kit';
 import { celebrateWin } from '../win-burst';
-
-interface CrashState {
-  serverTime: number;
-  round: { id: string; index: number; status: 'betting' | 'running' | 'crashed'; bettingEndsAt: string; startedAt: string | null; multiplier: number; crashPoint: number | null; seed: string | null } | null;
-  bets: { player: string; displayCode: string; decimals: number; stake: string; status: string; cashedOutAt: number | null; mine: boolean }[];
-  myBet: Round | null;
-  history: { id: string; index: number; crashPoint: number; seed: string }[];
-  chain: { commitment: string; salt: string } | null;
-}
 
 /** The climbing curve, drawn from the same growth function the server uses, with the rocket at its tip. */
 function CrashCurve({ multiplier, status }: { multiplier: number; status?: 'betting' | 'running' | 'crashed' }) {
@@ -49,51 +42,43 @@ function CrashCurve({ multiplier, status }: { multiplier: number; status?: 'bett
 
 export function CrashGame() {
   const bet = useBet('crash');
-  const [st, setSt] = useState<CrashState | null>(null);
+  const { room: st, now: clock, setMyBet } = useCrashRoom(!!bet.me);
   const [auto, setAuto] = useState('');
   const [now, setNow] = useState(0);
-  const offset = useRef(0);
   const [acting, setActing] = useState(false);
 
   useEffect(() => {
-    let alive = true;
-    const load = () => api<CrashState>(bet.me ? '/v1/games/crash/me' : '/v1/games/crash/state').then((s) => {
-      if (!alive) return;
-      offset.current = s.serverTime - Date.now();
-      setSt((prev) => {
-        if (prev?.round?.status !== 'crashed' && s.round?.status === 'crashed') { walletChanged(); bet.refreshHistory(); }
-        return s;
-      });
-    }).catch(() => undefined);
-    void load();
-    const t = setInterval(load, 500);
     let raf = 0;
-    const frame = () => { setNow(Date.now() + offset.current); raf = requestAnimationFrame(frame); };
+    const frame = () => { setNow(clock()); raf = requestAnimationFrame(frame); };
     raf = requestAnimationFrame(frame);
-    return () => { alive = false; clearInterval(t); cancelAnimationFrame(raf); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bet.me]);
+    return () => cancelAnimationFrame(raf);
+  }, [clock]);
 
   const r = st?.round;
-  const live = r?.status === 'running' && r.startedAt ? crashMultiplierAt(now - Date.parse(r.startedAt)) : r?.status === 'crashed' ? r.crashPoint! : 1;
+  const live = crashMultiplier(r, now);
   const countdown = r?.status === 'betting' ? Math.max(0, (Date.parse(r.bettingEndsAt) - now) / 1000) : 0;
   const mine = st?.myBet;
   // Covers a tap on Cash out and the automatic one; a round that was already settled on arrival stays quiet.
+  const { release: refresh } = bet;
   const riding = useRef<string | null>(null);
   useEffect(() => {
     if (!mine) return;
     if (mine.status === 'active') riding.current = mine.id;
-    else if (riding.current === mine.id) { riding.current = null; if (BigInt(mine.payout) > BigInt(mine.stake)) celebrateWin(mine.id); }
-  }, [mine]);
+    else if (riding.current === mine.id) { riding.current = null; refresh(); if (BigInt(mine.payout) > BigInt(mine.stake)) celebrateWin(mine.id); }
+  }, [mine, refresh]);
   const autoNum = Number(auto);
   const autoValid = auto === '' || (/^\d+(\.\d{1,2})?$/.test(auto) && autoNum >= 1.01);
 
-  const place = () => bet.run((key) => api<Round>('/v1/games/crash/bet', { body: { currency: bet.currency, amount: bet.amount, ...(auto ? { autoCashout: autoNum } : {}) }, idempotencyKey: key }));
+  const place = () => bet.run((key) => api<Round>('/v1/games/crash/bet', { body: { currency: bet.currency, amount: bet.amount, ...(auto ? { autoCashout: autoNum } : {}) }, idempotencyKey: key })).then((x) => x && setMyBet(x));
   const cashout = async () => {
     setActing(true);
     bet.setError(null);
-    try { await api('/v1/games/crash/cashout', { method: 'POST' }); walletChanged(); bet.refreshHistory(); } catch (e) { bet.setError(e instanceof ApiError ? e : null); } finally { setActing(false); }
+    try { setMyBet(await api<Round>('/v1/games/crash/cashout', { method: 'POST' })); } catch (e) { bet.setError(e instanceof ApiError ? e : null); } finally { setActing(false); }
   };
+
+  const canCash = r?.status === 'running' && mine?.status === 'active' && !acting;
+  const canBet = r?.status === 'betting' && !!bet.me && !mine && !bet.busy && !bet.stakeError && autoValid;
+  useHotkeys({ Space: canCash ? cashout : canBet ? place : undefined });
 
   const decimals = bet.limit?.decimals ?? 6;
   const myStake = mine ? BigInt(mine.stake) : 0n;
@@ -113,7 +98,7 @@ export function CrashGame() {
         <div className="flex flex-col gap-4">
           <StakeInputs bet={bet} disabled={bet.busy || !!mine && r?.status !== 'crashed'} />
           <Input label="Auto cash-out (optional)" inputMode="decimal" placeholder="e.g. 2.00" value={auto} onChange={(e) => setAuto(e.target.value.trim())}
-            error={autoValid ? undefined : 'At least 1.01, up to 2 decimals'} className="font-mono" />
+            error={autoValid ? undefined : 'At least 1.01, up to 2 decimals'} />
           <BetError error={bet.error} />
           <div className="max-lg:order-first">{action}</div>
         </div>
@@ -121,20 +106,20 @@ export function CrashGame() {
       note={
         <div className="grid gap-4 md:grid-cols-2">
           <Card className="p-5">
-            <h2 className="text-sm font-medium">This round</h2>
+            <h2 className="card-title">This round</h2>
             {!st?.bets.length ? <p className="mt-3 text-sm text-ink-2">No bets yet.</p> : (
               <ul className="mt-3 flex flex-col gap-1.5 text-sm">
-                {st.bets.map((b, i) => (
-                  <li key={i} className={cn('flex justify-between', b.mine && 'text-accent')}>
-                    <span>{b.player}</span>
-                    <span className="font-mono">{fmt(b.stake, b.decimals)} {b.displayCode} · {b.cashedOutAt ? <span className="text-positive">{b.cashedOutAt.toFixed(2)}×</span> : b.status === 'settled' ? <span className="text-negative">lost</span> : '…'}</span>
+                {st.bets.map((b) => (
+                  <li key={b.id} className={cn('flex justify-between', b.id === mine?.id && 'text-accent')}>
+                    <span>{b.id === mine?.id ? 'You' : b.player}</span>
+                    <span className="tabular">{fmt(b.stake, b.decimals)} {b.displayCode} · {b.cashedOutAt ? <span className="text-positive">{b.cashedOutAt.toFixed(2)}×</span> : b.status === 'settled' ? <span className="text-negative">lost</span> : '…'}</span>
                   </li>
                 ))}
               </ul>
             )}
           </Card>
           <Card className="p-5">
-            <h2 className="text-sm font-medium">Fairness</h2>
+            <h2 className="card-title">Fairness</h2>
             {st?.chain && (
               <dl className="mt-3 flex flex-col gap-2 text-xs">
                 <div><dt className="text-ink-3">Chain commitment (published before round 0)</dt><dd className="break-all font-mono">{st.chain.commitment}</dd></div>

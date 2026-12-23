@@ -20,7 +20,7 @@ interface RgStatus {
 }
 const PERIOD = { day: 'Daily (24 h)', week: 'Weekly (7 days)', month: 'Monthly (30 days)', session: 'Per session' } as const;
 const KIND = { deposit: 'Deposit', loss: 'Loss', wager: 'Wager', session_minutes: 'Session time' } as const;
-const select = 'h-10 rounded-input border border-subtle bg-overlay px-3 text-sm text-ink';
+const select = 'field';
 
 function Limits() {
   const cat = useCatalogue();
@@ -85,7 +85,7 @@ function Limits() {
     <div className="flex flex-col gap-4">
       {st?.exclusion && (
         <Card className="border-sandbox/40 bg-sandbox/10 p-5">
-          <h2 className="font-medium">{st.exclusion.kind === 'cooling_off' ? 'You are on a break' : 'You have self-excluded'}</h2>
+          <h2 className="card-title">{st.exclusion.kind === 'cooling_off' ? 'You are on a break' : 'You have self-excluded'}</h2>
           <p className="mt-1 text-sm text-ink-2">
             Play and deposits are paused {st.exclusion.endsAt ? `until ${formatDate(st.exclusion.endsAt)}` : 'permanently'}. You can still sign in and withdraw your balance.
           </p>
@@ -93,7 +93,7 @@ function Limits() {
       )}
 
       <Card className="p-6">
-        <h2 className="font-medium">Money limits</h2>
+        <h2 className="card-title">Money limits</h2>
         <p className="mt-1 text-sm text-ink-2">Limits use rolling periods and apply per currency. Lower limits apply at once. Raising or removing one waits 24 hours.</p>
         <FormError message={msg.err ?? null} />
         {msg.ok && <div className="mt-3"><FormNotice>{msg.ok}</FormNotice></div>}
@@ -114,7 +114,7 @@ function Limits() {
               {cat?.limits.map((l) => <option key={l.currency} value={l.currency}>{l.displayCode}</option>)}
             </select>
           </label>
-          <Input label="Amount" inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} error={errors.amount} className="font-mono" />
+          <Input label="Amount" inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} error={errors.amount} mono />
           <Button type="submit" loading={busy}>Set limit</Button>
         </form>
 
@@ -139,7 +139,7 @@ function Limits() {
           )}
           {st && st.pending.length > 0 && (
             <div className="mt-4">
-              <h3 className="text-xs font-medium uppercase tracking-wide text-ink-3">Scheduled changes</h3>
+              <h3 className="text-sm font-semibold text-ink-2">Scheduled changes</h3>
               <ul className="mt-2 flex flex-col gap-1 text-sm">
                 {st.pending.map((l) => (
                   <li key={`${l.kind}${l.period}${l.currency}${l.effectiveAt}`} className="flex justify-between">
@@ -154,13 +154,13 @@ function Limits() {
       </Card>
 
       <Card className="p-6">
-        <h2 className="font-medium">Session time</h2>
+        <h2 className="card-title">Session time</h2>
         <p className="mt-1 text-sm text-ink-2">
           A session starts when you sign in. {sessionLimit ? `Your limit is ${sessionLimit.amount} minutes; play stops after that until you sign in again.` : 'No session limit set.'}
           {st?.sessionStartedAt && ` This session started ${formatDate(st.sessionStartedAt)}.`}
         </p>
         <form className="mt-4 flex flex-wrap items-end gap-3" noValidate onSubmit={(e) => { e.preventDefault(); void submit({ kind: 'session_minutes', period: 'session', minutes: Number(minutes) }); }}>
-          <Input label="Session limit (minutes, 10 to 1440)" inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value.trim())} error={errors.minutes} className="w-56 font-mono" />
+          <Input label="Session limit (minutes, 10 to 1440)" inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value.trim())} error={errors.minutes} mono className="w-56" />
           <Button type="submit" variant="secondary" loading={busy} disabled={!/^\d+$/.test(minutes)}>Set session limit</Button>
         </form>
         <label className="mt-5 flex max-w-xs flex-col gap-1.5 text-xs font-medium text-ink-2">Reality check reminder
@@ -172,7 +172,7 @@ function Limits() {
       </Card>
 
       <Card className="p-6">
-        <h2 className="font-medium">Take a break</h2>
+        <h2 className="card-title">Take a break</h2>
         <p className="mt-1 text-sm text-ink-2">Pauses play and deposits. Neither can be shortened or lifted once started. You can still withdraw.</p>
         {brkMsg && <div className="mt-3"><FormError message={brkMsg} /></div>}
         <form onSubmit={takeBreak} className="mt-4 flex max-w-xl flex-col gap-4" noValidate>
@@ -210,7 +210,7 @@ export default function LimitsPage() {
   return (
     <RequireAuth>{() => (
       <div className="mx-auto max-w-4xl">
-        <h1 className="mb-6 font-display text-3xl font-black tracking-[-0.04em]">Settings</h1>
+        <h1 className="mb-6 page-title">Settings</h1>
         <SettingsNav />
         <Limits />
       </div>

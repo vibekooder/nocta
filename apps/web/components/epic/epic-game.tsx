@@ -51,7 +51,7 @@ export function EpicGame({ code, title, blurb, make, topMultiple, price, bonus, 
 }) {
   const bet = useBet(code, { topMultiple });
   const { canvas, state, hud, slot, play } = useEpic(bet, make);
-  const go = (buy: boolean) => void play((key) => api<Round>(`/v1/games/slot/${code}/bet`, { body: { currency: bet.currency, amount: bet.amount, buy }, idempotencyKey: key }), buy);
+  const go = (buy: boolean) => play((key) => api<Round>(`/v1/games/slot/${code}/bet`, { body: { currency: bet.currency, amount: bet.amount, buy }, idempotencyKey: key }), buy);
   const decimals = bet.limit?.decimals ?? 6;
   const won = slot.round ? (BigInt(slot.round.params.bet as string) * BigInt(hud.won)) / 100n : 0n;
 

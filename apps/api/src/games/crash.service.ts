@@ -1,8 +1,11 @@
+import type { CrashBetView, CrashRoomState, CrashRoundView } from '@nocta/contracts';
 import { BadRequestException, ConflictException, Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { buildChain, crashMultiplierAt, crashPoint, crashTimeFor, generateServerSeed, nextChainHash } from '@nocta/fair';
 import { randomBytes } from 'node:crypto';
 import { decrypt, encrypt } from '../auth/crypto.js';
 import { ENV, type Env } from '../config/env.js';
+import { maskName } from '../live/feed.service.js';
+import { LiveBus } from '../live/live-bus.service.js';
 import { DbService, type Queryable } from '../db/db.service.js';
 import { RgService } from '../rg/rg.service.js';
 import { applyMultiplier, GameEngine, type Player, type RoundRow } from './engine.service.js';
@@ -36,6 +39,7 @@ export class CrashService implements OnModuleInit, OnModuleDestroy {
     private readonly engine: GameEngine,
     private readonly seeds: SeedsService,
     private readonly rg: RgService,
+    private readonly bus: LiveBus,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -90,22 +94,21 @@ export class CrashService implements OnModuleInit, OnModuleDestroy {
   /** Advances the room: open betting, start the round, pay auto cash-outs, crash and settle. */
   async tick() {
     const now = this.clock();
-    await this.db.tx(async (c) => {
+    const changed = await this.db.tx(async (c): Promise<boolean> => {
       const got = await c.query<{ ok: boolean }>("SELECT pg_try_advisory_xact_lock(hashtext('nocta_crash_tick')) AS ok");
-      if (!got.rows[0]!.ok) return;
+      if (!got.rows[0]!.ok) return false;
       const { rows } = await c.query<CrashRound>("SELECT * FROM crash_round WHERE status <> 'crashed' FOR UPDATE");
       const round = rows[0];
       if (!round) {
         const last = await c.query<{ crashed_at: Date }>("SELECT crashed_at FROM crash_round WHERE status = 'crashed' ORDER BY crashed_at DESC LIMIT 1");
-        if (last.rows[0] && now - last.rows[0].crashed_at.getTime() < CRASH_PAUSE_MS) return;
+        if (last.rows[0] && now - last.rows[0].crashed_at.getTime() < CRASH_PAUSE_MS) return false;
         await this.openRound(c, now);
-        return;
+        return true;
       }
       if (round.status === 'betting') {
-        if (now >= round.betting_ends_at.getTime()) {
-          await c.query("UPDATE crash_round SET status = 'running', started_at = betting_ends_at WHERE id = $1", [round.id]);
-        }
-        return;
+        if (now < round.betting_ends_at.getTime()) return false;
+        await c.query("UPDATE crash_round SET status = 'running', started_at = betting_ends_at WHERE id = $1", [round.id]);
+        return true;
       }
       const crashAt = this.crashAtMs(round);
       const cp = Number(round.crash_point);
@@ -122,8 +125,11 @@ export class CrashService implements OnModuleInit, OnModuleDestroy {
           "UPDATE crash_round SET status = 'crashed', crashed_at = $2, revealed_seed = $3 WHERE id = $1",
           [round.id, new Date(crashAt), decrypt(round.seed_enc, this.env.APP_ENCRYPTION_KEY)],
         );
+        return true;
       }
+      return auto.rows.length > 0;
     });
+    if (changed) await this.announce();
   }
 
   private async openRound(c: Queryable, now: number) {
@@ -135,6 +141,14 @@ export class CrashService implements OnModuleInit, OnModuleDestroy {
       `INSERT INTO crash_round (chain_id, round_index, crash_point, seed_enc, betting_ends_at) VALUES ($1, $2, $3, $4, $5)`,
       [chain.id, chain.next, crashPoint(seed, salt, edge), encrypt(seed, this.env.APP_ENCRYPTION_KEY), new Date(now + CRASH_BETTING_MS)],
     );
+  }
+
+  /** Sends the room to every open page. A page that misses one catches up from the state endpoint. */
+  private async announce() {
+    try {
+      const { serverTime, round, bets } = await this.room();
+      if (round) await this.bus.publish({ type: 'crash', data: { serverTime, round, bets } });
+    } catch (e) { this.log.warn(e); }
   }
 
   private async payOut(c: Queryable, bet: RoundRow, at: number) {
@@ -151,7 +165,7 @@ export class CrashService implements OnModuleInit, OnModuleDestroy {
     const auto = autoCashout === undefined ? null : Math.floor(autoCashout * 100) / 100;
     if (auto !== null) this.engine.assertPotential(stake, auto, lim);
     const now = this.clock();
-    return this.db.tx(async (c) => {
+    const placed = await this.db.tx(async (c) => {
       await this.seeds.lockActive(c, p.id); // serialises this player's bets for the limit checks
       const { rows } = await c.query<CrashRound>("SELECT * FROM crash_round WHERE status = 'betting' FOR SHARE");
       const round = rows[0];
@@ -167,11 +181,13 @@ export class CrashService implements OnModuleInit, OnModuleDestroy {
       await this.engine.debitStake(c, p.id, currency, stake, ins.rows[0]!.id, 'crash bet', 'crash');
       return { ...this.engine.view(ins.rows[0]!), balance: await this.engine.availableBalance(c, p.id, currency) };
     });
+    await this.announce();
+    return placed;
   }
 
   async cashout(userId: string) {
     const now = this.clock();
-    return this.db.tx(async (c) => {
+    const paid = await this.db.tx(async (c) => {
       const { rows } = await c.query<CrashRound>("SELECT * FROM crash_round WHERE status <> 'crashed' FOR UPDATE");
       const round = rows[0];
       if (!round || round.status !== 'running' || now < round.started_at!.getTime()) throw new ConflictException('The round has not started yet');
@@ -186,38 +202,49 @@ export class CrashService implements OnModuleInit, OnModuleDestroy {
       const settled = await this.payOut(c, bet, auto !== null && auto <= m ? auto : m);
       return { ...this.engine.view(settled), balance: await this.engine.availableBalance(c, userId, bet.currency_code) };
     });
+    await this.announce();
+    return paid;
   }
 
   // ------------------------------------------------------------ public state
-  async state(userId?: string) {
+  /** The round now on, with its bets. */
+  private async room(): Promise<Pick<CrashRoomState, 'serverTime' | 'round' | 'bets'>> {
     const now = this.clock();
-    const round = await this.db.one<CrashRound>("SELECT * FROM crash_round ORDER BY created_at DESC LIMIT 1");
-    const chain = await this.db.one<{ commitment: string; salt: string; id: string }>('SELECT id, commitment, salt FROM crash_chain ORDER BY created_at DESC LIMIT 1');
+    const round = await this.db.one<CrashRound>('SELECT * FROM crash_round ORDER BY created_at DESC LIMIT 1');
+    if (!round) return { serverTime: now, round: null, bets: [] };
+    const rows = await this.db.query<{ id: string; username: string | null; stake: string; payout: string; status: CrashBetView['status']; display: string; decimals: number; multiplier: string | null }>(
+      `SELECT r.id, u.username, r.stake::text, r.payout::text, r.status, c.display_code AS display, c.decimals, r.multiplier::text
+         FROM game_round r JOIN app_user u ON u.id = r.user_id JOIN currency c ON c.code = r.currency_code
+        WHERE r.crash_round_id = $1 ORDER BY r.stake / power(10::numeric, c.decimals) * c.usd_rate DESC LIMIT 50`, [round.id],
+    );
+    const crashed = round.status === 'crashed';
+    const view: CrashRoundView = {
+      id: round.id, index: round.round_index, status: round.status, bettingEndsAt: round.betting_ends_at.toISOString(),
+      startedAt: round.started_at?.toISOString() ?? null, crashedAt: round.crashed_at?.toISOString() ?? null,
+      multiplier: round.status === 'running' ? this.multiplierAt(round, Math.min(now, this.crashAtMs(round))) : crashed ? Number(round.crash_point) : 1,
+      crashPoint: crashed ? Number(round.crash_point) : null, seed: crashed ? round.revealed_seed : null,
+    };
+    return {
+      serverTime: now, round: view,
+      bets: rows.map((b) => ({
+        id: b.id, player: maskName(b.username), displayCode: b.display, decimals: b.decimals, stake: b.stake, payout: b.payout,
+        status: b.status, cashedOutAt: b.status === 'settled' && BigInt(b.payout) > 0n ? Number(b.multiplier) : null,
+      })),
+    };
+  }
+
+  async state(userId?: string) {
+    const room = await this.room();
+    const chain = await this.db.one<{ commitment: string; salt: string }>('SELECT commitment, salt FROM crash_chain ORDER BY created_at DESC LIMIT 1');
     const history = await this.db.query<{ round_index: number; crash_point: string; revealed_seed: string; id: string }>(
       "SELECT id, round_index, crash_point::text, revealed_seed FROM crash_round WHERE status = 'crashed' ORDER BY crashed_at DESC LIMIT 20",
     );
-    const bets = round ? await this.db.query<{ user_id: string; username: string | null; stake: string; payout: string; status: string; currency: string; display: string; decimals: number; multiplier: string | null }>(
-      `SELECT r.user_id, u.username, r.stake::text, r.payout::text, r.status, r.currency_code AS currency, c.display_code AS display, c.decimals, r.multiplier::text
-         FROM game_round r JOIN app_user u ON u.id = r.user_id JOIN currency c ON c.code = r.currency_code
-        WHERE r.crash_round_id = $1 ORDER BY r.stake DESC LIMIT 50`, [round.id],
-    ) : [];
-    const crashed = round?.status === 'crashed';
-    const mine = userId ? bets.find((b) => b.user_id === userId) : undefined;
-    const myRow = userId && round ? await this.db.one<RoundRow>('SELECT * FROM game_round WHERE crash_round_id = $1 AND user_id = $2', [round.id, userId]) : undefined;
+    const mine = userId && room.round ? await this.db.one<RoundRow>('SELECT * FROM game_round WHERE crash_round_id = $1 AND user_id = $2', [room.round.id, userId]) : undefined;
     return {
-      serverTime: now,
-      round: round ? {
-        id: round.id, index: round.round_index, status: round.status, bettingEndsAt: round.betting_ends_at, startedAt: round.started_at,
-        multiplier: round.status === 'running' ? this.multiplierAt(round, Math.min(now, this.crashAtMs(round))) : crashed ? Number(round.crash_point) : 1,
-        crashPoint: crashed ? Number(round.crash_point) : null, seed: crashed ? round.revealed_seed : null, crashedAt: round.crashed_at,
-      } : null,
-      bets: bets.map((b) => ({
-        player: b.username ?? 'Hidden', currency: b.currency, displayCode: b.display, decimals: b.decimals, stake: b.stake,
-        status: b.status, cashedOutAt: b.status === 'settled' && BigInt(b.payout) > 0n ? Number(b.multiplier) : null, mine: b.user_id === userId,
-      })),
-      myBet: mine && myRow ? this.engine.view(myRow) : null,
+      ...room,
+      myBet: mine ? this.engine.view(mine) : null,
       history: history.map((h) => ({ id: h.id, index: h.round_index, crashPoint: Number(h.crash_point), seed: h.revealed_seed })),
-      chain: chain ? { commitment: chain.commitment, salt: chain.salt } : null,
+      chain: chain ?? null,
     };
   }
 }

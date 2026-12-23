@@ -27,14 +27,14 @@ export function DiceGame() {
     <GamePage bet={bet} title="Dice" blurb="Pick a target from 2 to 98 and roll over or under it. The roll is a number from 0.00 to 100.00."
       controls={
         <div className="flex flex-col gap-4">
-          <StakeInputs bet={bet} disabled={bet.busy} />
+          <StakeInputs auto="full" bet={bet} disabled={bet.busy} />
           <Segmented label="Roll" value={direction} onChange={setDirection} options={[{ value: 'under', label: 'Under' }, { value: 'over', label: 'Over' }]} />
           <div className="grid grid-cols-2 gap-3 rounded-input bg-canvas/50 p-3 text-sm font-semibold">
-            <div><div className="text-xs text-ink-3">Win chance</div><div className="font-mono">{chance.toFixed(2)}%</div></div>
-            <div><div className="text-xs text-ink-3">Payout</div><div className="font-mono">{mult.toFixed(2)}×</div></div>
+            <div><div className="text-xs text-ink-3">Win chance</div><div className="tabular">{chance.toFixed(2)}%</div></div>
+            <div><div className="text-xs text-ink-3">Payout</div><div className="tabular">{mult.toFixed(2)}×</div></div>
           </div>
           <BetError error={bet.error} />
-          <PlaceButton bet={bet} label="Roll dice" onClick={play} />
+          <PlaceButton bet={bet} label="Roll dice" settled={!last || done} onClick={play} />
         </div>
       }>
       <Art name="dice" eager className="absolute left-1/2 top-0 -z-10 size-72 -translate-x-1/2 opacity-25 md:size-[380px]" />

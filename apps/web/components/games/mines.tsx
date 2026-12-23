@@ -54,7 +54,7 @@ export function MinesGame() {
         <div className="flex flex-col gap-4">
           <StakeInputs bet={bet} disabled={bet.busy || active} />
           <label className="flex flex-col gap-1.5 text-xs font-medium text-ink-2">Mines
-            <select value={mines} disabled={active} onChange={(e) => setMines(Number(e.target.value))} className="h-12 rounded-input border border-subtle bg-canvas/70 px-3 text-sm font-semibold text-ink disabled:opacity-60">
+            <select value={mines} disabled={active} onChange={(e) => setMines(Number(e.target.value))} className="field h-12 font-semibold disabled:opacity-60">
               {Array.from({ length: 24 }, (_, i) => i + 1).map((m) => <option key={m} value={m}>{m}</option>)}
             </select>
           </label>

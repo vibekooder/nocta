@@ -9,7 +9,7 @@ import { loadEnv } from '../src/config/env.js';
 import { TEST_DATABASE_URL } from './db-url.js';
 
 const env = loadEnv({
-  PLATFORM_MODE: 'sandbox',
+  PLATFORM_MODE: 'sandbox', COMPETE_TICK_MS: '0',
   DATABASE_URL: TEST_DATABASE_URL,
   CRASH_TICK_MS: '0',
   BONUS_SWEEP_MS: '0',

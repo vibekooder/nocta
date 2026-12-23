@@ -40,7 +40,7 @@ export function KenoGame() {
     <GamePage bet={bet} title="Keno" blurb="Pick 1 to 10 numbers from 40. Ten are drawn, and the more of yours come up, the more you win."
       controls={
         <div className="flex flex-col gap-4">
-          <StakeInputs bet={bet} disabled={locked} />
+          <StakeInputs auto="full" bet={bet} disabled={locked} />
           <Segmented label="Risk" value={risk} disabled={locked} onChange={(r) => { setRisk(r); setLast(null); }} options={[{ value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' }]} />
           <div className="grid grid-cols-2 gap-2">
             <Button type="button" variant="secondary" disabled={locked} onClick={random}>Pick 10 for me</Button>
@@ -48,7 +48,7 @@ export function KenoGame() {
           </div>
           <BetError error={bet.error} />
           {/* On a phone the button sits right under the board. */}
-          <div className="max-lg:order-first"><PlaceButton bet={bet} label={picks.length ? 'Draw' : 'Pick a number first'} disabled={!picks.length || locked} onClick={play} /></div>
+          <div className="max-lg:order-first"><PlaceButton bet={bet} label={picks.length ? 'Draw' : 'Pick a number first'} disabled={!picks.length || locked} settled={!locked} onClick={play} /></div>
         </div>
       }>
       <div className="mx-auto grid w-full max-w-[640px] grid-cols-8 gap-1.5 md:gap-2">

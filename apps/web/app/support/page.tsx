@@ -33,14 +33,14 @@ function NewTicket({ onCancel }: { onCancel?: () => void }) {
 
   return (
     <Card className="mt-6 p-5">
-      <h2 className="font-medium">New ticket</h2>
+      <h2 className="card-title">New ticket</h2>
       <form onSubmit={submit} noValidate className="mt-4 grid gap-4">
         <div className="grid gap-4 sm:grid-cols-[1fr_220px]">
           <Input label="Subject" value={form.subject} maxLength={120} onChange={(e) => setForm({ ...form, subject: e.target.value })} error={errors.subject} />
           <div className="flex flex-col gap-1.5">
             <label htmlFor="category" className="text-xs font-medium text-ink-2">Topic</label>
             <select id="category" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}
-              className="h-10 rounded-input border border-subtle bg-overlay px-3 text-sm text-ink">
+              className="field">
               {SUPPORT_CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}
             </select>
           </div>
@@ -49,7 +49,7 @@ function NewTicket({ onCancel }: { onCancel?: () => void }) {
           <label htmlFor="body" className="text-xs font-medium text-ink-2">What happened?</label>
           <textarea id="body" rows={6} maxLength={4000} value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })}
             aria-invalid={errors.body ? true : undefined}
-            className={`rounded-input border bg-overlay px-3 py-2 text-sm text-ink outline-none focus:border-accent ${errors.body ? 'border-negative/60' : 'border-subtle'}`} />
+            className="field-area" />
           {errors.body ? <p className="text-xs text-negative">{errors.body}</p> : <p className="text-xs text-ink-3">Never share your password or 2FA codes. Staff will never ask for them.</p>}
         </div>
         {formError && <p className="text-sm text-negative" role="alert">{formError}</p>}
@@ -75,7 +75,7 @@ function Tickets() {
     <div className="mx-auto max-w-3xl">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-bold uppercase tracking-tight">Support</h1>
+          <h1 className="page-title">Support</h1>
           <p className="mt-1 text-sm text-ink-2">Your conversations with Raika support. Check the <Link href="/help" className="text-accent hover:underline">help centre</Link> first for quick answers.</p>
         </div>
         {tickets && tickets.length > 0 && !composing && <Button onClick={() => setComposing(true)}>New ticket</Button>}

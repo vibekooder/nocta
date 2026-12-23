@@ -10,7 +10,7 @@ import { TEST_DATABASE_URL } from './db-url.js';
 // A public sandbox: every request reaches the API through the local web proxy, so "local only"
 // means nothing. SANDBOX_TOOLS=account scopes the tools to the signed-in player.
 const env = loadEnv({
-  PLATFORM_MODE: 'sandbox',
+  PLATFORM_MODE: 'sandbox', COMPETE_TICK_MS: '0',
   DATABASE_URL: TEST_DATABASE_URL,
   CRASH_TICK_MS: '0',
   BONUS_SWEEP_MS: '0',
