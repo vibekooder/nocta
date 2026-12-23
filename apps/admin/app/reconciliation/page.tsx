@@ -18,6 +18,11 @@ const CHECKS: [string, string][] = [
   ['no_negative_balance', 'No player or house account is below zero where that is not allowed'],
   ['currency_sums_to_zero', 'All balances of a currency sum to zero (nothing created or lost)'],
   ['locked_matches_open_withdrawals', 'Locked funds equal open withdrawals plus fees, per player'],
+  ['withdrawal_matches_payout', 'Every withdrawal closed on a test network has one payout with the same result'],
+  ['payout_not_stuck', 'No payout has been under way for more than six hours'],
+  ['deposit_on_chain', 'Recent deposits exist on the chain with the same amount'],
+  ['withdrawal_on_chain', 'Recent withdrawals exist on the chain with the same amount and address'],
+  ['unknown_wallet_use', 'Nothing left the hot wallet that Raika did not record'],
   ['deposit_posted_once', 'Every credited deposit was posted exactly once'],
 ];
 
@@ -40,7 +45,7 @@ export default function Reconciliation() {
 
   return (
     <>
-      <PageHeader title="Ledger reconciliation" sub="Recomputes every balance from the append-only ledger and checks its invariants. Runs once a day on its own.">
+      <PageHeader title="Ledger reconciliation" sub="Recomputes every balance from the append-only ledger and compares it with the test network. Runs once a day on its own. A difference with the chain pauses withdrawals.">
         <Button loading={busy} onClick={runNow}>Run now</Button>
       </PageHeader>
       <Notice msg={msg} />

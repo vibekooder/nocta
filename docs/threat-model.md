@@ -38,7 +38,10 @@ Status: draft, 2026-12-19. Scope: the sandbox build. Reviewed again at the end o
 | E1 | Elevation | Support agent performs finance actions | RBAC with least privilege; four-eyes approval for large adjustments and withdrawals | RBAC tests (Phase 6), four-eyes tests (Phase 7) |
 | F1 | Fraud | Double spend through parallel requests | Row locks, `CHECK (balance >= 0)`, idempotency keys, daily ledger reconciliation | 100-way concurrency tests (`apps/api/test/hardening.test.ts`) |
 | F2 | Fraud | Bonus and affiliate abuse | Device and IP clustering, velocity rules, self-referral detection | Phase 5 tests |
-| F3 | Fraud | Withdrawal to attacker address after takeover | 2FA on withdrawal, 24 h cooldown on new addresses, risk scoring, manual review over threshold | Phase 3 tests |
+| F3 | Fraud | Withdrawal to attacker address after takeover | 2FA on withdrawal, manual review of first-time addresses, recent security changes and large amounts | Phase 3 tests, `apps/api/test/payments.test.ts` |
+| F4 | Fraud | Paying a withdrawal twice after a crash or lost reply | One payout per withdrawal, one per nonce, signed transaction stored before it is sent, coins stay locked while the outcome is unknown | `apps/api/test/payments.test.ts` |
+| F5 | Fraud | A compromised API drains the hot wallet | Separate signer process with its own limits and journal, Sepolia only, HMAC on every request | `apps/signer/test/signer.test.ts` |
+| F6 | Fraud | Hot-wallet key used outside Raika | Reconciliation compares the wallet's nonce with recorded payouts and pauses withdrawals | `apps/api/test/payments.test.ts` |
 
 ## Security testing plan
 

@@ -37,7 +37,7 @@ export default function Jurisdictions() {
 
   return (
     <>
-      <PageHeader title="Jurisdictions" sub="Country rules. A blocked country cannot sign up; existing players there can no longer deposit or play, but can still withdraw. Countries not listed are allowed with the defaults (18+, KYC tier 1 to withdraw)." />
+      <PageHeader title="Jurisdictions" sub="Country rules. A blocked country cannot sign up; existing players there can no longer deposit or play, but can still withdraw. Countries not listed can sign up and play with sandbox funds (18+, KYC tier 1 to withdraw), but cannot deposit from outside. A deposit that arrives anyway is held for staff." />
       <Notice msg={msg} />
       {editable && (
         <Card className="mb-6 p-5">

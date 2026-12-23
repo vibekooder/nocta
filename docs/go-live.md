@@ -1,13 +1,13 @@
 # Phase 8: go-live readiness
 
-Date: 2026-12-21. This build still has **no real-money code path**. Phase 8 builds what a real-money launch needs around the money, and records the outside approvals that must come first. Turning real money on is a separate, reviewed release, not a setting.
+Date: 2026-12-21. This build still has **no real-money code path** (checked again 2026-12-23). Phase 8 builds what a real-money launch needs around the money, and records the outside approvals that must come first. Turning real money on is a separate, reviewed release, not a setting.
 
 ## Why nothing here can switch real money on
 
 - `PLATFORM_MODE` accepts only `sandbox`. The API refuses to start with any other value (test: `sandbox-only guarantee` in `apps/api/test/compliance.test.ts`).
 - The `network` table rejects rows that are not testnets (`is_testnet` CHECK). Mainnet RPC URLs are refused at start-up, and the Sepolia watcher refuses a node that answers any chain id other than 11155111.
-- The server holds no private keys. Sepolia support is watch-only (an extended public key), so the platform cannot send coins on any real chain.
-- Withdrawals exist only on the simulated chain (`currency_network.withdrawals_enabled`).
+- The API holds no private keys. A separate signer (`apps/signer`) holds one **testnet** key and can sign only for Sepolia.
+- `PLATFORM_MODE=real` stops the API with a list of what is missing. The list always includes that this build has no mainnet payments, licence notice or real identity checks, so settings alone cannot unlock it (`apps/api/src/config/real-money.ts`).
 
 ## What Phase 8 adds
 
@@ -27,11 +27,11 @@ Date: 2026-12-21. This build still has **no real-money code path**. Phase 8 buil
 4. When a deposit has 12 confirmations, the watcher checks the transaction receipt. It credits the deposit only if the receipt succeeded and sits in the same block that was recorded. Otherwise the deposit is marked `dropped`; if the transaction is mined again later, the rescan brings it back.
 5. The credit is one ledger posting from the `chain_clearing` house account, so reconciliation covers it. The database allows each chain output to be credited once.
 
-The funds in the deposit addresses stay in the wallet that owns the xpub. Sweeping and withdrawals need custody (the `custody` gate) and are not built.
+Test USDC, held deposits and Sepolia withdrawals were added later; `docs/payments.md` describes them. The funds in the deposit addresses stay in the wallet that owns the xpub. Sweeping is not built.
 
-Not covered yet: ERC-20 tokens (USDT/USDC on Sepolia), Bitcoin signet and Solana devnet. They follow the same pattern with their own scanners.
+Not covered yet: Bitcoin signet and Solana devnet.
 
-Tests: `apps/api/test/sepolia.test.ts` runs the watcher against an in-memory chain: address derivation against the standard test vector, 12-confirmation credit, no double credit under concurrent polls, a reorged transaction dropped, dust ignored, no faucet or withdrawals on Sepolia, blocked jurisdictions, wrong chain id refused, and the ledger reconciles afterwards.
+Tests: `apps/api/test/sepolia.test.ts` runs the watcher against an in-memory chain: address derivation against the standard test vector, 12-confirmation credit, no double credit under concurrent polls, a reorged transaction dropped, dust ignored, no faucet on Sepolia, blocked jurisdictions, wrong chain id refused, and the ledger reconciles afterwards.
 
 ## The gates
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { RaikaLogo, cn } from '@nocta/ui';
-import { BadgeCheck, CheckCheck, Coins, FileSpreadsheet, Flag, Globe, Scale, FileText, Gamepad2, Gift, Headset, LayoutDashboard, LogOut, MessageCircle, ScrollText, ShieldAlert, Trophy, Users, UserCog } from 'lucide-react';
+import { ArrowLeftRight, BadgeCheck, CheckCheck, Coins, FileSpreadsheet, Flag, Globe, Scale, FileText, Gamepad2, Gift, Headset, LayoutDashboard, LogOut, MessageCircle, ScrollText, ShieldAlert, Trophy, Users, UserCog } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
@@ -17,6 +17,7 @@ export const NAV = [
   { href: '/', label: 'Overview', icon: LayoutDashboard, perm: 'analytics.read' },
   { href: '/players', label: 'Players', icon: Users, perm: 'users.read' },
   { href: '/withdrawals', label: 'Withdrawals', icon: Coins, perm: 'finance.read' },
+  { href: '/payments', label: 'Payments', icon: ArrowLeftRight, perm: 'finance.read' },
   { href: '/approvals', label: 'Adjustment approvals', icon: CheckCheck, perm: 'ledger.adjust' },
   { href: '/reconciliation', label: 'Reconciliation', icon: Scale, perm: 'finance.read' },
   { href: '/risk', label: 'Risk flags', icon: ShieldAlert, perm: 'risk.manage' },
