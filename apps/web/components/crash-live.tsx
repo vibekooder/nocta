@@ -1,35 +1,20 @@
 'use client';
 
-import { crashMultiplierAt } from '@nocta/fair';
 import { cn } from '@nocta/ui';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
-import { api } from '@/lib/api';
+import { useEffect, useState } from 'react';
+import { crashMultiplier, useCrashRoom } from '@/lib/crash-room';
 import { Art, themeBackground } from './game-art';
-
-interface Live { serverTime: number; round: { status: 'betting' | 'running' | 'crashed'; bettingEndsAt: string; startedAt: string | null; crashPoint: number | null } | null }
 
 /** Lobby feature tile showing the shared Crash round as it happens. */
 export function CrashLive({ className }: { className?: string }) {
-  const [st, setSt] = useState<Live | null>(null);
+  const { room, now: clock } = useCrashRoom(false);
   const [now, setNow] = useState(0);
-  const offset = useRef(0);
+  useEffect(() => { const t = setInterval(() => setNow(clock()), 90); return () => clearInterval(t); }, [clock]);
 
-  useEffect(() => {
-    let alive = true;
-    const load = () => {
-      if (document.hidden) return;
-      api<Live>('/v1/games/crash/state').then((s) => { if (alive) { offset.current = s.serverTime - Date.now(); setSt(s); } }).catch(() => undefined);
-    };
-    load();
-    const poll = setInterval(load, 1500);
-    const tick = setInterval(() => setNow(Date.now() + offset.current), 90);
-    return () => { alive = false; clearInterval(poll); clearInterval(tick); };
-  }, []);
-
-  const r = st?.round;
+  const r = room?.round;
   const wait = r?.status === 'betting' ? Math.max(0, (Date.parse(r.bettingEndsAt) - now) / 1000) : 0;
-  const mult = r?.status === 'running' && r.startedAt ? crashMultiplierAt(now - Date.parse(r.startedAt)) : r?.status === 'crashed' ? r.crashPoint ?? 1 : 1;
+  const mult = crashMultiplier(r, now);
 
   return (
     <Link href="/casino/crash" style={{ background: themeBackground('crash') }}

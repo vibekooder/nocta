@@ -29,6 +29,7 @@ import { GamesService } from './games/games.service.js';
 import { ChatService } from './live/chat.service.js';
 import { FeedService } from './live/feed.service.js';
 import { ChatAdminController, ChatController, LiveController } from './live/live.controller.js';
+import { LiveBus } from './live/live-bus.service.js';
 import { LiveService } from './live/live.service.js';
 import { SeedsService } from './games/seeds.service.js';
 import { AffiliateService } from './rewards/affiliate.service.js';
@@ -74,6 +75,7 @@ export class AppModule {
         CrashService,
         FeedService,
         ChatService,
+        LiveBus,
         LiveService,
         RewardsService,
         BonusService,

@@ -206,7 +206,7 @@ export class GamesController {
 
   @Post('blackjack/:id/action') @HttpCode(200)
   bjAction(@Req() req: AuthedRequest, @Param('id', new ParseUUIDPipe()) id: string, @Body(new ZodPipe(BlackjackActionSchema)) b: In<typeof BlackjackActionSchema>) {
-    return this.games.blackjackAction(player(req), id, b.action);
+    return this.games.blackjackAction(player(req), id, b.action, b.step);
   }
 
   // ---------------- crash

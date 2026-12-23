@@ -1,4 +1,4 @@
-import { abyss, ember, storm, catwalk, kenoDraw, ladder, LADDER_GAMES, LADDER_LEVELS, ladderReveal, haul, poker, quick, QUICK_GAMES, temple, triple, ways, market, wheel, WHEEL_SEGMENTS, yarn, baccarat, blackjack, coinflip, crashPoint, diceRoll, drawCards, hashServerSeed, limboResult, minesLayout, plinko, pocketColor, roulettePocket, verifyChainLink } from '@nocta/fair';
+import { abyss, ember, storm, catwalk, kenoDraw, ladder, LADDER_GAMES, LADDER_LEVELS, ladderReveal, haul, poker, quick, QUICK_GAMES, temple, triple, ways, market, wheel, WHEEL_SEGMENTS, yarn, baccarat, blackjack, BLACKJACK_ACTIONS, coinflip, crashPoint, diceRoll, drawCards, hashServerSeed, limboResult, minesLayout, plinko, pocketColor, roulettePocket, verifyChainLink } from '@nocta/fair';
 import { BadRequestException, Body, Controller, HttpCode, Post } from '@nestjs/common';
 import { ApiBody, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
@@ -29,7 +29,7 @@ export const VerifySchema = z.discriminatedUnion('game', [
   z.object({ game: z.enum(LADDER_GAMES), level: z.enum(LADDER_LEVELS).default('medium'), actions: z.array(z.string().max(8)).max(60).default([]), ...seed }),
   z.object({ game: z.literal('cards'), count: z.number().int().min(1).max(52), ...seed }),
   z.object({ game: z.literal('baccarat'), ...seed }),
-  z.object({ game: z.literal('blackjack'), actions: z.array(z.enum(['hit', 'stand', 'double'])).max(20).default([]), ...seed }),
+  z.object({ game: z.literal('blackjack'), actions: z.array(z.enum(BLACKJACK_ACTIONS)).max(40).default([]), rules: z.union([z.literal(1), z.literal(2)]).default(2), ...seed }),
   z.object({
     game: z.literal('crash'),
     roundSeed: z.string().regex(/^[0-9a-f]{64}$/i, '64 hex characters').transform((s) => s.toLowerCase()),
@@ -80,7 +80,7 @@ export class FairController {
       case 'cards': return { game: body.game, serverSeedHash, cards: drawCards(input, body.count) };
       case 'baccarat': { const r = baccarat(input, 'player'); return { game: body.game, serverSeedHash, player: r.player, banker: r.banker, playerTotal: r.playerTotal, bankerTotal: r.bankerTotal, winner: r.winner }; }
       case 'blackjack': {
-        try { const r = blackjack(input, body.actions); return { game: body.game, serverSeedHash, ...r }; }
+        try { const r = blackjack(input, body.actions, body.rules); return { game: body.game, serverSeedHash, ...r }; }
         catch (e) { throw new BadRequestException((e as Error).message); }
       }
     }

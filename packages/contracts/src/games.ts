@@ -27,7 +27,8 @@ export const RouletteBetSchema = z.object({ currency, bets: z.array(RouletteBetI
 export const MinesStartSchema = z.object({ ...stake, mines: z.number().int().min(1).max(24) });
 export const MinesRevealSchema = z.object({ tile: z.number().int().min(0).max(24) });
 export const BlackjackStartSchema = z.object(stake);
-export const BlackjackActionSchema = z.object({ action: z.enum(['hit', 'stand', 'double']) });
+// `step` is the number of actions already taken, so a double click cannot act twice.
+export const BlackjackActionSchema = z.object({ action: z.enum(['hit', 'stand', 'double', 'split', 'insure', 'decline']), step: z.number().int().min(0).max(60).optional() });
 export const CrashBetSchema = z.object({ ...stake, autoCashout: z.number().min(1.01).max(1_000_000).optional() });
 
 const buyable = z.object({ ...stake, buy: z.boolean().default(false) });

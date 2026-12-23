@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { HOUSE_CATS, type ChatMessage, type FeedRow, type LiveSnapshot } from '@nocta/contracts';
+import { HOUSE_CATS, type ChatMessage, type CrashEvent, type FeedRow, type LiveSnapshot } from '@nocta/contracts';
 import { Secret, TOTP } from 'otpauth';
 import type { AddressInfo } from 'node:net';
 import pg from 'pg';
@@ -8,6 +8,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/bootstrap.js';
 import { loadEnv } from '../src/config/env.js';
+import { CrashService } from '../src/games/crash.service.js';
 import { botRound } from '../src/live/bots.js';
 import { conversation, replyTo } from '../src/live/cats.js';
 import { FeedService } from '../src/live/feed.service.js';
@@ -18,7 +19,7 @@ import { TEST_DATABASE_URL } from './db-url.js';
 
 const base = {
   PLATFORM_MODE: 'sandbox', DATABASE_URL: TEST_DATABASE_URL, CRASH_TICK_MS: '0', BONUS_SWEEP_MS: '0', LIVE_TICK_MS: '0', SIM_BLOCK_MS: '0',
-  REDIS_URL: process.env.REDIS_URL ?? 'redis://localhost:6379', RATE_LIMIT_PER_MINUTE: '100000', APP_ENCRYPTION_KEY: 'cd'.repeat(32),
+  REDIS_URL: process.env.REDIS_URL ?? 'redis://localhost:6379', RATE_LIMIT_PER_MINUTE: '100000', APP_ENCRYPTION_KEY: 'ef'.repeat(32), // the same key as games.test.ts, which may have started the Crash chain
 };
 const db = new pg.Pool({ connectionString: TEST_DATABASE_URL });
 let app: NestExpressApplication;
@@ -263,5 +264,37 @@ describe('live chat', () => {
     await say(u.agent, 'sorry').expect(201);
     const audit = await db.query('SELECT action FROM audit_log WHERE actor_user_id = $1 ORDER BY id', [mod.id]);
     expect(audit.rows.map((r) => r.action)).toEqual(expect.arrayContaining(['chat.delete', 'chat.mute', 'chat.unmute']));
+  });
+});
+
+describe('crash room stream', () => {
+  it('sends every change of the room, and the crash point and seed only once it has crashed', async () => {
+    const crash = app.get(CrashService);
+    let now = Date.now();
+    crash.clock = () => now;
+    const next = async (ms: number) => { now += ms; await crash.tick(); };
+    for (let i = 0; i < 4; i++) await next(3_600_000); // ends whatever round another test left open
+    const s = await listen();
+    await s.waitFor('hello');
+    const u = await user('crasher');
+    await u.agent.post('/v1/wallet/sandbox-deposit').set('x-nocta-csrf', '1').set('idempotency-key', `lv-${run}-${n++}`).send({ currency: 'USDT', network: 'simulated', amount: '50' }).expect(201);
+    for (let i = 0; i < 3; i++) await app.get(ChainSimulatorService).tick();
+    let state = (await u.agent.get('/v1/games/crash/me').expect(200)).body;
+    while (state.round.status !== 'betting') { await next(3_600_000); state = (await u.agent.get('/v1/games/crash/me').expect(200)).body; }
+    now = Date.parse(state.round.bettingEndsAt) - 1000;
+    const bet = (await u.agent.post('/v1/games/crash/bet').set('x-nocta-csrf', '1').set('idempotency-key', `lv-${run}-${n++}`).send({ currency: 'USDT', amount: '2' }).expect(201)).body;
+    const placed = await s.waitFor<CrashEvent>('crash', (e) => e.bets.some((b) => b.id === bet.id));
+    expect(placed.round).toMatchObject({ status: 'betting', crashPoint: null, seed: null });
+    expect(placed.bets.find((b) => b.id === bet.id)!.player).toBe(`${u.username!.slice(0, 2)}•••`);
+    await next(1001);
+    expect((await s.waitFor<CrashEvent>('crash', (e) => e.round.id === placed.round.id && e.round.status === 'running')).round.seed).toBeNull();
+    await next(3_600_000);
+    const over = await s.waitFor<CrashEvent>('crash', (e) => e.round.id === placed.round.id && e.round.status === 'crashed');
+    expect(over.round.crashPoint).toBeGreaterThanOrEqual(1);
+    expect(over.round.seed).toMatch(/^[0-9a-f]{64}$/);
+    expect(over.bets.find((b) => b.id === bet.id)).toMatchObject({ status: 'settled', payout: '0', cashedOutAt: null });
+    s.close();
+    // The clock ran ahead; put the rounds back in the past for tests in other files.
+    await db.query("UPDATE crash_round SET crashed_at = now() - interval '1 minute' WHERE crashed_at > now()");
   });
 });

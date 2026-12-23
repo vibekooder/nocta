@@ -11,6 +11,7 @@ import { botRound } from './bots.js';
 import { conversation, replyTo } from './cats.js';
 import { ChatService } from './chat.service.js';
 import { FeedService } from './feed.service.js';
+import { LiveBus, type LiveEvent } from './live-bus.service.js';
 
 const MAX_STREAMS = 2000;
 const MAX_STREAMS_PER_IP = 20;
@@ -30,7 +31,6 @@ const PUZZLE_OPEN_S = 3 * 60;
 const PUZZLE_WORDS = ['plinko', 'roulette', 'blackjack', 'baccarat', 'coinflip', 'towers', 'lantern', 'whiskers', 'multiplier', 'jackpot', 'tabby', 'diamond'];
 
 interface Client { res: Response; ip: string; key: string }
-type LiveEvent = { type: 'bet'; data: FeedRow } | { type: 'chat'; data: ChatMessage } | { type: 'chat-remove'; data: { id: number } };
 
 /**
  * One server-sent event stream per open page, carrying bets, chat, totals and the online count.
@@ -55,10 +55,10 @@ export class LiveService implements OnModuleInit, OnModuleDestroy {
     private readonly redis: RedisService,
     private readonly feed: FeedService,
     private readonly chat: ChatService,
+    private readonly bus: LiveBus,
     @Inject(ENV) private readonly env: Env,
   ) {
-    // Several databases can share one Redis (tests next to dev), so keys carry the database name.
-    this.prefix = `live:${new URL(env.DATABASE_URL).pathname.slice(1)}:`;
+    this.prefix = bus.prefix;
   }
 
   async onModuleInit() {
@@ -125,7 +125,7 @@ export class LiveService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private publish(e: LiveEvent) { return this.redis.client.publish(`${this.prefix}events`, JSON.stringify(e)); }
+  private publish(e: LiveEvent) { return this.bus.publish(e); }
 
   // ------------------------------------------------------------ presence
   /** People online: distinct address and browser pairs with a page open in the last PRESENCE_MS. */

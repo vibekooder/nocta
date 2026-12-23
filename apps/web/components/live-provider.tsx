@@ -1,9 +1,11 @@
 'use client';
 
-import type { ChatMessage, FeedRow, LiveSnapshot, LiveTotals } from '@nocta/contracts';
+import type { ChatMessage, CrashEvent, FeedRow, LiveSnapshot, LiveTotals } from '@nocta/contracts';
 import { RaikaMark, cn } from '@nocta/ui';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
+/** Crash room changes go to the page as a window event, so only a page that shows the room renders again. */
+export const CRASH_EVENT = 'raika:crash';
 /** Kept separately for players and bots, so bot rows never push player bets out of the list. */
 const KEEP_BETS = 30;
 const KEEP_CHAT = 150;
@@ -63,6 +65,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       on<ChatMessage>('chat', addMessage);
       on<{ id: number }>('chat-remove', ({ id }) => setChat((c) => c?.filter((m) => m.id !== id) ?? null));
       on<{ totals: LiveTotals; online: number }>('pulse', setPulse);
+      on<CrashEvent>('crash', (e) => window.dispatchEvent(new CustomEvent(CRASH_EVENT, { detail: e })));
       source.onerror = () => {
         stop();
         failures += 1;

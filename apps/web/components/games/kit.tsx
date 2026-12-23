@@ -338,7 +338,7 @@ export function PlaceButton({ bet, label = 'Place bet', disabled, onClick, settl
   return (
     <div ref={spot} className="flex scroll-mb-[calc(76px+env(safe-area-inset-bottom))] flex-col gap-2 max-lg:order-first">
       {below && !auto.run && (
-        <div className="fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom))] z-20 flex items-center gap-3 bg-gradient-to-t from-canvas via-canvas/85 to-transparent px-4 pb-3 pt-6 md:hidden">
+        <div className="fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom))] z-20 flex items-center gap-3 border-t border-white/8 bg-canvas px-4 py-2 md:hidden">
           <span className="min-w-16 text-xs leading-tight text-ink-2">Bet<b className="block text-sm tabular text-ink">{bet.amount || '–'} {bet.limit?.displayCode}</b></span>
           <Button type="button" size="lg" loading={bet.busy} disabled={blocked} onClick={press} className="h-13 flex-1 text-base">{isAuto ? 'Start auto' : label}</Button>
         </div>

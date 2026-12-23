@@ -45,26 +45,37 @@ export function roulette(input: SeedInput, bets: RouletteBet[]) {
 }
 
 // ---------- Blackjack ----------
-// Infinite deck, dealer stands on soft 17, blackjack pays 3:2, double on the first two cards,
-// no split or insurance. Cards come from the seed stream in deal order: player, dealer, player,
-// dealer (hole card), then each card drawn by an action, then the dealer's draws.
-export type BlackjackAction = 'hit' | 'stand' | 'double';
+// Infinite deck, dealer stands on all 17s, blackjack pays 3:2, double on the first two cards of a hand
+// (also after a split). A pair of equal value can be split once; split aces take one card each, and 21 on a
+// split hand is not a blackjack. Insurance costs half the bet and pays 2:1. Cards come from the seed stream
+// in deal order: player, dealer, player, dealer (hole card), then one card for each hand of a split, then
+// each card drawn by an action, then the dealer's draws.
+export const BLACKJACK_ACTIONS = ['hit', 'stand', 'double', 'split', 'insure', 'decline'] as const;
+export type BlackjackAction = (typeof BLACKJACK_ACTIONS)[number];
 export type BlackjackResult = 'blackjack' | 'win' | 'push' | 'lose';
+/** Rules 1 had no split and no insurance. Rounds played under it must keep replaying as they were. */
+export type BlackjackRules = 1 | 2;
+export interface BlackjackHand { cards: Card[]; total: number; soft: boolean; doubled: boolean; result: BlackjackResult | null }
 export interface BlackjackState {
-  player: Card[];
+  hands: BlackjackHand[];
+  /** Hand the next action applies to. */
+  turn: number;
   dealer: Card[];
-  playerTotal: number;
-  playerSoft: boolean;
   dealerTotal: number;
-  doubled: boolean;
+  insured: boolean;
   status: 'active' | 'settled';
+  /** Whole round: blackjack, or whether the hands together returned more, the same or less than they cost. Insurance is left out. */
   result: BlackjackResult | null;
-  /** Total returned per unit of the *total* stake (the doubled stake when doubled). */
-  payoutFactor: number;
+  /** Bets placed on the hands, in units of the first bet: 1, plus 1 for a split and for each double. */
+  staked: number;
+  /** Returned by the hands, in the same units. */
+  returned: number;
+  /** Returned per unit of insurance: 3 when the dealer has blackjack, otherwise 0. */
+  insuranceReturn: number;
   allowed: BlackjackAction[];
 }
 
-const STREAM = 52; // far more cards than any hand without splits can use
+const STREAM = 52; // far more cards than two hands and the dealer can use
 
 function cardValue(c: Card): number {
   if (c.rank === 'A') return 11;
@@ -80,62 +91,87 @@ export function handTotal(cards: Card[]): { total: number; soft: boolean } {
 }
 
 const isBlackjack = (cards: Card[]) => cards.length === 2 && handTotal(cards).total === 21;
+const RETURNS: Record<BlackjackResult, number> = { blackjack: 2.5, win: 2, push: 1, lose: 0 };
 
-export function blackjack(input: SeedInput, actions: BlackjackAction[]): BlackjackState {
+export function blackjack(input: SeedInput, actions: readonly BlackjackAction[], rules: BlackjackRules = 2): BlackjackState {
   const deck = drawCards(input, STREAM);
   let next = 4;
-  const player = [deck[0]!, deck[2]!];
   const dealer = [deck[1]!, deck[3]!];
-  let doubled = false;
-  let done = false;
+  const hands = [{ cards: [deck[0]!, deck[2]!], doubled: false, done: false }];
+  let turn = 0;
+  let insured = false;
 
-  const settle = (result: BlackjackResult, factor: number): BlackjackState => {
-    const p = handTotal(player);
+  const state = (results: BlackjackResult[] | null, allowed: BlackjackAction[]): BlackjackState => {
+    const staked = hands.reduce((n, h) => n + (h.doubled ? 2 : 1), 0);
+    const returned = results ? hands.reduce((n, h, i) => n + RETURNS[results[i]!] * (h.doubled ? 2 : 1), 0) : 0;
+    const shown = results ? dealer : [dealer[0]!];
     return {
-      player, dealer, playerTotal: p.total, playerSoft: p.soft, dealerTotal: handTotal(dealer).total,
-      doubled, status: 'settled', result, payoutFactor: factor, allowed: [],
+      hands: hands.map((h, i) => ({ cards: h.cards, ...handTotal(h.cards), doubled: h.doubled, result: results?.[i] ?? null })),
+      turn, dealer: shown, dealerTotal: handTotal(shown).total, insured, staked, returned,
+      insuranceReturn: results && insured && isBlackjack(dealer) ? 3 : 0,
+      status: results ? 'settled' : 'active',
+      result: !results ? null : results[0] === 'blackjack' ? 'blackjack' : returned > staked ? 'win' : returned === staked ? 'push' : 'lose',
+      allowed,
     };
   };
+  const over = (at: number) => { if (at < actions.length) throw new RangeError(at === 0 ? 'the round ended on the deal' : `action ${at + 1} comes after the round ended`); };
 
-  if (isBlackjack(player) || isBlackjack(dealer)) {
-    if (actions.length > 0) throw new RangeError('the round ended on the deal');
-    if (isBlackjack(player) && isBlackjack(dealer)) return settle('push', 1);
-    return isBlackjack(player) ? settle('blackjack', 2.5) : settle('lose', 0);
+  let at = 0;
+  const natural = isBlackjack(hands[0]!.cards);
+  if (rules >= 2 && dealer[0]!.rank === 'A' && !natural) {
+    if (actions.length === 0) return state(null, ['insure', 'decline']);
+    if (actions[0] !== 'insure' && actions[0] !== 'decline') throw new RangeError('answer the insurance offer first');
+    insured = actions[0] === 'insure';
+    at = 1;
+  }
+  if (natural || isBlackjack(dealer)) {
+    over(at);
+    return state([!natural ? 'lose' : isBlackjack(dealer) ? 'push' : 'blackjack'], []);
   }
 
-  for (const [i, action] of actions.entries()) {
-    if (done) throw new RangeError(`action ${i + 1} comes after the hand ended`);
-    if (action === 'double') {
-      if (player.length !== 2) throw new RangeError('you can only double on your first two cards');
-      doubled = true;
-      player.push(deck[next++]!);
-      done = true;
-    } else if (action === 'hit') {
-      player.push(deck[next++]!);
-      if (handTotal(player).total >= 21) done = true;
-    } else if (action === 'stand') {
-      done = true;
-    } else {
-      throw new RangeError(`unknown action ${String(action)}`);
-    }
+  /** Closes hands that cannot take another card and moves on to the next open one. */
+  const advance = () => {
+    for (const h of hands) if (handTotal(h.cards).total >= 21) h.done = true;
+    while (turn < hands.length - 1 && hands[turn]!.done) turn++;
+  };
+  for (; at < actions.length; at++) {
+    const h = hands[turn]!;
+    if (h.done) throw new RangeError(`action ${at + 1} comes after the round ended`);
+    const action = actions[at]!;
+    if (action === 'hit') h.cards.push(deck[next++]!);
+    else if (action === 'stand') h.done = true;
+    else if (action === 'double') {
+      if (h.cards.length !== 2) throw new RangeError('you can only double on the first two cards of a hand');
+      h.doubled = true; h.done = true;
+      h.cards.push(deck[next++]!);
+    } else if (action === 'split') {
+      if (!canSplit(rules, hands, h.cards)) throw new RangeError('you can only split your first two cards, once, when they have the same value');
+      const aces = h.cards[0]!.rank === 'A';
+      hands.push({ cards: [h.cards.pop()!], doubled: false, done: aces });
+      h.cards.push(deck[next++]!);
+      hands[1]!.cards.push(deck[next++]!);
+      h.done = aces;
+    } else throw new RangeError(action === 'insure' || action === 'decline' ? 'insurance is not on offer' : `unknown action ${String(action)}`);
+    advance();
   }
 
-  const p = handTotal(player);
-  if (!done && p.total < 21) {
-    return {
-      player, dealer: [dealer[0]!], playerTotal: p.total, playerSoft: p.soft, dealerTotal: handTotal([dealer[0]!]).total,
-      doubled, status: 'active', result: null, payoutFactor: 0,
-      allowed: player.length === 2 ? ['hit', 'stand', 'double'] : ['hit', 'stand'],
-    };
+  const h = hands[turn]!;
+  if (!h.done) {
+    const first = h.cards.length === 2;
+    return state(null, ['hit', 'stand', ...(first ? ['double' as const] : []), ...(canSplit(rules, hands, h.cards) ? ['split' as const] : [])]);
   }
-  if (p.total > 21) return settle('lose', 0);
 
-  // Dealer draws to 17 and stands on soft 17.
-  while (handTotal(dealer).total < 17) dealer.push(deck[next++]!);
+  // Dealer draws to 17 and stands on soft 17, but only when a hand is still in play.
+  if (hands.some((x) => handTotal(x.cards).total <= 21)) while (handTotal(dealer).total < 17) dealer.push(deck[next++]!);
   const d = handTotal(dealer).total;
-  if (d > 21 || p.total > d) return settle('win', 2);
-  if (p.total === d) return settle('push', 1);
-  return settle('lose', 0);
+  return state(hands.map((x) => {
+    const p = handTotal(x.cards).total;
+    return p > 21 ? 'lose' : d > 21 || p > d ? 'win' : p === d ? 'push' : 'lose';
+  }), []);
+}
+
+function canSplit(rules: BlackjackRules, hands: readonly unknown[], cards: readonly Card[]) {
+  return rules >= 2 && hands.length === 1 && cards.length === 2 && cardValue(cards[0]!) === cardValue(cards[1]!);
 }
 
 // ---------- Baccarat (punto banco) ----------
