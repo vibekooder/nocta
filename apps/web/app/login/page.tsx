@@ -61,7 +61,7 @@ function LoginForm() {
           </>
         ) : (
           <Input label="Code" autoFocus inputMode="numeric" autoComplete="one-time-code" value={form.code}
-            onChange={(e) => setForm({ ...form, code: e.target.value })} error={errors.code} className="font-mono" />
+            onChange={(e) => setForm({ ...form, code: e.target.value })} error={errors.code} mono />
         )}
         <Button type="submit" size="lg" loading={busy}>{needsCode ? 'Verify and sign in' : 'Sign in'}</Button>
         {needsCode && <Button type="button" variant="ghost" onClick={() => { setNeedsCode(false); setForm({ ...form, code: '' }); }}>Back</Button>}

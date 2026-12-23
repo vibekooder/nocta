@@ -60,7 +60,7 @@ function Thread({ id }: { id: string }) {
         <form onSubmit={reply} noValidate className="flex flex-col gap-2">
           <label htmlFor="reply" className="text-xs font-medium text-ink-2">{t.status === 'closed' ? 'Reply to reopen this ticket' : 'Your reply'}</label>
           <textarea id="reply" rows={4} maxLength={4000} value={body} onChange={(e) => setBody(e.target.value)} aria-invalid={replyError ? true : undefined}
-            className={`rounded-input border bg-overlay px-3 py-2 text-sm text-ink outline-none focus:border-accent ${replyError ? 'border-negative/60' : 'border-subtle'}`} />
+            className="field-area" />
           {replyError && <p className="text-xs text-negative" role="alert">{replyError}</p>}
           <div><Button type="submit" loading={busy}>Send reply</Button></div>
         </form>

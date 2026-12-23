@@ -175,7 +175,7 @@ export function SlotControls({ bet, slot, onSpin, onBuy, price, bonus, buyLabel 
 export function PayTable({ title, heads, rows, children }: { title: string; heads: string[]; rows: { key: string; icon: ReactNode; name: string; pays: readonly number[] }[]; children: ReactNode }) {
   return (
     <section className="rounded-card bg-raised p-5">
-      <h2 className="font-display text-base font-extrabold tracking-[-0.02em]">{title}</h2>
+      <h2 className="card-title">{title}</h2>
       <div className="mt-3 grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <div className="overflow-x-auto">
           <table className="w-full text-sm tabular">

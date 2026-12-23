@@ -21,7 +21,7 @@ const MOVES: Partial<Record<Game, string>> = {
   poker: 'Cards you held, counted from 0 (e.g. 0,3)',
 };
 const EDGE = 0.01;
-const SELECT = 'h-10 rounded-input border border-subtle bg-overlay px-3 text-sm capitalize text-ink';
+const SELECT = 'field capitalize';
 const SUIT_SYMBOL = { spades: '♠', hearts: '♥', diamonds: '♦', clubs: '♣' } as const;
 
 function randomHex(bytes: number) {
@@ -221,12 +221,12 @@ export function Verifier() {
           {game === 'plinko' && (
             <div className="grid grid-cols-2 gap-3">
               <label className="flex flex-col gap-1.5 text-xs font-medium text-ink-2">Rows
-                <select value={rows} onChange={(e) => setRows(e.target.value)} className="h-10 rounded-input border border-subtle bg-overlay px-3 text-sm text-ink">
+                <select value={rows} onChange={(e) => setRows(e.target.value)} className="field">
                   {[8, 9, 10, 11, 12, 13, 14, 15, 16].map((r) => <option key={r}>{r}</option>)}
                 </select>
               </label>
               <label className="flex flex-col gap-1.5 text-xs font-medium text-ink-2">Risk
-                <select value={risk} onChange={(e) => setRisk(e.target.value as PlinkoRisk)} className="h-10 rounded-input border border-subtle bg-overlay px-3 text-sm capitalize text-ink">
+                <select value={risk} onChange={(e) => setRisk(e.target.value as PlinkoRisk)} className="field capitalize">
                   {['low', 'medium', 'high'].map((r) => <option key={r}>{r}</option>)}
                 </select>
               </label>
@@ -239,7 +239,7 @@ export function Verifier() {
       </Card>
 
       <Card className="p-5" aria-live="polite">
-        <h2 className="text-xs font-medium uppercase tracking-wide text-ink-3">Outcome</h2>
+        <h2 className="text-sm font-semibold text-ink-2">Outcome</h2>
         {!result ? (
           <p className="mt-6 text-sm text-ink-2">Enter a revealed server seed, your client seed and the nonce to recompute the outcome.</p>
         ) : (

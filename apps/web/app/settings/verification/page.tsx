@@ -38,7 +38,7 @@ function Verification({ me }: { me: Me }) {
     <div className="flex flex-col gap-4">
       <Card className="p-6">
         <div className="flex items-center justify-between">
-          <h2 className="font-medium">Identity verification</h2>
+          <h2 className="card-title">Identity verification</h2>
           <Badge tone={me.kycTier > 0 ? 'positive' : 'neutral'}>{me.kycTier > 0 ? `Level ${me.kycTier}` : 'Not verified'}</Badge>
         </div>
         <p className="mt-1 text-sm text-ink-2">
@@ -54,7 +54,7 @@ function Verification({ me }: { me: Me }) {
             <Input label="Full legal name" value={form.legalName} onChange={(e) => setForm({ ...form, legalName: e.target.value })} error={errors.legalName} />
             <div className="flex flex-col gap-1.5">
               <label htmlFor="doctype" className="text-xs font-medium text-ink-2">Document type</label>
-              <select id="doctype" value={form.documentType} onChange={(e) => setForm({ ...form, documentType: e.target.value })} className="h-10 rounded-input border border-subtle bg-overlay px-3 text-sm text-ink">
+              <select id="doctype" value={form.documentType} onChange={(e) => setForm({ ...form, documentType: e.target.value })} className="field">
                 <option value="passport">Passport</option><option value="id_card">National ID card</option><option value="driving_licence">Driving licence</option>
               </select>
             </div>
@@ -65,7 +65,7 @@ function Verification({ me }: { me: Me }) {
       </Card>
       {cases.length > 0 && (
         <Card className="p-6">
-          <h2 className="font-medium">History</h2>
+          <h2 className="card-title">History</h2>
           <ul className="mt-3 divide-y divide-subtle text-sm">
             {cases.map((c) => (
               <li key={c.id} className="flex justify-between py-2">
@@ -84,7 +84,7 @@ export default function VerificationPage() {
   return (
     <RequireAuth>{(me) => (
       <div className="mx-auto max-w-4xl">
-        <h1 className="mb-6 font-display text-3xl font-black tracking-[-0.04em]">Settings</h1>
+        <h1 className="mb-6 page-title">Settings</h1>
         <SettingsNav />
         <Verification me={me} />
       </div>

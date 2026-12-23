@@ -225,6 +225,17 @@ export class GameEngine {
     };
   }
 
+  /** A player's own totals in US dollar equivalents, overall and per game. */
+  async stats(userId: string) {
+    const games = await this.db.query<{ game: string; rounds: number; wageredUsd: number; netUsd: number; best: number }>(
+      `SELECT r.game_code AS game, count(*)::int AS rounds, sum(r.stake / power(10::numeric, c.decimals) * c.usd_rate)::float AS "wageredUsd",
+              sum((r.payout - r.stake) / power(10::numeric, c.decimals) * c.usd_rate)::float AS "netUsd", coalesce(max(r.multiplier), 0)::float AS best
+         FROM game_round r JOIN currency c ON c.code = r.currency_code WHERE r.user_id = $1 AND r.status = 'settled' GROUP BY r.game_code ORDER BY 2 DESC, 1`, [userId]);
+    const sum = (k: 'rounds' | 'wageredUsd' | 'netUsd') => games.reduce((s, g) => s + g[k], 0);
+    const best = games.reduce<{ game: string; multiplier: number } | null>((b, g) => (g.best > (b?.multiplier ?? 0) ? { game: g.game, multiplier: g.best } : b), null);
+    return { rounds: sum('rounds'), wageredUsd: sum('wageredUsd'), netUsd: sum('netUsd'), best, games };
+  }
+
   async history(userId: string, opts: { game?: string; before?: string; limit?: number }) {
     const rows = await this.db.query<RoundRow & { server_seed_hash: string | null; client_seed: string | null; revealed_seed: string | null; display_code: string; decimals: number }>(
       `SELECT r.*, s.server_seed_hash, s.client_seed, s.revealed_seed, c.display_code, c.decimals

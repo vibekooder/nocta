@@ -9,7 +9,7 @@ import { ChainSimulatorService } from '../src/wallet/chain-simulator.service.js'
 import { TEST_DATABASE_URL } from './db-url.js';
 
 const env = loadEnv({
-  PLATFORM_MODE: 'sandbox', DATABASE_URL: TEST_DATABASE_URL, CRASH_TICK_MS: '0', BONUS_SWEEP_MS: '0',
+  PLATFORM_MODE: 'sandbox', COMPETE_TICK_MS: '0', DATABASE_URL: TEST_DATABASE_URL, CRASH_TICK_MS: '0', BONUS_SWEEP_MS: '0',
   REDIS_URL: process.env.REDIS_URL ?? 'redis://localhost:6379', RATE_LIMIT_PER_MINUTE: '100000', APP_ENCRYPTION_KEY: 'ef'.repeat(32), SIM_BLOCK_MS: '0',
 });
 const db = new pg.Pool({ connectionString: env.DATABASE_URL });

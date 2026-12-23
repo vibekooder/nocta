@@ -236,6 +236,10 @@ export class GamesController {
     });
   }
 
+  @Get('stats')
+  @ApiOperation({ summary: 'Your settled rounds, wagered total, net result and best multiplier, overall and per game (US dollar equivalents).' })
+  stats(@Req() req: AuthedRequest) { return this.engine.stats(req.user.id); }
+
   @Get('seeds')
   @ApiOperation({ summary: 'Your active seed pair (server seed hash, client seed, next nonce) and revealed past pairs.' })
   async seedsGet(@Req() req: AuthedRequest) {

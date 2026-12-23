@@ -11,6 +11,8 @@ import { fmt, newIdempotencyKey } from '@/lib/wallet';
 import { useHotkeys, useHotkeysOn } from '@/lib/hotkeys';
 import { markPlayed } from '@/lib/my-games';
 import { SHELVES } from '@/lib/shelves';
+import { formatDate } from '@/lib/form';
+import { EmptyState } from '../empty-state';
 import { FavButton } from '../fav-button';
 import { Art, GameThumb, themeBackground, type ArtName } from '../game-art';
 import { GameRail } from '../game-rail';
@@ -291,7 +293,7 @@ export function StakeInputs({ bet, disabled, auto }: { bet: BetState; disabled?:
           {/* A phone shows only the code; the list that opens also carries the balances. */}
           <span className="pointer-events-none flex h-12 items-center gap-1.5 rounded-input border border-subtle bg-canvas/70 px-3 text-sm font-semibold text-ink lg:hidden" aria-hidden>{bet.limit?.displayCode ?? bet.currency}<ChevronDown size={14} className="text-ink-3" /></span>
           <select value={bet.currency} disabled={off} onChange={(e) => bet.setCurrency(e.target.value)}
-            className="h-12 rounded-input border border-subtle bg-canvas/70 px-3 text-sm font-semibold text-ink disabled:opacity-60 max-lg:absolute max-lg:inset-0 max-lg:size-full max-lg:opacity-0 max-lg:disabled:opacity-0">
+            className="field h-12 font-semibold disabled:opacity-60 max-lg:absolute max-lg:inset-0 max-lg:size-full max-lg:opacity-0 max-lg:disabled:opacity-0">
             {currencies.map((l) => {
               const c = bet.wallet?.currencies.find((x) => x.code === l.currency);
               return <option key={l.currency} value={l.currency}>{l.displayCode}{c ? ` · ${fmt(c.available, c.decimals)}` : ''}</option>;
@@ -372,53 +374,63 @@ function FairnessStrip({ refreshKey }: { refreshKey: number }) {
   );
 }
 
-export function RecentBets({ game, refreshKey }: { game?: string; refreshKey?: number }) {
+export function RecentBets({ game, refreshKey, title, paged }: { game?: string; refreshKey?: number; title?: string; paged?: boolean }) {
   const [rows, setRows] = useState<HistoryRound[] | null>(null);
+  const [more, setMore] = useState<'idle' | 'busy' | 'end'>('idle');
+  const load = useCallback((before?: string) => api<HistoryRound[]>(`/v1/games/history?${new URLSearchParams({ ...(game ? { game } : {}), ...(before ? { before } : {}) })}`), [game]);
   useEffect(() => {
-    api<HistoryRound[]>(`/v1/games/history?${game ? `game=${game}` : ''}`).then(setRows).catch(() => setRows([]));
-  }, [game, refreshKey]);
+    let live = true;
+    load().then((r) => { if (live) { setRows(r); setMore(r.length < PAGE ? 'end' : 'idle'); } }).catch(() => { if (live) setRows([]); });
+    return () => { live = false; };
+  }, [load, refreshKey]);
+  const next = () => {
+    const last = rows?.at(-1);
+    if (!last) return;
+    setMore('busy');
+    load(last.createdAt).then((r) => { setRows([...rows!, ...r]); setMore(r.length < PAGE ? 'end' : 'idle'); }).catch(() => setMore('idle'));
+  };
   return (
     <Card className="mt-4 p-5">
       <div className="flex items-center justify-between">
-        <h2 className="font-display text-base font-extrabold tracking-[-0.02em]">{game ? 'Your recent bets' : 'All bets'}</h2>
-        {game && <Link href="/bets" className="text-xs text-accent hover:underline">All bets</Link>}
+        <h2 className="card-title">{title ?? 'Your recent bets'}</h2>
+        {game && !paged && <Link href="/bets" className="text-xs text-accent hover:underline">All bets</Link>}
       </div>
       {!rows ? <div className="mt-4 h-10 animate-pulse rounded-input bg-overlay" /> : rows.length === 0 ? (
-        <p className="mt-3 text-sm text-ink-2">No bets yet.</p>
+        paged ? <EmptyState art="dice" title="No bets yet" action={<Link href="/casino" className={buttonClasses({ size: 'sm' })}>See the games</Link>}>Every round you play is kept here, with a way to check it.</EmptyState>
+          : <p className="mt-3 text-sm text-ink-2">No bets yet.</p>
       ) : (
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full min-w-[600px] text-sm">
-            <thead className="text-left text-xs text-ink-3">
-              <tr><th className="py-2 font-medium">Game</th><th className="font-medium">Bet</th><th className="font-medium">Multiplier</th><th className="font-medium">Result</th><th className="font-medium">Nonce</th><th className="text-right font-medium">Fairness</th></tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => {
-                const net = BigInt(r.payout) - BigInt(r.stake);
-                const href = verifyHref(r);
-                return (
-                  <tr key={r.id} className="border-t border-subtle">
-                    <td className="py-2.5"><span className="flex items-center gap-2.5 font-semibold "><GameThumb slug={r.game} className="size-7" />{GAMES.find((g) => g.slug === r.game)?.name ?? r.game}</span></td>
-                    <td className="font-mono tabular">{fmt(r.stake, r.decimals)} <span className="text-ink-3">{r.displayCode}</span></td>
-                    <td className="font-mono tabular">{r.status === 'active' ? '–' : `${(r.multiplier ?? 0).toFixed(2)}×`}</td>
-                    <td className={cn('font-mono tabular', r.status === 'active' ? 'text-ink-3' : net > 0n ? 'text-positive' : net < 0n ? 'text-negative' : 'text-ink-2')}>
-                      {r.status === 'active' ? 'In play' : `${net > 0n ? '+' : ''}${fmt(net, r.decimals)}`}
-                    </td>
-                    <td className="font-mono text-xs text-ink-3">{r.nonce ?? (r.game === 'crash' ? `#${String(r.params.roundIndex ?? '')}` : '–')}</td>
-                    <td className="text-right text-xs">
-                      {href ? <Link href={href} className="text-accent hover:underline">Verify</Link>
-                        : r.game === 'crash' ? <Link href="/casino/crash" className="text-ink-2 hover:text-ink">Round history</Link>
-                          : <span className="text-ink-3" title="Rotate your seed pair to reveal the server seed">After seed change</span>}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <ul className="mt-2 divide-y divide-subtle text-sm">
+          {rows.map((r) => {
+            const net = BigInt(r.payout) - BigInt(r.stake);
+            const href = verifyHref(r);
+            return (
+              <li key={r.id} className="grid grid-cols-[1fr_auto] items-center gap-x-4 py-2.5 md:grid-cols-[minmax(0,1.6fr)_1fr_0.6fr_1fr_120px]">
+                <span className="flex min-w-0 items-center gap-2.5 max-md:row-span-2">
+                  <GameThumb slug={r.game} className="size-9 md:size-8" />
+                  <span className="min-w-0"><span className="block truncate font-semibold">{GAMES.find((g) => g.slug === r.game)?.name ?? r.game}</span><span className="block text-xs text-ink-3">{formatDate(r.createdAt)}</span></span>
+                </span>
+                <span className="tabular max-md:hidden">{fmt(r.stake, r.decimals)} <span className="text-ink-3">{r.displayCode}</span></span>
+                <span className="text-ink-2 tabular max-md:hidden">{r.status === 'active' ? '' : `${(r.multiplier ?? 0).toFixed(2)}×`}</span>
+                <span className={cn('text-right font-semibold tabular md:text-left', r.status === 'active' ? 'text-ink-3' : net > 0n ? 'text-positive' : net < 0n ? 'text-ink-2' : 'text-ink-2')}>
+                  {r.status === 'active' ? 'In play' : `${net > 0n ? '+' : ''}${fmt(net, r.decimals)}`}
+                  <span className="font-normal text-ink-3 md:hidden"> {r.displayCode}{r.status === 'settled' && `, ${(r.multiplier ?? 0).toFixed(2)}×`}</span>
+                </span>
+                <span className="text-right text-xs">
+                  {href ? <Link href={href} className="font-semibold text-accent hover:underline">Verify</Link>
+                    : r.game === 'crash' ? <Link href="/casino/crash" className="text-ink-2 hover:text-ink">Round #{String(r.params.roundIndex ?? '')}</Link>
+                      : <Link href="/fairness" className="text-ink-3 hover:text-ink-2" title="Change your seeds to reveal the server seed of this round">After seed change</Link>}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
       )}
+      {paged && rows && rows.length > 0 && more !== 'end' && <Button variant="secondary" className="mt-4 w-full" loading={more === 'busy'} onClick={next}>Show more</Button>}
     </Card>
   );
 }
+/** Rounds the API returns at a time. */
+const PAGE = 50;
 
 export function Segmented<T extends string>({ value, options, onChange, disabled, label, hideLabel }: { hideLabel?: boolean; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; disabled?: boolean; label: string }) {
   return (

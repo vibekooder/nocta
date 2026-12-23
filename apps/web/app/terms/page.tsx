@@ -5,7 +5,7 @@ export const metadata: Metadata = { title: 'Terms' };
 export default function TermsPage() {
   return (
     <article className="mx-auto max-w-3xl space-y-4 text-sm leading-relaxed text-ink-2">
-      <h1 className="font-display text-3xl font-black tracking-[-0.04em] text-ink">Terms and conditions</h1>
+      <h1 className="page-title text-ink">Terms and conditions</h1>
       <p className="text-ink-3">Version sandbox-2026-12. Draft for the sandbox build; final terms come from legal review before any launch.</p>
       <h2 className="pt-2 text-base font-medium text-ink">1. Sandbox service</h2>
       <p>Raika currently runs in sandbox mode. All balances are demo funds with no monetary value. Nothing can be deposited, won or withdrawn for real.</p>

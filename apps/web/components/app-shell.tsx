@@ -9,6 +9,7 @@ import { GAMES } from '@/lib/nav';
 import { ChatPanel } from './chat-panel';
 import { sound } from '@/lib/sound';
 import { Preloader } from './loader';
+import { PrizeNotice } from './compete/prize-notice';
 import { SideNav } from './side-nav';
 import { SoundToggle } from './sound-toggle';
 import { Art, GAME_THEME } from './game-art';
@@ -132,6 +133,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <main className={cn('flex-1 px-4 pb-32 md:px-8 md:pb-12 md:pt-6', inGame ? 'pt-2' : 'pt-4')}><div key={pathname} className="animate-page">{children}</div></main>
         <RealityCheck />
+        <PrizeNotice />
       </div>
 
       {chat.open !== false && (

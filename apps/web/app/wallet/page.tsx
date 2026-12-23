@@ -10,7 +10,7 @@ import { FormError, FormNotice } from '@/components/auth-card';
 import { RequireAuth } from '@/components/require-auth';
 import { api, ApiError, type FieldErrors, type Me } from '@/lib/api';
 import { check, formatDate } from '@/lib/form';
-import { fmt, newIdempotencyKey, type CurrencyInfo, type WalletOverview } from '@/lib/wallet';
+import { fmt, newIdempotencyKey, type CurrencyInfo, type WalletOverview, KIND_LABEL } from '@/lib/wallet';
 
 type Tab = 'deposit' | 'withdraw' | 'history';
 const TABS: { id: Tab; label: string }[] = [{ id: 'deposit', label: 'Deposit' }, { id: 'withdraw', label: 'Withdraw' }, { id: 'history', label: 'History' }];
@@ -25,7 +25,6 @@ const STATUS_TONE: Record<string, 'neutral' | 'info' | 'positive' | 'negative' |
   pending: 'info', review: 'accent', approved: 'info', broadcast: 'info', completed: 'positive', rejected: 'negative', cancelled: 'neutral',
 };
 const STATUS_LABEL: Record<string, string> = { below_minimum: 'Below minimum', dropped: 'Dropped (reorg)', review: 'In review', broadcast: 'Sent, confirming' };
-const KIND_LABEL: Record<string, string> = { deposit: 'Deposit', withdrawal_lock: 'Withdrawal requested', withdrawal_release: 'Withdrawal cancelled', withdrawal_complete: 'Withdrawal sent' };
 
 function useWallet() {
   const [w, setW] = useState<WalletOverview | null>(null);
@@ -102,7 +101,7 @@ function DepositTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Card className="p-5">
-        <h2 className="text-sm font-medium">Your {cur.displayCode} deposit address</h2>
+        <h2 className="card-title">Your {cur.displayCode} deposit address</h2>
         {cur.networks.length > 1 && (
           <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Network">
             {cur.networks.map((x) => (
@@ -134,7 +133,7 @@ function DepositTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
 
       {net.testnet ? (
         <Card className="p-5">
-          <div className="flex items-center justify-between"><h2 className="text-sm font-medium">How testnet deposits work</h2><Badge tone="sandbox">Testnet</Badge></div>
+          <div className="flex items-center justify-between"><h2 className="card-title">How testnet deposits work</h2><Badge tone="sandbox">Testnet</Badge></div>
           <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm text-ink-2">
             <li>Get free {net.name} {cur.displayCode} from a public faucet.</li>
             <li>Send it to the address on the left from your own wallet.</li>
@@ -143,14 +142,14 @@ function DepositTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
         </Card>
       ) : (
       <Card className="p-5">
-        <div className="flex items-center justify-between"><h2 className="text-sm font-medium">Sandbox faucet</h2><Badge tone="sandbox">Test funds</Badge></div>
+        <div className="flex items-center justify-between"><h2 className="card-title">Sandbox faucet</h2><Badge tone="sandbox">Test funds</Badge></div>
         <p className="mt-1 text-xs text-ink-2">Simulates someone sending {cur.displayCode} to your address. Up to {fmt(net.maxSandboxDeposit, cur.decimals)} at a time, 10 per hour.</p>
         {!me.emailVerified ? (
           <p className="mt-4 text-sm">Verify your email first. <Link href="/dashboard" className="text-accent hover:underline">Resend the link</Link></p>
         ) : (
           <form onSubmit={faucet} className="mt-4 flex flex-col gap-3" noValidate>
             <FormError message={error} />
-            <Input label={`Amount (${cur.displayCode})`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} error={fieldError} className="font-mono" />
+            <Input label={`Amount (${cur.displayCode})`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} error={fieldError} mono />
             <Button type="submit" loading={busy} className="self-start">Send test deposit</Button>
           </form>
         )}
@@ -158,7 +157,7 @@ function DepositTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
       )}
 
       <Card className="p-5 lg:col-span-2">
-        <h2 className="text-sm font-medium">Recent deposits</h2>
+        <h2 className="card-title">Recent deposits</h2>
         {deposits.length === 0 ? <p className="mt-3 text-sm text-ink-2">No deposits yet.</p> : (
           <ul className="mt-2 divide-y divide-subtle">
             {deposits.slice(0, 8).map((d) => (
@@ -207,7 +206,7 @@ function WithdrawTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
   if (me.kycTier < 1) {
     return (
       <Card className="p-6">
-        <h2 className="font-medium">Verify your identity to withdraw</h2>
+        <h2 className="card-title">Verify your identity to withdraw</h2>
         <p className="mt-1 text-sm text-ink-2">Withdrawals need identity verification level 1. In the sandbox it takes a few seconds.</p>
         <Link href="/settings/verification" className={buttonClasses({ className: 'mt-4' })}>Verify identity</Link>
       </Card>
@@ -251,7 +250,7 @@ function WithdrawTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
             Use a random test address
           </button>
         </div>
-        <Input label={`Amount (${cur.displayCode})`} inputMode="decimal" value={form.amount} onChange={edit('amount')} error={errors.amount} className="font-mono"
+        <Input label={`Amount (${cur.displayCode})`} inputMode="decimal" value={form.amount} onChange={edit('amount')} error={errors.amount} mono
           trailing={<button type="button" onClick={() => setForm({ ...form, amount: fmt(max, cur.decimals).replace(/,/g, '') })} className="ml-2 text-xs font-medium text-accent hover:text-accent-strong">Max</button>} />
         <dl className="grid grid-cols-3 gap-3 rounded-input border border-subtle bg-overlay/50 p-3 text-xs">
           <div><dt className="text-ink-3">Available</dt><dd className="mt-0.5 font-mono text-sm">{fmt(cur.available, cur.decimals)}</dd></div>
@@ -259,7 +258,7 @@ function WithdrawTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
           <div><dt className="text-ink-3">Total deducted</dt><dd className="mt-0.5 font-mono text-sm">{amountMinor !== null && amountMinor > 0n ? fmt(amountMinor + fee, cur.decimals) : '–'}</dd></div>
         </dl>
         <p className="-mt-2 text-xs text-ink-3">Min {fmt(net.minWithdrawal, cur.decimals)}, max {fmt(net.maxWithdrawal, cur.decimals)} {cur.displayCode} per withdrawal.</p>
-        {me.twoFactorEnabled && <Input label="Two-factor code" inputMode="numeric" autoComplete="one-time-code" value={form.code} onChange={edit('code')} error={errors.code} className="font-mono" />}
+        {me.twoFactorEnabled && <Input label="Two-factor code" inputMode="numeric" autoComplete="one-time-code" value={form.code} onChange={edit('code')} error={errors.code} mono />}
         <Button type="submit" size="lg" loading={busy} className="self-start">Withdraw {cur.displayCode}</Button>
       </form>
     </Card>
@@ -287,7 +286,7 @@ function HistoryTab() {
   return (
     <div className="flex flex-col gap-4">
       <Card className="p-5">
-        <h2 className="text-sm font-medium">Withdrawals</h2>
+        <h2 className="card-title">Withdrawals</h2>
         <FormError message={error} />
         {withdrawals.length === 0 ? <p className="mt-3 text-sm text-ink-2">No withdrawals yet.</p> : (
           <ul className="mt-2 divide-y divide-subtle">
@@ -308,7 +307,7 @@ function HistoryTab() {
         )}
       </Card>
       <Card className="p-5">
-        <h2 className="text-sm font-medium">Deposits</h2>
+        <h2 className="card-title">Deposits</h2>
         {deposits.length === 0 ? <p className="mt-3 text-sm text-ink-2">No deposits yet.</p> : (
           <ul className="mt-2 divide-y divide-subtle">
             {deposits.map((d) => (
@@ -321,7 +320,7 @@ function HistoryTab() {
         )}
       </Card>
       <Card className="p-5">
-        <h2 className="text-sm font-medium">Ledger</h2>
+        <h2 className="card-title">Ledger</h2>
         <p className="mt-1 text-xs text-ink-3">Every movement of your balance, straight from the append-only ledger.</p>
         {txs.length === 0 ? <p className="mt-3 text-sm text-ink-2">No entries yet.</p> : (
           <div className="mt-3 overflow-x-auto">
@@ -363,7 +362,7 @@ function WalletView({ me }: { me: Me }) {
     <div className="mx-auto max-w-5xl">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-black tracking-[-0.04em]">Wallet</h1>
+          <h1 className="page-title">Wallet</h1>
           <p className="mt-1 text-sm text-ink-2">Sandbox test currencies on a simulated chain. Balances come from the ledger.</p>
         </div>
         <Badge tone="sandbox">No real value</Badge>

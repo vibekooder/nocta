@@ -106,7 +106,7 @@ export function CrashGame() {
       note={
         <div className="grid gap-4 md:grid-cols-2">
           <Card className="p-5">
-            <h2 className="text-sm font-medium">This round</h2>
+            <h2 className="card-title">This round</h2>
             {!st?.bets.length ? <p className="mt-3 text-sm text-ink-2">No bets yet.</p> : (
               <ul className="mt-3 flex flex-col gap-1.5 text-sm">
                 {st.bets.map((b) => (
@@ -119,7 +119,7 @@ export function CrashGame() {
             )}
           </Card>
           <Card className="p-5">
-            <h2 className="text-sm font-medium">Fairness</h2>
+            <h2 className="card-title">Fairness</h2>
             {st?.chain && (
               <dl className="mt-3 flex flex-col gap-2 text-xs">
                 <div><dt className="text-ink-3">Chain commitment (published before round 0)</dt><dd className="break-all font-mono">{st.chain.commitment}</dd></div>

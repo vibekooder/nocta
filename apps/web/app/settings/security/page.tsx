@@ -57,7 +57,7 @@ function TwoFactor({ me }: { me: Me }) {
   return (
     <Card className="p-6">
       <div className="flex items-center justify-between">
-        <h2 className="font-medium">Two-factor authentication</h2>
+        <h2 className="card-title">Two-factor authentication</h2>
         <Badge tone={me.twoFactorEnabled ? 'positive' : 'neutral'}>{me.twoFactorEnabled ? 'On' : 'Off'}</Badge>
       </div>
       <p className="mt-1 text-sm text-ink-2">Use an authenticator app (1Password, Google Authenticator, Authy) for a code at every sign-in.</p>
@@ -135,7 +135,7 @@ function Sessions() {
     <>
       <Card className="p-6">
         <div className="flex items-center justify-between gap-4">
-          <h2 className="font-medium">Active sessions</h2>
+          <h2 className="card-title">Active sessions</h2>
           {sessions.length > 1 && <Button size="sm" variant="secondary" onClick={revokeOthers}>Sign out other sessions</Button>}
         </div>
         {notice && <div className="mt-3"><FormNotice>{notice}</FormNotice></div>}
@@ -152,7 +152,7 @@ function Sessions() {
         </ul>
       </Card>
       <Card className="p-6">
-        <h2 className="font-medium">Known devices</h2>
+        <h2 className="card-title">Known devices</h2>
         <ul className="mt-3 divide-y divide-subtle text-sm">
           {devices.map((d) => (
             <li key={d.id} className="flex justify-between gap-4 py-2.5">
@@ -163,7 +163,7 @@ function Sessions() {
         </ul>
       </Card>
       <Card className="p-6">
-        <h2 className="font-medium">Security log</h2>
+        <h2 className="card-title">Security log</h2>
         <ul className="mt-3 divide-y divide-subtle text-sm">
           {events.map((e) => (
             <li key={e.id} className="flex justify-between gap-4 py-2">
@@ -181,7 +181,7 @@ export default function SecurityPage() {
   return (
     <RequireAuth>{(me) => (
       <div className="mx-auto max-w-4xl">
-        <h1 className="mb-6 font-display text-3xl font-black tracking-[-0.04em]">Settings</h1>
+        <h1 className="mb-6 page-title">Settings</h1>
         <SettingsNav />
         <div className="flex flex-col gap-4"><TwoFactor me={me} /><Sessions /></div>
       </div>

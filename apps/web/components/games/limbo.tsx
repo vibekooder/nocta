@@ -25,7 +25,7 @@ export function LimboGame() {
         <div className="flex flex-col gap-4">
           <StakeInputs auto="full" bet={bet} disabled={bet.busy} />
           <Input label="Target multiplier" inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value.trim())}
-            error={valid ? undefined : 'Enter 1.01 to 1,000,000 with at most 2 decimals'} className="font-mono" />
+            error={valid ? undefined : 'Enter 1.01 to 1,000,000 with at most 2 decimals'} mono />
           <div className="rounded-input bg-canvas/50 p-3 text-sm font-semibold"><div className="text-xs text-ink-3">Win chance</div><div className="font-mono">{valid ? ((100 * (1 - edge)) / t).toFixed(4) : '–'}%</div></div>
           <BetError error={bet.error} />
           <PlaceButton bet={bet} disabled={!valid} settled={!last || done} onClick={play} />

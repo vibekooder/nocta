@@ -17,3 +17,4 @@ export * from './temple.js';
 export * from './storm.js';
 export * from './ember.js';
 export * from './abyss.js';
+export * from './raffle.js';

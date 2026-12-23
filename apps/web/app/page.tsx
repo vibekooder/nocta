@@ -8,6 +8,7 @@ import { ShelfRail } from '@/components/game-rail';
 import { HeroFilm } from '@/components/hero-film';
 import { HeroCopy, PlayedRail, PromoStrip, SearchBar } from '@/components/home-client';
 import { LiveBets, LiveTotals, WinsTicker } from '@/components/live-feed';
+import { CompeteStrip } from '@/components/compete/strip';
 import { VipClub } from '@/components/vip-card';
 import { GAMES } from '@/lib/nav';
 import { shelf, shelfHref } from '@/lib/shelves';
@@ -26,7 +27,7 @@ const FAQ = [
 ] as const;
 
 const FOOTER = [
-  { title: 'Play', links: [['/casino', 'All games'], ['/promotions', 'Promotions'], ['/rewards', 'VIP club'], ['/affiliate', 'Affiliate']] },
+  { title: 'Play', links: [['/casino', 'All games'], ['/races', 'Races & raffle'], ['/promotions', 'Promotions'], ['/rewards', 'VIP club'], ['/affiliate', 'Affiliate']] },
   { title: 'Trust', links: [['/fairness', 'Provably fair'], ['/responsible-gambling', 'Responsible gambling']] },
   { title: 'Support', links: [['/help', 'Help centre'], ['/terms', 'Terms'], ['/privacy', 'Privacy']] },
 ] as const;
@@ -81,6 +82,7 @@ export default function HomePage() {
       <WinsTicker />
       <PlayedRail />
       <ShelfRail id="slots" />
+      <CompeteStrip />
       <ShelfRail id="originals" title="Raika originals" without="crash" lead={<CrashLive className="aspect-[2/1] lg:my-1 lg:aspect-auto lg:w-[30%] lg:shrink-0" />} />
       <VipClub />
       <ShelfRail id="new" />

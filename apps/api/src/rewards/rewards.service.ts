@@ -135,7 +135,7 @@ export class RewardsService {
   async history(userId: string) {
     return this.db.query(
       `SELECT r.id, r.kind, r.currency_code AS currency, c.display_code AS "displayCode", c.decimals, r.amount::text, r.rate_pct::float AS "ratePct",
-              r.tier_level AS "tierLevel", r.created_at AS "createdAt"
+              r.tier_level AS "tierLevel", r.note, r.created_at AS "createdAt"
          FROM reward_claim r JOIN currency c ON c.code = r.currency_code WHERE r.user_id = $1 ORDER BY r.created_at DESC LIMIT 50`, [userId],
     );
   }

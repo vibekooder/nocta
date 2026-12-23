@@ -19,3 +19,11 @@ export function fmt(minor: string | bigint, decimals: number) {
 export function newIdempotencyKey() {
   return crypto.randomUUID();
 }
+
+/** Ledger entry kinds in words. */
+export const KIND_LABEL: Record<string, string> = {
+  faucet: 'Test funds', deposit: 'Deposit', withdrawal_lock: 'Withdrawal requested', withdrawal_release: 'Withdrawal cancelled', withdrawal_complete: 'Withdrawal sent',
+  bet: 'Bet', payout: 'Payout', bonus: 'Bonus added', bonus_conversion: 'Bonus released', bonus_forfeit: 'Bonus removed', cashback: 'Cashback', rakeback: 'Rakeback',
+  level_up: 'Level-up reward', affiliate_accrual: 'Affiliate commission', affiliate_commission: 'Affiliate commission', adjustment: 'Adjustment by support', reversal: 'Reversal',
+  race: 'Race prize', challenge: 'Challenge prize', raffle: 'Raffle prize',
+};
