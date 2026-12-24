@@ -47,9 +47,14 @@ export function WalletBalance({ className }: { className?: string }) {
   if (!shown) return null;
   return (
     <Link href="/wallet" className={cn('flex h-9 items-center gap-2 rounded-input border border-subtle bg-overlay px-3 text-sm hover:border-strong', className)}
-      title="Sandbox balance from the ledger">
-      <span key={bumps} className={cn('inline-block font-semibold tabular', bumps > 0 && 'animate-bump')}>{fmt(shown.available, shown.decimals)}</span>
-      <span className="hidden text-xs text-ink-2 min-[380px]:inline">{shown.displayCode}</span>
+      title="Play money, no real value">
+      <span className="flex flex-col leading-none">
+        <span className="flex items-baseline gap-2">
+          <span key={bumps} className={cn('inline-block font-semibold tabular', bumps > 0 && 'animate-bump')}>{fmt(shown.available, shown.decimals)}</span>
+          <span className="hidden text-xs text-ink-2 min-[380px]:inline">{shown.displayCode}</span>
+        </span>
+        <span className="mt-0.5 whitespace-nowrap text-[11px] font-medium text-accent">Play money</span>
+      </span>
       {BigInt(shown.bonus) > 0n && <span className="hidden text-xs font-semibold text-accent xl:inline" title="Bonus balance, released by wagering">+{fmt(shown.bonus, shown.decimals)} bonus</span>}
       {held.length > 1 && <span className="hidden text-xs text-ink-3 sm:inline">+{held.length - 1}</span>}
     </Link>

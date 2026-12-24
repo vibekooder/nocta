@@ -38,7 +38,7 @@ export function RacesView() {
     <div className="mx-auto max-w-5xl">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="page-title">Races & raffle</h1>
-        <Badge tone="sandbox">Sandbox funds only</Badge>
+        <Badge tone="sandbox">Play money</Badge>
       </div>
       <p className="mt-2 max-w-2xl text-sm text-ink-2">Every settled bet counts in every game. Places go by the total wagered, in US dollar equivalents, and prizes land in your tUSDT balance by themselves.</p>
       {mine?.onBreak && <p className="mt-4 rounded-card bg-raised px-5 py-4 text-sm">You are taking a break, so you cannot add to these totals. Prizes from bets you placed earlier are still paid.</p>}
@@ -84,7 +84,7 @@ export function RacesView() {
             <summary className="flex min-h-14 cursor-pointer items-center font-bold text-ink">Rules</summary>
             <ul className="flex list-disc flex-col gap-2 pb-5 pl-5">
               <li>The daily race runs from 00:00 to 24:00 UTC. The weekly race, the challenges and the raffle run from Monday 00:00 UTC to the next Monday.</li>
-              <li>A bet counts in the period in which it settles. Wagers in other currencies are converted at the fixed sandbox rates.</li>
+              <li>A bet counts in the period in which it settles. Wagers in other currencies are converted at the fixed rates.</li>
               <li>If two players wagered the same total, the one who started earlier takes the higher place.</li>
               <li>A challenge goes to the earliest settled round that started after the challenge opened and meets both the multiplier and the bet size.</li>
               <li>One player can win more than one raffle prize, but each ticket wins at most once.</li>

@@ -99,7 +99,7 @@ function RewardsView() {
             );
           })}
         </ol>
-        <p className="mt-3 text-xs text-ink-3">Wagers in other currencies count at fixed sandbox reference rates. Rewards are recomputed on the server from your bets at the moment you claim.</p>
+        <p className="mt-3 text-xs text-ink-3">Wagers in other currencies count at fixed reference rates. Rewards are recomputed on the server from your bets at the moment you claim.</p>
       </section>
 
       {msg && <p className={`mt-4 text-sm ${msg.ok ? 'text-positive' : 'text-negative'}`} role="status">{msg.text}</p>}
@@ -155,7 +155,7 @@ export default function RewardsPage() {
         <div className="mx-auto max-w-5xl">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <h1 className="page-title">VIP & rewards</h1>
-            <Badge tone="sandbox">Sandbox funds only</Badge>
+            <Badge tone="sandbox">Play money</Badge>
           </div>
           <p className="mt-2 max-w-2xl text-sm text-ink-2">Your tier rises with the total you wager. Each tier returns a share of the house edge as rakeback, a share of weekly net losses as cashback, and a one-time reward when you reach it.</p>
           <RewardsView />

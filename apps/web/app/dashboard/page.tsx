@@ -43,7 +43,7 @@ function DashboardView({ me }: { me: Me }) {
           <h1 className="page-title">Dashboard</h1>
           <p className="mt-1 text-sm text-ink-2">{me.username ?? me.email}</p>
         </div>
-        <Badge tone="sandbox">Sandbox account</Badge>
+        <Badge tone="sandbox">Play-money account</Badge>
       </div>
 
       {!me.emailVerified && (
@@ -53,7 +53,7 @@ function DashboardView({ me }: { me: Me }) {
             <div className="font-medium">Verify your email</div>
             <div className="text-ink-2">We sent a link to {me.email}. You need a verified email before identity verification and deposits.</div>
           </div>
-          {resend === 'sent' ? <span className="text-sm text-positive">Sent. Check the <Link href="/sandbox/mailbox" className="underline">sandbox mailbox</Link>.</span>
+          {resend === 'sent' ? <span className="text-sm text-positive">Sent. Check the <Link href="/mailbox" className="underline">Raika mailbox</Link>.</span>
             : <Button size="sm" variant="secondary" loading={resend === 'busy'} onClick={resendEmail}>Resend email</Button>}
           {resend !== 'idle' && resend !== 'busy' && resend !== 'sent' && <span className="w-full text-xs text-negative">{resend}</span>}
         </Card>

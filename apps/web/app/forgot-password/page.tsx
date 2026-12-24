@@ -36,7 +36,7 @@ export default function ForgotPasswordPage() {
       {sent ? (
         <div className="flex flex-col gap-3">
           <FormNotice>{sent}</FormNotice>
-          <p className="text-sm text-ink-2">Sandbox: find the link in the <Link href="/sandbox/mailbox" className="text-accent hover:underline">sandbox mailbox</Link>.</p>
+          <p className="text-sm text-ink-2">Find the link in the <Link href="/mailbox" className="text-accent hover:underline">Raika mailbox</Link>.</p>
         </div>
       ) : (
         <form onSubmit={submit} className="flex flex-col gap-4" noValidate>

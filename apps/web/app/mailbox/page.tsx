@@ -19,7 +19,7 @@ export default function MailboxPage() {
 
   const load = useCallback(() => {
     api<Mail[]>('/v1/dev/mailbox').then((m) => { setMails(m); setError(null); })
-      .catch((e) => setError(e instanceof ApiError && e.status === 401 ? 'Sign in to see the sandbox emails sent to you. On the public sandbox each player sees only their own mailbox.' : e instanceof ApiError ? e.message : 'Could not load the mailbox'));
+      .catch((e) => setError(e instanceof ApiError && e.status === 401 ? 'Sign in to see the emails sent to you. Each player sees only their own mailbox.' : e instanceof ApiError ? e.message : 'Could not load the mailbox'));
   }, []);
   useEffect(load, [load]);
 
@@ -27,8 +27,8 @@ export default function MailboxPage() {
     <div className="mx-auto max-w-4xl">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h1 className="page-title">Sandbox mailbox</h1>
-          <p className="mt-1 text-sm text-ink-2">Emails Raika would have sent. Nothing leaves this machine in sandbox mode.</p>
+          <h1 className="page-title">Mailbox</h1>
+          <p className="mt-1 text-sm text-ink-2">Emails from Raika to you. They are kept here and are not sent to your email address.</p>
         </div>
         <Button variant="secondary" size="sm" onClick={load}>Refresh</Button>
       </div>

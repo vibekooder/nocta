@@ -42,7 +42,7 @@ function Verification({ me }: { me: Me }) {
           <Badge tone={me.kycTier > 0 ? 'positive' : 'neutral'}>{me.kycTier > 0 ? `Level ${me.kycTier}` : 'Not verified'}</Badge>
         </div>
         <p className="mt-1 text-sm text-ink-2">
-          Level 1 is needed for deposits and withdrawals. In the sandbox a mock provider approves instantly and no document data is stored. A licensed provider replaces it before launch.
+          Level 1 is needed for deposits and withdrawals. This is a test check: it approves at once and no document data is stored.
         </p>
         {me.kycTier > 0 ? (
           <div className="mt-4"><FormNotice>Your identity is verified at level {me.kycTier}.</FormNotice></div>
@@ -58,7 +58,7 @@ function Verification({ me }: { me: Me }) {
                 <option value="passport">Passport</option><option value="id_card">National ID card</option><option value="driving_licence">Driving licence</option>
               </select>
             </div>
-            <Input label="Document number" value={form.documentNumber} onChange={(e) => setForm({ ...form, documentNumber: e.target.value })} error={errors.documentNumber} hint="Sandbox: any 5 to 20 letters or digits. Not stored." />
+            <Input label="Document number" value={form.documentNumber} onChange={(e) => setForm({ ...form, documentNumber: e.target.value })} error={errors.documentNumber} hint="Test check: any 5 to 20 letters or digits. Not stored." />
             <Button type="submit" className="self-start" loading={busy}>Submit for verification</Button>
           </form>
         )}

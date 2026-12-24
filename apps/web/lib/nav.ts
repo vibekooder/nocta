@@ -20,8 +20,8 @@ export const ACCOUNT_NAV = [
   { href: '/settings', label: 'Settings', icon: Settings },
 ] as const;
 
-export const SANDBOX_NAV = [
-  { href: '/sandbox/mailbox', label: 'Sandbox mailbox', icon: Mail },
+export const MORE_NAV = [
+  { href: '/mailbox', label: 'Mailbox', icon: Mail },
   { href: '/design', label: 'Design system', icon: Palette },
 ] as const;
 

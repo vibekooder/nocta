@@ -241,7 +241,7 @@ export class AuthService {
 
   // ---------------------------------------------------------------- two-factor
   private totp(secretBase32: string, label: string) {
-    return new TOTP({ issuer: 'Raika (sandbox)', label, algorithm: 'SHA1', digits: 6, period: 30, secret: Secret.fromBase32(secretBase32) });
+    return new TOTP({ issuer: 'Raika', label, algorithm: 'SHA1', digits: 6, period: 30, secret: Secret.fromBase32(secretBase32) });
   }
 
   /** Validates a TOTP code (once per time step) or an unused recovery code. */

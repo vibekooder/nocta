@@ -19,9 +19,9 @@ const DOORS = [
 ] as const;
 
 const FAQ = [
-  ['What is Raika?', `An online casino with ${GAMES.length} games, all made in house. This build runs on sandbox test funds, so nothing you win or lose here has real value.`],
+  ['What is Raika?', `An online casino with ${GAMES.length} games, all made in house. It runs on play money, so nothing you win or lose here has real value.`],
   ['How do I know a result is fair?', 'Each outcome comes from a server seed we commit to before you bet, your own client seed and a counter. Change your seeds on the Provably fair page and you can check every past round yourself.'],
-  ['How do I get test funds?', 'Create an account, open the wallet and use the faucet. It only takes a moment.'],
+  ['How do I get play money?', 'Create an account, open the wallet and use the faucet. It only takes a moment.'],
   ['How does the VIP club work?', 'You start in Bronze with your first bet. Wagering moves you up through Silver, Gold, Platinum and Diamond, and each level raises your rakeback.'],
   ['Can I set limits?', 'Yes. Set deposit, loss, wager and session limits in Settings, take a break, or exclude yourself. The server enforces them.'],
 ] as const;
@@ -50,7 +50,7 @@ export default function HomePage() {
               Nine lives.<br /><span className="text-gold">{GAMES.length} games.</span><br />Zero guesswork.
             </h1>
             <p className="mt-4 max-w-md text-sm leading-relaxed text-white/85 lg:max-w-[330px] md:mt-5 md:text-base">
-              Outcomes you can verify and VIP rewards from the first bet. Demo funds only in this build.
+              Outcomes you can verify and VIP rewards from the first bet. Play money only.
             </p>
           </HeroCopy>
         </div>
@@ -113,7 +113,7 @@ export default function HomePage() {
         <div className="grid grid-cols-2 gap-8 md:grid-cols-[1.6fr_1fr_1fr_1fr]">
           <div className="col-span-2 md:col-span-1">
             <RaikaLogo />
-            <p className="mt-4 max-w-xs text-sm leading-relaxed text-ink-2">18+ only. Gambling can be addictive; play responsibly. Raika does not accept real money in this build.</p>
+            <p className="mt-4 max-w-xs text-sm leading-relaxed text-ink-2">18+ only. Gambling can be addictive; play responsibly. Raika runs on play money, which has no real value.</p>
           </div>
           {FOOTER.map((c) => (
             <div key={c.title}>

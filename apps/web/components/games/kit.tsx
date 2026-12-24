@@ -149,7 +149,7 @@ export function GamePage({ bet, title, blurb, controls, children, note, keys }: 
             {!bet.me && !bet.loading ? (
               <div className="flex h-full flex-col justify-center gap-3 text-center text-sm text-ink-2">
                 <Art name={bet.game as ArtName} className="mx-auto hidden size-40 lg:block" />
-                <p>Sign in to play with sandbox test funds.</p>
+                <p>Sign in to play with play money.</p>
                 <Link href={`/login?next=${encodeURIComponent(`/casino/${bet.game}`)}`} className={buttonClasses({ size: 'lg' })}>Sign in</Link>
                 <Link href="/register" className={buttonClasses({ variant: 'secondary' })}>Create an account</Link>
               </div>
@@ -192,7 +192,7 @@ export function GamePage({ bet, title, blurb, controls, children, note, keys }: 
         </summary>
         <div className="px-4 pb-4 md:px-5 md:pb-5">
           <p className="max-w-2xl text-sm leading-relaxed text-ink-2">{blurb}</p>
-          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-ink-3"><span>Test funds only</span>{bet.me && <FairnessStrip refreshKey={bet.historyKey} />}</div>
+          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-ink-3"><span>Play money only</span>{bet.me && <FairnessStrip refreshKey={bet.historyKey} />}</div>
         </div>
       </details>
       <BigWin game={bet.game} />

@@ -87,7 +87,7 @@ export class MeService {
       await c.query(`INSERT INTO security_event (user_id, kind) VALUES ($1, 'kyc_approved')`, [userId]);
       return kyc;
     });
-    await this.mailer.send({ userId, to: email, template: 'kyc_approved', subject: 'Identity verified', body: 'Your identity was verified (sandbox mock provider). You are now at verification level 1.' });
+    await this.mailer.send({ userId, to: email, template: 'kyc_approved', subject: 'Identity verified', body: 'Your identity was verified (test check). You are now at verification level 1.' });
     return result;
   }
 

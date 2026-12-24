@@ -2,7 +2,6 @@ import '@fontsource-variable/inter';
 import '@fontsource-variable/unbounded';
 import '@fontsource-variable/jetbrains-mono';
 import './globals.css';
-import { SandboxBanner } from '@nocta/ui';
 import type { Metadata, Viewport } from 'next';
 import { connection } from 'next/server';
 import { AppShell } from '@/components/app-shell';
@@ -11,7 +10,7 @@ import { SessionProvider } from '@/components/session-provider';
 
 export const metadata: Metadata = {
   title: { default: 'Raika', template: '%s · Raika' },
-  description: 'Raika: a provably fair crypto casino. Sandbox build, demo funds only.',
+  description: 'Raika: a provably fair crypto casino. Play money only.',
   icons: { icon: '/icon.svg', apple: '/icon-192.png' },
   appleWebApp: { capable: true, title: 'Raika', statusBarStyle: 'black-translucent' },
 };
@@ -23,7 +22,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en">
       <body>
-        <SandboxBanner />
         <SessionProvider>
           <LiveProvider>
             <AppShell>{children}</AppShell>

@@ -94,7 +94,7 @@ export function PromoStrip() {
         <Banner key={p.code} href="/promotions" art={i === 0 ? 'gift' : 'coinflip'} tint={i === 0 ? 'from-[#2f7bff] to-[#1a2fc0]' : 'from-[#ff9a2e] to-[#e8410f]'}
           title={p.kind === 'deposit_match' ? `${p.matchPct}% match up to $${p.amountUsd}` : `$${p.amountUsd} to start with`}>
           Code <b className="rounded-md bg-black/25 px-1.5 py-0.5 font-mono text-[13px]">{p.code}</b>
-          <span className="mt-2 block text-xs text-white/80">{p.wageringMultiple}× wagering, sandbox funds</span>
+          <span className="mt-2 block text-xs text-white/80">{p.wageringMultiple}× wagering, play money</span>
         </Banner>
       ))}
       <Banner href="/rewards" art="crown" tint="from-[#8b5cff] to-[#4317b8]" title="VIP club from bet one">

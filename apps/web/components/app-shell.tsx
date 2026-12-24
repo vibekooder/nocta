@@ -83,10 +83,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const dock = 'flex h-[60px] flex-col items-center justify-center gap-1 text-[11px] font-semibold';
 
   return (
-    <div className="flex min-h-[calc(100dvh-29px)]">
+    <div className="flex min-h-dvh">
       <Preloader />
       {/* Desktop sidebar */}
-      <aside className={cn('sticky top-0 hidden h-[calc(100dvh-29px)] shrink-0 flex-col bg-raised transition-[width] duration-200 md:flex', collapsed ? 'w-[76px]' : 'w-[252px]')}>
+      <aside className={cn('sticky top-0 hidden h-dvh shrink-0 flex-col bg-raised transition-[width] duration-200 md:flex', collapsed ? 'w-[76px]' : 'w-[252px]')}>
         <div className={cn('flex h-16 shrink-0 items-center', collapsed ? 'justify-center' : 'justify-between px-5')}>
           <Link href="/" aria-label="Raika home">{collapsed ? <RaikaMark /> : <RaikaLogo />}</Link>
           {!collapsed && (
@@ -106,7 +106,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Ambient pathname={pathname} />
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top bar: search, then the wallet in the middle, then the player */}
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-2 bg-canvas/85 px-3 shadow-[0_1px_0_rgb(255_255_255/0.05)] backdrop-blur-xl md:grid md:grid-cols-[1fr_auto_1fr] md:gap-3 md:px-6">
+        <header className="sticky top-0 z-20 flex h-[calc(64px+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] items-center justify-between gap-2 bg-canvas/85 px-3 shadow-[0_1px_0_rgb(255_255_255/0.05)] backdrop-blur-xl md:grid md:grid-cols-[1fr_auto_1fr] md:gap-3 md:px-6">
           <Link href="/" className="md:hidden" aria-label="Raika home">
             <span className={cn(me && 'hidden min-[430px]:inline')}><RaikaLogo size={28} /></span>
             {me && <span className="min-[430px]:hidden"><RaikaMark size={32} /></span>}
@@ -138,7 +138,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {chat.open !== false && (
         <ChatPanel onClose={chat.close} className={cn(
-          'fixed inset-y-0 right-0 z-40 w-full shadow-2xl shadow-black/60 sm:w-[380px] 2xl:sticky 2xl:top-0 2xl:z-10 2xl:h-[calc(100dvh-29px)] 2xl:w-[320px] 2xl:shrink-0 2xl:shadow-none',
+          'fixed inset-y-0 right-0 z-40 w-full shadow-2xl shadow-black/60 sm:w-[380px] 2xl:sticky 2xl:top-0 2xl:z-10 2xl:h-dvh 2xl:w-[320px] 2xl:shrink-0 2xl:shadow-none',
           chat.open === null ? 'hidden 2xl:flex' : 'flex max-2xl:animate-sheet',
         )} />
       )}

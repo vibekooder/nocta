@@ -83,7 +83,7 @@ export class ChainSimulatorService implements OnModuleInit, OnModuleDestroy {
       await this.mailer.send({
         userId: done.user_id, to: done.email, template: 'deposit_credited',
         subject: `Deposit of ${fromMinor(done.amount, done.decimals)} ${done.display_code} credited`,
-        body: `Your deposit of ${fromMinor(done.amount, done.decimals)} ${done.display_code} is confirmed and available. These are sandbox test funds with no real value.`,
+        body: `Your deposit of ${fromMinor(done.amount, done.decimals)} ${done.display_code} is confirmed and available. This is play money with no real value.`,
         actionPath: '/wallet',
       });
     }
