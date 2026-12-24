@@ -9,6 +9,8 @@ import { assertSepolia, EVM_RPC, hex, SEPOLIA as NETWORK, topicAddress, TRANSFER
 
 /** Blocks scanned per poll at most, so one poll stays short after downtime. */
 const MAX_BLOCKS_PER_POLL = 25;
+/** A public node is often a block behind for one poll. The next poll repeats the work, so only a run of failures is reported. */
+const FAILURES_BEFORE_WARNING = 4;
 
 /**
  * Deposits on Ethereum Sepolia. Scans new blocks for plain ETH and USDC transfers to our deposit
@@ -23,6 +25,7 @@ export class SepoliaWatcherService implements OnModuleInit, OnModuleDestroy {
   private timer?: NodeJS.Timeout;
   private running = false;
   private chainChecked = false;
+  private failures = 0;
   lastError: string | null = null;
 
   constructor(
@@ -46,12 +49,19 @@ export class SepoliaWatcherService implements OnModuleInit, OnModuleDestroy {
       [this.enabled, NETWORK, this.enabled && Boolean(this.env.SIGNER_URL)],
     );
     if (this.enabled && this.env.SEPOLIA_POLL_MS > 0) {
-      this.timer = setInterval(() => void this.poll().catch((e) => { this.lastError = String(e); this.log.warn(String(e)); }), this.env.SEPOLIA_POLL_MS);
+      this.timer = setInterval(() => void this.poll().catch((e) => this.failed(e)), this.env.SEPOLIA_POLL_MS);
     }
   }
 
   onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
+  }
+
+  /** Records a failed poll. Warns once per run of failures, so an outage is one line in the log. */
+  failed(e: unknown) {
+    if (++this.failures < FAILURES_BEFORE_WARNING) return;
+    this.lastError = String(e);
+    if (this.failures === FAILURES_BEFORE_WARNING) this.log.warn(`${this.failures} polls in a row failed: ${String(e)}`);
   }
 
   /** Next unused address. Each user gets one per currency/network; the index is never reused. */
@@ -78,6 +88,7 @@ export class SepoliaWatcherService implements OnModuleInit, OnModuleDestroy {
       const { scanned, detected } = await this.scan(head);
       const { credited, held, dropped } = await this.confirm(head);
       this.lastError = null;
+      this.failures = 0;
       return { scanned, detected, credited, held, dropped };
     } finally {
       this.running = false;

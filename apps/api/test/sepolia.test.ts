@@ -162,6 +162,19 @@ describe('Sepolia deposits', () => {
     expect((await ask()).status).toBeLessThan(300);
   });
 
+  it('reports the node only after several failed polls in a row', async () => {
+    await watcher.poll();
+    for (let i = 0; i < 3; i++) watcher.failed(new Error('one block behind'));
+    expect(watcher.lastError).toBeNull();
+    await watcher.poll();
+    for (let i = 0; i < 3; i++) watcher.failed(new Error('node down'));
+    expect(watcher.lastError).toBeNull();
+    watcher.failed(new Error('node down'));
+    expect(watcher.lastError).toContain('node down');
+    await watcher.poll();
+    expect(watcher.lastError).toBeNull();
+  });
+
   it('refuses to watch a node on the wrong chain, and the ledger still reconciles', async () => {
     const wrong = new FakeChain();
     wrong.chainId = 1n;
