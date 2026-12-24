@@ -154,7 +154,7 @@ function DepositTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
         </Card>
       ) : (
       <Card className="p-5">
-        <div className="flex items-center justify-between"><h2 className="card-title">Sandbox faucet</h2><Badge tone="sandbox">Test funds</Badge></div>
+        <div className="flex items-center justify-between"><h2 className="card-title">Play-money faucet</h2><Badge tone="sandbox">Test funds</Badge></div>
         <p className="mt-1 text-xs text-ink-2">Simulates someone sending {cur.displayCode} to your address. Up to {fmt(net.maxSandboxDeposit, cur.decimals)} at a time, 10 per hour.</p>
         {!me.emailVerified ? (
           <p className="mt-4 text-sm">Verify your email first. <Link href="/dashboard" className="text-accent hover:underline">Resend the link</Link></p>
@@ -222,7 +222,7 @@ function WithdrawTab({ cur, me }: { cur: CurrencyInfo; me: Me }) {
     return (
       <Card className="p-6">
         <h2 className="card-title">Verify your identity to withdraw</h2>
-        <p className="mt-1 text-sm text-ink-2">Withdrawals need identity verification level 1. In the sandbox it takes a few seconds.</p>
+        <p className="mt-1 text-sm text-ink-2">Withdrawals need identity verification level 1. It takes a few seconds.</p>
         <Link href="/settings/verification" className={buttonClasses({ className: 'mt-4' })}>Verify identity</Link>
       </Card>
     );
@@ -388,7 +388,7 @@ function WalletView({ me }: { me: Me }) {
           <h1 className="page-title">Wallet</h1>
           <p className="mt-1 text-sm text-ink-2">Test currencies only, on a simulated chain and public test networks. Balances come from the ledger.</p>
         </div>
-        <Badge tone="sandbox">No real value</Badge>
+        <Badge tone="sandbox">Play money, no real value</Badge>
       </div>
       {!w || !cur ? <div className="mt-6 h-20 animate-pulse rounded-card bg-raised" /> : (
         <>

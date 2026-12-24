@@ -88,8 +88,8 @@ export function LiveTotals() {
   const { totals } = useLive();
   const tiles = [
     { label: 'Bets settled', value: totals?.rounds, format: whole },
-    { label: 'Wagered, demo funds', value: totals?.wageredUsd, format: usd },
-    { label: 'Paid out, demo funds', value: totals?.paidUsd, format: usd },
+    { label: 'Wagered, play money', value: totals?.wageredUsd, format: usd },
+    { label: 'Paid out, play money', value: totals?.paidUsd, format: usd },
     { label: 'Biggest multiplier', value: totals?.topMultiplier, format: (n: number) => `${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}×` },
     { label: 'Crash rounds run', value: totals?.crashRounds, format: whole },
   ];

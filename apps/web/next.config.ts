@@ -9,6 +9,10 @@ const config: NextConfig = {
   async rewrites() {
     return [{ source: '/api/:path*', destination: `${process.env.API_INTERNAL_URL ?? 'http://127.0.0.1:4000'}/:path*` }];
   },
+  // The mailbox moved; links in older messages keep working.
+  async redirects() {
+    return [{ source: '/sandbox/mailbox', destination: '/mailbox', permanent: true }];
+  },
   async headers() {
     return [{
       source: '/:path*',

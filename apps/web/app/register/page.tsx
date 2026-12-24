@@ -49,7 +49,7 @@ export default function RegisterPage() {
       <AuthCard title="Check your email" subtitle="We sent you a link to verify your address.">
         <div className="flex flex-col gap-4">
           <FormNotice>{done}</FormNotice>
-          <p className="text-sm text-ink-2">In sandbox mode no real email is sent. Open the <Link className="text-accent hover:underline" href="/sandbox/mailbox">sandbox mailbox</Link> to find the link.</p>
+          <p className="text-sm text-ink-2">No email is sent to your address. Open the <Link className="text-accent hover:underline" href="/mailbox">Raika mailbox</Link> to find the link.</p>
           <Link href="/login" className={buttonClasses({ className: 'w-full' })}>Go to sign in</Link>
         </div>
       </AuthCard>
@@ -59,7 +59,7 @@ export default function RegisterPage() {
   return (
     <AuthCard
       title="Create your account"
-      subtitle="Sandbox build: demo funds only, no real money."
+      subtitle="Play money only. Nothing here has real value."
       footer={<>Already have an account? <Link href="/login" className="text-accent hover:underline">Sign in</Link></>}
     >
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>

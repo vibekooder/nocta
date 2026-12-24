@@ -122,7 +122,7 @@ export default function AffiliatePage() {
         <div className="mx-auto max-w-5xl">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <h1 className="page-title">Affiliate</h1>
-            <Badge tone="sandbox">Sandbox commission</Badge>
+            <Badge tone="sandbox">Play-money commission</Badge>
           </div>
           <AffiliateView />
         </div>

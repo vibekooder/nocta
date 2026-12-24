@@ -5,7 +5,7 @@ import { ChevronDown, CircleHelp, Clock3, Crown, Gift, Headset, Home, LayoutGrid
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { ACCOUNT_NAV, SANDBOX_NAV } from '@/lib/nav';
+import { ACCOUNT_NAV, MORE_NAV } from '@/lib/nav';
 import { SHELVES, shelf, shelfHref } from '@/lib/shelves';
 import { Art, type ArtName } from './game-art';
 import { useSession } from './session-provider';
@@ -95,7 +95,7 @@ export function SideNav({ collapsed, className }: { collapsed?: boolean; classNa
       {group('Rewards', <Gift size={18} className="text-accent" />, REWARDS, true)}
       {me && group('Account', <UserRound size={18} className="text-accent" />, ACCOUNT)}
       <div className={panel}>{links(HELP.filter((i) => me || i.href !== '/support'))}</div>
-      <div className={panel}>{links(SANDBOX_NAV)}</div>
+      <div className={panel}>{links(MORE_NAV)}</div>
     </nav>
   );
 }

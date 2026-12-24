@@ -77,7 +77,7 @@ export default function PromotionsPage() {
     <div className="mx-auto max-w-5xl">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="page-title">Promotions</h1>
-        <Badge tone="sandbox">Sandbox bonuses, no real value</Badge>
+        <Badge tone="sandbox">Play money, no real value</Badge>
       </div>
       <p className="mt-2 max-w-2xl text-sm text-ink-2">
         A bonus is held in a separate bonus balance. It moves to your available balance once you have wagered the required amount. Table games count at 10% towards wagering. You can forfeit a bonus at any time.
