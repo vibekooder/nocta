@@ -230,7 +230,7 @@ export class WalletService {
         const left = (await this.outsideFunds(userId, c)).get(input.currency) ?? 0n;
         if (amount + fee > left) {
           throw new BadRequestException({
-            message: `Funds from the faucet can't be withdrawn. With the fee, you can send up to ${fromMinor(left, r.decimals)} ${r.display_code} to ${r.network_name}, which is what you deposited from outside.`, field: 'amount' });
+            message: `Faucet funds can't be withdrawn. With the fee, you can send up to ${fromMinor(left, r.decimals)} ${r.display_code} to ${r.network_name}, which is what you deposited from outside.`, field: 'amount' });
         }
         const known = await c.query("SELECT 1 FROM withdrawal_request WHERE user_id = $1 AND network_code = $2 AND to_address = $3 AND status = 'completed' LIMIT 1", [userId, input.network, address]);
         if (!known.rowCount) flags.push('new_address');
